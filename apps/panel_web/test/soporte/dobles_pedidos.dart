@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:panel_web/src/features/pedidos/domain/flujo_pedido.dart';
 import 'package:panel_web/src/features/pedidos/domain/pedidos_repositorio.dart';
 
 import 'dobles_clientes.dart';
@@ -112,14 +113,50 @@ class PedidosDoble implements PedidosRepositorio {
     llamadas.add('$operacion $detalle');
   }
 
+  /// Cada página pedida: `grupo desde+cantidad busqueda`.
+  final paginas = <String>[];
+
   @override
-  Future<List<Pedido>> listarPedidos(
+  Future<Map<GrupoPedidos, int>> contarPorGrupo(String distribuidorId) async {
+    if (fallarEn == 'contarPorGrupo') throw ErrorPedidos(motivo);
+    return {
+      for (final grupo in GrupoPedidos.values)
+        grupo: pedidos.where((p) => grupoDe(p.estado) == grupo).length,
+    };
+  }
+
+  /// Devuelve [pedidos] en el orden en que están (los dobles se arman del
+  /// más nuevo al más antiguo), filtrados por etapa y búsqueda.
+  @override
+  Future<PaginaPedidos> listarPagina(
     String distribuidorId, {
-    int limite = 300,
+    required GrupoPedidos grupo,
+    required int desde,
+    required int cantidad,
+    BusquedaPedidos? busqueda,
   }) async {
     lecturas++;
-    if (fallarEn == 'listarPedidos') throw ErrorPedidos(motivo);
-    return pedidos;
+    paginas.add(
+      '${grupo.name} $desde+$cantidad '
+      '${busqueda == null ? '-' : 'n=${busqueda.numero} c=${busqueda.clienteIds.join(',')}'}',
+    );
+    if (fallarEn == 'listarPagina') throw ErrorPedidos(motivo);
+    final coinciden = [
+      for (final p in pedidos)
+        if (grupoDe(p.estado) == grupo &&
+            (busqueda == null ||
+                p.numero == busqueda.numero ||
+                busqueda.clienteIds.contains(p.clienteId)))
+          p,
+    ];
+    final tanda = coinciden.skip(desde).take(cantidad).toList();
+    return PaginaPedidos(tanda, hayMas: coinciden.length > desde + cantidad);
+  }
+
+  @override
+  Future<Pedido?> leerPedido(String pedidoId) async {
+    if (fallarEn == 'leerPedido') throw ErrorPedidos(motivo);
+    return pedidos.where((p) => p.id == pedidoId).firstOrNull;
   }
 
   /// Fecha con la que se pidió el último resumen.

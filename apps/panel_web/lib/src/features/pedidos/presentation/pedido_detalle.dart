@@ -136,14 +136,23 @@ class _PedidoDetalleState extends ConsumerState<PedidoDetalle> {
 
   @override
   Widget build(BuildContext context) {
-    final pedidos = ref.watch(pedidosProvider).value ?? const <Pedido>[];
-    final pedido = pedidos.where((p) => p.id == widget.pedidoId).firstOrNull;
+    final consulta = ref.watch(detallePedidoProvider(widget.pedidoId));
+    // Al refrescar, `value` conserva el pedido anterior: no parpadea.
+    final pedido = consulta.value;
     final alCerrar = widget.alCerrar;
 
+    if (!consulta.hasValue) {
+      return consulta.hasError
+          ? EstadoAviso.error(
+              alReintentar: () =>
+                  ref.invalidate(detallePedidoProvider(widget.pedidoId)),
+            )
+          : const EstadoCarga();
+    }
     if (pedido == null) {
       return EstadoAviso(
         icono: Icons.receipt_long_outlined,
-        titulo: 'Este pedido ya no está en la lista',
+        titulo: 'Este pedido ya no está disponible',
         mensaje: 'Elige otro pedido.',
         accion: alCerrar == null
             ? null

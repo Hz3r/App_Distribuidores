@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:core/core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../domain/flujo_pedido.dart';
 import '../domain/pedidos_repositorio.dart';
 
 /// [PedidosRepositorio] sobre Supabase. Lee con `select` y escribe solo con
@@ -14,19 +15,80 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
 
   // `order` de supabase-dart ordena de mayor a menor si no se le dice.
 
+  /// Líneas y eventos: lo que necesita la lista y el detalle.
+  static const _conDetalle =
+      '*, items:pedido_items(*), eventos:pedido_eventos(*)';
+
+  List<String> _estadosDe(GrupoPedidos grupo) => [
+    for (final estado in estadosDe(grupo)) _estado(estado),
+  ];
+
   @override
-  Future<List<Pedido>> listarPedidos(
+  Future<Map<GrupoPedidos, int>> contarPorGrupo(String distribuidorId) {
+    return _intentar(() async {
+      // Un conteo por etapa: la base de datos cuenta y no manda filas.
+      final cuentas = await Future.wait([
+        for (final grupo in GrupoPedidos.values)
+          _cliente
+              .from('pedidos')
+              .count(CountOption.exact)
+              .eq('distribuidor_id', distribuidorId)
+              .inFilter('estado', _estadosDe(grupo)),
+      ]);
+      return {
+        for (final (i, grupo) in GrupoPedidos.values.indexed) grupo: cuentas[i],
+      };
+    });
+  }
+
+  @override
+  Future<PaginaPedidos> listarPagina(
     String distribuidorId, {
-    int limite = 300,
+    required GrupoPedidos grupo,
+    required int desde,
+    required int cantidad,
+    BusquedaPedidos? busqueda,
   }) {
     return _intentar(() async {
-      final filas = await _cliente
+      if (busqueda != null && busqueda.sinCoincidencias) {
+        return const PaginaPedidos([], hayMas: false);
+      }
+      var consulta = _cliente
           .from('pedidos')
-          .select('*, items:pedido_items(*), eventos:pedido_eventos(*)')
+          .select(_conDetalle)
           .eq('distribuidor_id', distribuidorId)
+          .inFilter('estado', _estadosDe(grupo));
+      if (busqueda != null) {
+        consulta = consulta.or(
+          [
+            if (busqueda.numero case final numero?) 'numero.eq.$numero',
+            if (busqueda.clienteIds.isNotEmpty)
+              'cliente_id.in.(${busqueda.clienteIds.join(',')})',
+          ].join(','),
+        );
+      }
+      // Se pide uno de más para saber si queda otra página. El id desempata
+      // pedidos del mismo instante, así no se repiten ni se pierden.
+      final filas = await consulta
           .order('creado_en', ascending: false)
-          .limit(limite);
-      return [for (final fila in filas) _ordenado(Pedido.fromJson(fila))];
+          .order('id', ascending: false)
+          .range(desde, desde + cantidad);
+      return PaginaPedidos([
+        for (final fila in filas.take(cantidad))
+          _ordenado(Pedido.fromJson(fila)),
+      ], hayMas: filas.length > cantidad);
+    });
+  }
+
+  @override
+  Future<Pedido?> leerPedido(String pedidoId) {
+    return _intentar(() async {
+      final fila = await _cliente
+          .from('pedidos')
+          .select(_conDetalle)
+          .eq('id', pedidoId)
+          .maybeSingle();
+      return fila == null ? null : _ordenado(Pedido.fromJson(fila));
     });
   }
 

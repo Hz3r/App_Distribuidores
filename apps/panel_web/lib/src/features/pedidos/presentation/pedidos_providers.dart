@@ -1,9 +1,14 @@
 import 'package:core/core.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../clientes/presentation/clientes_providers.dart';
 import '../../productos/presentation/catalogo_providers.dart';
 import '../../sesion/presentation/control_acceso.dart';
+import '../data/avisos_pedidos_supabase.dart';
 import '../data/pedidos_repositorio_supabase.dart';
+import '../domain/flujo_pedido.dart';
+import '../domain/pedidos_en_vivo.dart';
 import '../domain/pedidos_repositorio.dart';
 
 part 'pedidos_providers.g.dart';
@@ -14,14 +19,192 @@ part 'pedidos_providers.g.dart';
 PedidosRepositorio pedidosRepositorio(Ref ref) =>
     PedidosRepositorioSupabase(supabase);
 
-/// Pedidos recientes del distribuidor activo, del más nuevo al más antiguo.
+/// Escucha en vivo de los pedidos; las pruebas la reemplazan con un doble.
+@Riverpod(keepAlive: true)
+AvisosPedidos avisosPedidos(Ref ref) => AvisosPedidosSupabase(supabase);
+
+/// Pedidos que se piden por tanda.
+const tamanoPaginaPedidos = 50;
+
+/// Distribuidor activo, sin reaccionar a cambios de sus datos (por ejemplo,
+/// al guardar la configuración no hace falta volver a leer los pedidos).
+String? _distribuidorId(Ref ref) =>
+    ref.watch(membresiaActivaProvider.select((m) => m?.distribuidorId));
+
+/// Cuántos pedidos hay en cada etapa.
 @riverpod
-Future<List<Pedido>> pedidos(Ref ref) async {
-  final membresia = ref.watch(membresiaActivaProvider);
-  if (membresia == null) return const [];
-  return ref
-      .watch(pedidosRepositorioProvider)
-      .listarPedidos(membresia.distribuidorId);
+Future<Map<GrupoPedidos, int>> conteoPedidos(Ref ref) async {
+  final distribuidorId = _distribuidorId(ref);
+  if (distribuidorId == null) return const {};
+  return ref.watch(pedidosRepositorioProvider).contarPorGrupo(distribuidorId);
+}
+
+/// Pedidos ya cargados de una etapa y si quedan más.
+class ListaPedidos {
+  const ListaPedidos(
+    this.pedidos, {
+    required this.hayMas,
+    this.cargandoMas = false,
+    this.falloAlCargarMas = false,
+  });
+
+  static const vacia = ListaPedidos([], hayMas: false);
+
+  final List<Pedido> pedidos;
+  final bool hayMas;
+  final bool cargandoMas;
+  final bool falloAlCargarMas;
+}
+
+/// Pedidos de la etapa [grupo] que coinciden con [busqueda], por tandas de
+/// [tamanoPaginaPedidos], del más nuevo al más antiguo. Al volver a leerse
+/// (por un cambio en vivo o una acción) trae tantos como ya se veían.
+@riverpod
+class PaginasPedidos extends _$PaginasPedidos {
+  /// Cuántos pedidos pedir al reconstruirse. Riverpod conserva la instancia
+  /// entre reconstrucciones, así que "Cargar más" no se pierde al refrescar.
+  int _cantidad = tamanoPaginaPedidos;
+  BusquedaPedidos? _filtro;
+
+  @override
+  Future<ListaPedidos> build(GrupoPedidos grupo, String busqueda) async {
+    final distribuidorId = _distribuidorId(ref);
+    if (distribuidorId == null) return ListaPedidos.vacia;
+    final nombres = busqueda.trim().isEmpty
+        ? const <String, String>{}
+        : {
+            for (final c in await ref.watch(clientesProvider.future))
+              c.id: c.nombreNegocio,
+          };
+    _filtro = busquedaDesde(busqueda, nombres);
+    final pagina = await ref
+        .watch(pedidosRepositorioProvider)
+        .listarPagina(
+          distribuidorId,
+          grupo: grupo,
+          desde: 0,
+          cantidad: _cantidad,
+          busqueda: _filtro,
+        );
+    return ListaPedidos(pagina.pedidos, hayMas: pagina.hayMas);
+  }
+
+  /// Trae la siguiente tanda y la suma a la lista.
+  Future<void> cargarMas() async {
+    final actual = state.value;
+    final distribuidorId = ref.read(membresiaActivaProvider)?.distribuidorId;
+    if (actual == null ||
+        !actual.hayMas ||
+        actual.cargandoMas ||
+        distribuidorId == null) {
+      return;
+    }
+    state = AsyncData(
+      ListaPedidos(actual.pedidos, hayMas: true, cargandoMas: true),
+    );
+    try {
+      final pagina = await ref
+          .read(pedidosRepositorioProvider)
+          .listarPagina(
+            distribuidorId,
+            grupo: grupo,
+            desde: actual.pedidos.length,
+            cantidad: tamanoPaginaPedidos,
+            busqueda: _filtro,
+          );
+      if (!ref.mounted) return;
+      // Si entraron pedidos nuevos mientras tanto, la tanda puede repetir
+      // alguno que ya se ve.
+      final vistos = {for (final p in actual.pedidos) p.id};
+      final todos = [
+        ...actual.pedidos,
+        for (final p in pagina.pedidos)
+          if (!vistos.contains(p.id)) p,
+      ];
+      _cantidad = todos.length;
+      state = AsyncData(ListaPedidos(todos, hayMas: pagina.hayMas));
+    } catch (_) {
+      if (!ref.mounted) return;
+      state = AsyncData(
+        ListaPedidos(actual.pedidos, hayMas: true, falloAlCargarMas: true),
+      );
+    }
+  }
+}
+
+/// Un pedido con sus líneas y eventos, para el detalle.
+@riverpod
+Future<Pedido?> detallePedido(Ref ref, String pedidoId) {
+  return ref.watch(pedidosRepositorioProvider).leerPedido(pedidoId);
+}
+
+/// Pedido que hay que abrir al llegar a la pantalla Pedidos (por ejemplo,
+/// desde el aviso de un pedido nuevo).
+@Riverpod(keepAlive: true)
+class PedidoPorAbrir extends _$PedidoPorAbrir {
+  @override
+  String? build() => null;
+
+  void abrir(String pedidoId) => state = pedidoId;
+
+  /// Devuelve el pedido pendiente de abrir y lo olvida.
+  String? tomar() {
+    final id = state;
+    if (id != null) state = null;
+    return id;
+  }
+}
+
+/// Escucha en vivo los pedidos del distribuidor activo mientras haya
+/// sesión: refresca lo que cambió y guarda el último pedido nuevo que llegó
+/// de otra persona, para avisarlo.
+@Riverpod(keepAlive: true)
+class PedidosEnVivo extends _$PedidosEnVivo {
+  @override
+  EstadoEnVivo build() {
+    final activa = ref.watch(
+      membresiaActivaProvider.select(
+        (m) => m == null ? null : (m.distribuidorId, m.perfilId),
+      ),
+    );
+    if (activa == null) return EstadoEnVivo.inactivo;
+    final (distribuidorId, perfilId) = activa;
+    final suscripcion = ref
+        .watch(avisosPedidosProvider)
+        .escuchar(distribuidorId)
+        .listen(
+          (evento) => _alEvento(evento, perfilId),
+          onError: (Object _) =>
+              state = state.copyWith(conexion: ConexionPedidos.desconectada),
+        );
+    ref.onDispose(suscripcion.cancel);
+    return const EstadoEnVivo(conexion: ConexionPedidos.conectando);
+  }
+
+  void _alEvento(EventoEnVivo evento, String perfilId) {
+    final acciones = ref.read(accionesPedidosProvider);
+    switch (evento) {
+      case ConexionEnVivo(:final conectada):
+        final antes = state.conexion;
+        state = state.copyWith(
+          conexion: conectada
+              ? ConexionPedidos.conectada
+              : ConexionPedidos.desconectada,
+        );
+        // Mientras estuvo cortada pudo haber cambios que no llegaron.
+        if (conectada && antes == ConexionPedidos.desconectada) {
+          acciones.refrescar();
+        }
+      case PedidoNuevo():
+        acciones.refrescar(conDisponibilidad: true);
+        // El que registró esta misma persona ya lo está viendo.
+        if (evento.creadoPor != perfilId) {
+          state = state.copyWith(ultimoNuevo: evento);
+        }
+      case PedidoCambiado(:final id):
+        acciones.refrescar(pedidoId: id, conDisponibilidad: true);
+    }
+  }
 }
 
 /// Pagos de un pedido.
@@ -46,6 +229,16 @@ class AccionesPedidos {
 
   PedidosRepositorio get _repositorio => _ref.read(pedidosRepositorioProvider);
 
+  /// Vuelve a leer las listas y los conteos y, si se indica, el detalle de
+  /// [pedidoId] y la disponibilidad de productos (los pedidos la reservan).
+  void refrescar({String? pedidoId, bool conDisponibilidad = false}) {
+    _ref
+      ..invalidate(paginasPedidosProvider)
+      ..invalidate(conteoPedidosProvider);
+    if (pedidoId != null) _ref.invalidate(detallePedidoProvider(pedidoId));
+    if (conDisponibilidad) _ref.invalidate(productosProvider);
+  }
+
   /// Toma un pedido a nombre de un cliente. Devuelve el id del pedido.
   Future<String> crearPedido(NuevoPedido pedido) async {
     final membresia = _ref.read(membresiaActivaProvider);
@@ -53,9 +246,8 @@ class AccionesPedidos {
       throw const ErrorPedidos(MotivoErrorPedidos.sinPermiso);
     }
     final id = await _repositorio.crearPedido(membresia.distribuidorId, pedido);
-    _ref.invalidate(pedidosProvider);
     // El pedido reserva disponibilidad.
-    _ref.invalidate(productosProvider);
+    refrescar(pedidoId: id, conDisponibilidad: true);
     return id;
   }
 
@@ -68,9 +260,8 @@ class AccionesPedidos {
       await _repositorio.cambiarEstado(pedido.id, estado, nota: nota);
     } finally {
       // Si falló porque otro ya lo movió, la lista en pantalla estaba vieja.
-      _ref.invalidate(pedidosProvider);
       // Entregar y cancelar mueven la disponibilidad.
-      _ref.invalidate(productosProvider);
+      refrescar(pedidoId: pedido.id, conDisponibilidad: true);
     }
   }
 
@@ -88,7 +279,7 @@ class AccionesPedidos {
         referencia: referencia,
       );
     } finally {
-      _ref.invalidate(pedidosProvider);
+      refrescar(pedidoId: pedido.id);
       _ref.invalidate(pagosDePedidoProvider(pedido.id));
     }
   }
@@ -97,7 +288,7 @@ class AccionesPedidos {
     try {
       await _repositorio.anularPago(pago.id, motivo);
     } finally {
-      _ref.invalidate(pedidosProvider);
+      refrescar(pedidoId: pago.pedidoId);
       _ref.invalidate(pagosDePedidoProvider(pago.pedidoId));
     }
   }

@@ -117,6 +117,26 @@ void main() {
     expect(find.text('Elige un pedido'), findsOneWidget);
   });
 
+  testWidgets('al cambiar de etapa se cierra el pedido de la otra etapa', (
+    tester,
+  ) async {
+    await montar(tester);
+    await abrir(tester, '#1043');
+    expect(find.text('Pedido #1043'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Confirmados (1)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pedido #1043'), findsNothing);
+    expect(find.text('Elige un pedido'), findsOneWidget);
+
+    // Tocar la etapa en la que ya se está no lo cierra.
+    await abrir(tester, '#1042');
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Confirmados (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pedido #1042'), findsOneWidget);
+  });
+
   testWidgets('cambiar de etapa y buscar; una etapa vacía lo dice', (
     tester,
   ) async {

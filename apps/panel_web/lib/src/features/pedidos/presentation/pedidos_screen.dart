@@ -213,7 +213,12 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
               ChoiceChip(
                 label: Text('${nombreGrupo(grupo)} (${cuentas[grupo] ?? 0})'),
                 selected: _grupo == grupo,
-                onSelected: (_) => setState(() => _grupo = grupo),
+                // El detalle abierto es de otra etapa: se cierra para no
+                // mostrar un pedido que no está en la lista.
+                onSelected: (_) => setState(() {
+                  if (_grupo != grupo) _seleccionadoId = null;
+                  _grupo = grupo;
+                }),
               ),
           ],
         ),

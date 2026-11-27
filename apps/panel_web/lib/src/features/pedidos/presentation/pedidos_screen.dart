@@ -43,6 +43,11 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
   GrupoPedidos _grupo = GrupoPedidos.porConfirmar;
   String? _seleccionadoId;
 
+  /// En pantallas anchas, si se ve el panel de la derecha. Empieza abierto
+  /// (vacío, invitando a elegir); al cerrarlo la lista usa todo el ancho y
+  /// se vuelve a abrir al tocar un pedido.
+  bool _panelAbierto = true;
+
   @override
   void initState() {
     super.initState();
@@ -83,6 +88,7 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
       _buscado = '';
       _grupo = GrupoPedidos.porConfirmar;
       _seleccionadoId = pedidoId;
+      _panelAbierto = true;
     });
   }
 
@@ -95,7 +101,10 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
   }
 
   void _abrir(Pedido pedido, {required bool alLado}) {
-    setState(() => _seleccionadoId = pedido.id);
+    setState(() {
+      _seleccionadoId = pedido.id;
+      _panelAbierto = true;
+    });
     if (alLado) return;
     showDialog<void>(
       context: context,
@@ -112,6 +121,12 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
       ),
     );
   }
+
+  /// Quita el panel de la derecha para que la lista ocupe todo el ancho.
+  void _cerrarPanel() => setState(() {
+    _panelAbierto = false;
+    _seleccionadoId = null;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -241,7 +256,7 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
               } else {
                 izquierda = _lista(lista, nombreCliente, alLado: alLado);
               }
-              if (!alLado) return izquierda;
+              if (!alLado || !_panelAbierto) return izquierda;
 
               final seleccionadoId = _seleccionadoId;
               return Row(
@@ -259,16 +274,32 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
                         side: const BorderSide(color: ColoresPanel.neutro200),
                       ),
                       child: seleccionadoId == null
-                          ? const EstadoAviso(
-                              icono: Icons.touch_app_outlined,
-                              titulo: 'Elige un pedido',
-                              mensaje:
-                                  'Toca un pedido de la lista para ver sus '
-                                  'productos y atenderlo.',
+                          ? Stack(
+                              children: [
+                                const Positioned.fill(
+                                  child: EstadoAviso(
+                                    icono: Icons.touch_app_outlined,
+                                    titulo: 'Elige un pedido',
+                                    mensaje:
+                                        'Toca un pedido de la lista para ver '
+                                        'sus productos y atenderlo.',
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 8,
+                                  right: 8,
+                                  child: IconButton(
+                                    tooltip: 'Ocultar este panel',
+                                    onPressed: _cerrarPanel,
+                                    icon: const Icon(Icons.close),
+                                  ),
+                                ),
+                              ],
                             )
                           : PedidoDetalle(
                               key: ValueKey(seleccionadoId),
                               pedidoId: seleccionadoId,
+                              alCerrar: _cerrarPanel,
                             ),
                     ),
                   ),

@@ -137,6 +137,31 @@ void main() {
     expect(find.text('Pedido #1042'), findsOneWidget);
   });
 
+  testWidgets('el panel de la derecha se puede quitar y vuelve al elegir '
+      'un pedido', (tester) async {
+    await montar(tester);
+    final anchoConPanel = tester.getSize(find.byType(TablaPanel)).width;
+
+    // Vacío al entrar, y se puede ocultar.
+    await tester.tap(find.byTooltip('Ocultar este panel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Elige un pedido'), findsNothing);
+    expect(
+      tester.getSize(find.byType(TablaPanel)).width,
+      greaterThan(anchoConPanel + 300),
+    );
+
+    // Al tocar un pedido vuelve, con su detalle.
+    await abrir(tester, '#1043');
+    expect(find.text('Pedido #1043'), findsOneWidget);
+
+    // Con un pedido abierto, también se cierra.
+    await tester.tap(find.byTooltip('Cerrar detalle'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pedido #1043'), findsNothing);
+    expect(find.text('Elige un pedido'), findsNothing);
+  });
+
   testWidgets('cambiar de etapa y buscar; una etapa vacía lo dice', (
     tester,
   ) async {

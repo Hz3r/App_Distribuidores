@@ -28,9 +28,12 @@ class PedidosScreen extends ConsumerStatefulWidget {
 }
 
 class _PedidosScreenState extends ConsumerState<PedidosScreen> {
-  /// Desde este ancho el detalle va al lado de la lista; por debajo, en un
-  /// diálogo.
-  static const _anchoConDetalle = 940.0;
+  /// Desde este ancho el detalle va al lado de la lista; por debajo (un
+  /// celular), en un diálogo.
+  static const _anchoConDetalle = 760.0;
+
+  /// Cuánto tarda el panel en entrar o salir.
+  static const _animacionPanel = Duration(milliseconds: 250);
 
   /// Espera tras la última tecla antes de buscar en la base de datos.
   static const _esperaBusqueda = Duration(milliseconds: 350);
@@ -44,8 +47,8 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
   String? _seleccionadoId;
 
   /// En pantallas anchas, si se ve el panel de la derecha. Empieza abierto
-  /// (vacío, invitando a elegir); al cerrarlo la lista usa todo el ancho y
-  /// se vuelve a abrir al tocar un pedido.
+  /// (vacío, invitando a elegir). La flecha lo desliza fuera para que la
+  /// lista use todo el ancho; vuelve con la flecha o al tocar un pedido.
   bool _panelAbierto = true;
 
   @override
@@ -122,11 +125,11 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
     );
   }
 
-  /// Quita el panel de la derecha para que la lista ocupe todo el ancho.
-  void _cerrarPanel() => setState(() {
-    _panelAbierto = false;
-    _seleccionadoId = null;
-  });
+  /// Cierra el pedido abierto; el panel sigue, invitando a elegir otro.
+  void _cerrarPedido() => setState(() => _seleccionadoId = null);
+
+  /// Desliza el panel de la derecha fuera de la vista, o lo trae de vuelta.
+  void _alternarPanel() => setState(() => _panelAbierto = !_panelAbierto);
 
   @override
   Widget build(BuildContext context) {
@@ -197,10 +200,27 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
     final consulta = ref.watch(paginasPedidosProvider(_grupo, _buscado));
     final lista = consulta.value;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
+    return LayoutBuilder(
+      builder: (context, limites) {
+        final alLado = limites.maxWidth >= _anchoConDetalle;
+        final anchoPanel = limites.maxWidth >= 1100 ? 400.0 : 340.0;
+        final verPanel = alLado && _panelAbierto;
+
+        final Widget izquierda;
+        if (lista == null) {
+          izquierda = consulta.hasError
+              ? EstadoAviso.error(
+                  alReintentar: () =>
+                      ref.invalidate(paginasPedidosProvider(_grupo, _buscado)),
+                )
+              : const EstadoCarga();
+        } else if (lista.pedidos.isEmpty) {
+          izquierda = _vacio();
+        } else {
+          izquierda = _lista(lista, nombreCliente, alLado: alLado);
+        }
+
+        final filtros = Wrap(
           spacing: 8,
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -236,79 +256,94 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
                 }),
               ),
           ],
-        ),
-        const SizedBox(height: 16),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, limites) {
-              final alLado = limites.maxWidth >= _anchoConDetalle;
-              final Widget izquierda;
-              if (lista == null) {
-                izquierda = consulta.hasError
-                    ? EstadoAviso.error(
-                        alReintentar: () => ref.invalidate(
-                          paginasPedidosProvider(_grupo, _buscado),
-                        ),
-                      )
-                    : const EstadoCarga();
-              } else if (lista.pedidos.isEmpty) {
-                izquierda = _vacio();
-              } else {
-                izquierda = _lista(lista, nombreCliente, alLado: alLado);
-              }
-              if (!alLado || !_panelAbierto) return izquierda;
+        );
 
-              final seleccionadoId = _seleccionadoId;
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: izquierda),
-                  const SizedBox(width: 16),
-                  SizedBox(
-                    width: 400,
-                    child: Material(
-                      color: ColoresPanel.blanco,
-                      clipBehavior: Clip.antiAlias,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: const BorderSide(color: ColoresPanel.neutro200),
+        final seleccionadoId = _seleccionadoId;
+        final panel = Material(
+          color: ColoresPanel.blanco,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: ColoresPanel.neutro200),
+          ),
+          child: seleccionadoId == null
+              ? const EstadoAviso(
+                  icono: Icons.touch_app_outlined,
+                  titulo: 'Elige un pedido',
+                  mensaje:
+                      'Toca un pedido de la lista para ver sus productos y '
+                      'atenderlo.',
+                )
+              : PedidoDetalle(
+                  key: ValueKey(seleccionadoId),
+                  pedidoId: seleccionadoId,
+                  alCerrar: _cerrarPedido,
+                ),
+        );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: filtros),
+                if (alLado)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: IconButton(
+                      tooltip: _panelAbierto
+                          ? 'Ocultar el panel del pedido'
+                          : 'Mostrar el panel del pedido',
+                      onPressed: _alternarPanel,
+                      icon: Icon(
+                        _panelAbierto
+                            ? Icons.keyboard_double_arrow_right_rounded
+                            : Icons.keyboard_double_arrow_left_rounded,
                       ),
-                      child: seleccionadoId == null
-                          ? Stack(
-                              children: [
-                                const Positioned.fill(
-                                  child: EstadoAviso(
-                                    icono: Icons.touch_app_outlined,
-                                    titulo: 'Elige un pedido',
-                                    mensaje:
-                                        'Toca un pedido de la lista para ver '
-                                        'sus productos y atenderlo.',
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 8,
-                                  right: 8,
-                                  child: IconButton(
-                                    tooltip: 'Ocultar este panel',
-                                    onPressed: _cerrarPanel,
-                                    icon: const Icon(Icons.close),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : PedidoDetalle(
-                              key: ValueKey(seleccionadoId),
-                              pedidoId: seleccionadoId,
-                              alCerrar: _cerrarPanel,
-                            ),
                     ),
                   ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
+              ],
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: !alLado
+                  ? izquierda
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: izquierda),
+                        // El panel se desliza: su ancho va a cero y lo que
+                        // sobra queda recortado mientras sale.
+                        AnimatedContainer(
+                          duration: _animacionPanel,
+                          curve: Curves.easeInOut,
+                          width: verPanel ? anchoPanel + 16 : 0,
+                          child: ClipRect(
+                            child: OverflowBox(
+                              alignment: Alignment.centerLeft,
+                              minWidth: anchoPanel + 16,
+                              maxWidth: anchoPanel + 16,
+                              child: Padding(
+                                padding: const EdgeInsets.only(left: 16),
+                                // Fuera de la vista no se lee ni se enfoca.
+                                child: ExcludeFocus(
+                                  excluding: !verPanel,
+                                  child: ExcludeSemantics(
+                                    excluding: !verPanel,
+                                    child: panel,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+        );
+      },
     );
   }
 

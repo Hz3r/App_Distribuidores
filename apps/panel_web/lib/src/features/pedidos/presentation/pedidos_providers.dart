@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -160,6 +162,15 @@ class PedidoPorAbrir extends _$PedidoPorAbrir {
 /// de otra persona, para avisarlo.
 @Riverpod(keepAlive: true)
 class PedidosEnVivo extends _$PedidosEnVivo {
+  /// Espera antes de volver a conectar cuando se corta.
+  static const esperaReconexion = Duration(seconds: 5);
+
+  Timer? _reconexion;
+
+  /// Hubo un corte desde la última vez que estuvo conectada. Sobrevive a
+  /// las reconstrucciones (Riverpod conserva la instancia del notifier).
+  bool _huboCorte = false;
+
   @override
   EstadoEnVivo build() {
     final activa = ref.watch(
@@ -167,6 +178,10 @@ class PedidosEnVivo extends _$PedidosEnVivo {
         (m) => m == null ? null : (m.distribuidorId, m.perfilId),
       ),
     );
+    ref.onDispose(() {
+      _reconexion?.cancel();
+      _reconexion = null;
+    });
     if (activa == null) return EstadoEnVivo.inactivo;
     final (distribuidorId, perfilId) = activa;
     final suscripcion = ref
@@ -174,26 +189,36 @@ class PedidosEnVivo extends _$PedidosEnVivo {
         .escuchar(distribuidorId)
         .listen(
           (evento) => _alEvento(evento, perfilId),
-          onError: (Object _) =>
-              state = state.copyWith(conexion: ConexionPedidos.desconectada),
+          onError: (Object _) => _alCortarse(),
         );
     ref.onDispose(suscripcion.cancel);
     return const EstadoEnVivo(conexion: ConexionPedidos.conectando);
   }
 
+  /// Marca el corte y programa un nuevo intento: reconstruirse cierra el
+  /// canal y abre otro.
+  void _alCortarse() {
+    _huboCorte = true;
+    state = state.copyWith(conexion: ConexionPedidos.desconectada);
+    _reconexion ??= Timer(esperaReconexion, () {
+      _reconexion = null;
+      ref.invalidateSelf();
+    });
+  }
+
   void _alEvento(EventoEnVivo evento, String perfilId) {
     final acciones = ref.read(accionesPedidosProvider);
     switch (evento) {
-      case ConexionEnVivo(:final conectada):
-        final antes = state.conexion;
-        state = state.copyWith(
-          conexion: conectada
-              ? ConexionPedidos.conectada
-              : ConexionPedidos.desconectada,
-        );
+      case ConexionEnVivo(conectada: false):
+        _alCortarse();
+      case ConexionEnVivo(conectada: true):
+        _reconexion?.cancel();
+        _reconexion = null;
+        state = state.copyWith(conexion: ConexionPedidos.conectada);
         // Mientras estuvo cortada pudo haber cambios que no llegaron.
-        if (conectada && antes == ConexionPedidos.desconectada) {
-          acciones.refrescar();
+        if (_huboCorte) {
+          _huboCorte = false;
+          acciones.refrescar(conDisponibilidad: true);
         }
       case PedidoNuevo():
         acciones.refrescar(conDisponibilidad: true);

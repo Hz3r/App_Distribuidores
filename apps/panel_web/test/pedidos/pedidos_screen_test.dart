@@ -137,29 +137,53 @@ void main() {
     expect(find.text('Pedido #1042'), findsOneWidget);
   });
 
-  testWidgets('el panel de la derecha se puede quitar y vuelve al elegir '
-      'un pedido', (tester) async {
+  testWidgets('la X cierra solo el pedido: el panel queda invitando a '
+      'elegir otro', (tester) async {
     await montar(tester);
-    final anchoConPanel = tester.getSize(find.byType(TablaPanel)).width;
-
-    // Vacío al entrar, y se puede ocultar.
-    await tester.tap(find.byTooltip('Ocultar este panel'));
-    await tester.pumpAndSettle();
-    expect(find.text('Elige un pedido'), findsNothing);
-    expect(
-      tester.getSize(find.byType(TablaPanel)).width,
-      greaterThan(anchoConPanel + 300),
-    );
-
-    // Al tocar un pedido vuelve, con su detalle.
     await abrir(tester, '#1043');
     expect(find.text('Pedido #1043'), findsOneWidget);
 
-    // Con un pedido abierto, también se cierra.
     await tester.tap(find.byTooltip('Cerrar detalle'));
     await tester.pumpAndSettle();
+
     expect(find.text('Pedido #1043'), findsNothing);
-    expect(find.text('Elige un pedido'), findsNothing);
+    expect(find.text('Elige un pedido'), findsOneWidget);
+  });
+
+  testWidgets('la flecha desliza el panel fuera y lo trae; elegir un pedido '
+      'también lo trae', (tester) async {
+    await montar(tester);
+    final conPanel = tester.getSize(find.byType(TablaPanel)).width;
+
+    await tester.tap(find.byTooltip('Ocultar el panel del pedido'));
+    await tester.pumpAndSettle();
+    final sinPanel = tester.getSize(find.byType(TablaPanel)).width;
+    expect(sinPanel, greaterThan(conPanel + 300));
+    expect(find.byTooltip('Mostrar el panel del pedido'), findsOneWidget);
+
+    // Elegir un pedido lo vuelve a mostrar, con su detalle.
+    await abrir(tester, '#1043');
+    expect(tester.getSize(find.byType(TablaPanel)).width, conPanel);
+    expect(find.text('Pedido #1043'), findsOneWidget);
+
+    // Oculto con un pedido abierto, al volver sigue ese pedido.
+    await tester.tap(find.byTooltip('Ocultar el panel del pedido'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Mostrar el panel del pedido'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(TablaPanel)).width, conPanel);
+    expect(find.text('Pedido #1043'), findsOneWidget);
+  });
+
+  testWidgets('en una ventana mediana el detalle sigue al lado, sin diálogo', (
+    tester,
+  ) async {
+    await montar(tester, tamano: const Size(900, 900));
+    await abrir(tester, '#1043');
+
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.text('Pedido #1043'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('cambiar de etapa y buscar; una etapa vacía lo dice', (
@@ -528,6 +552,31 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('si la conexión se corta, vuelve a conectar sola y relee', (
+      tester,
+    ) async {
+      final avisos = AvisosDoble();
+      final pedidos = await montar(tester, avisos: avisos);
+      avisos.emitir(const ConexionEnVivo(conectada: true));
+      await tester.pumpAndSettle();
+      expect(avisos.escuchados, ['d1']);
+
+      avisos.emitir(const ConexionEnVivo(conectada: false));
+      await tester.pumpAndSettle();
+      expect(find.text('Sin conexión en vivo'), findsOneWidget);
+
+      await tester.pump(PedidosEnVivo.esperaReconexion);
+      await tester.pumpAndSettle();
+      expect(avisos.escuchados, ['d1', 'd1']);
+      expect(find.text('Conectando…'), findsOneWidget);
+
+      final lecturas = pedidos.lecturas;
+      avisos.emitir(const ConexionEnVivo(conectada: true));
+      await tester.pumpAndSettle();
+      expect(find.text('En vivo'), findsOneWidget);
+      expect(pedidos.lecturas, greaterThan(lecturas));
     });
 
     testWidgets('un pedido que llega aparece solo, con su etapa contada', (

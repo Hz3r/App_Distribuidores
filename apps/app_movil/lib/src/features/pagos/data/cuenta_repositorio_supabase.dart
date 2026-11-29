@@ -67,7 +67,10 @@ ConsultaCuenta consultaPagosDePedido({
   igual: {'distribuidor_id': distribuidorId, 'pedido_id': pedidoId},
   distinto: const {},
   mayorQue: const {},
-  orden: [(columna: 'creado_en', ascendente: true)],
+  orden: [
+    (columna: 'creado_en', ascendente: true),
+    (columna: 'id', ascendente: true),
+  ],
 );
 
 /// Los extremos (inclusivos) de `range` para [cantidad] filas desde la

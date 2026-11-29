@@ -694,6 +694,26 @@ void main() {
       expect(find.text('Pagos y deuda'), findsWidgets);
     });
 
+    testWidgets('deslizar hacia abajo vuelve a leer la deuda, sin pedir la '
+        'lista de pagos', (tester) async {
+      final cuenta = CuentaRepositorioFijo(pedidos: conDeuda());
+      await montar(tester, cuenta: cuenta);
+      expect(find.text('S/ 320.00'), findsOneWidget);
+      expect(cuenta.llamadasPedidos, hasLength(1));
+
+      cuenta.pedidos = [pedidoConSaldo('a', numero: 7, total: 5000)];
+      await tester.fling(
+        find.text('Hola, Bodega Don Pepe'),
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pumpAndSettle();
+
+      expect(cuenta.llamadasPedidos, hasLength(2));
+      expect(find.text('S/ 50.00'), findsOneWidget);
+      expect(cuenta.llamadasPagos, isEmpty);
+    });
+
     testWidgets('tras un pedido se vuelve a leer la deuda', (tester) async {
       final cuenta = CuentaRepositorioFijo(pedidos: conDeuda());
       final (router: _, :container) = await montar(tester, cuenta: cuenta);

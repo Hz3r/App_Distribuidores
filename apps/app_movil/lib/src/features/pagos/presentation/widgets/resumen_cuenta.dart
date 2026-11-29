@@ -100,6 +100,17 @@ class ResumenCuenta extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (estado.creditoBloqueado)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Crédito bloqueado por deuda vencida',
+                      style: textos.bodyMedium?.copyWith(
+                        color: ColoresApp.error,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ],

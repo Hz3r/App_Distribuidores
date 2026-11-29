@@ -178,7 +178,25 @@ void main() {
 
     testWidgets('la fila de crédito muestra límite, usado y disponible con '
         'crédito habilitado', (tester) async {
-      cuenta.pedidos = pedidosDePrueba();
+      // Sin nada vencido: el #1042 vence en el futuro.
+      cuenta.pedidos = [
+        pedidoConSaldo(
+          'ped-1042',
+          numero: 1042,
+          condicion: CondicionPago.credito,
+          total: 20000,
+          saldo: 12000,
+          venceEn: DateTime(2026, 11, 30),
+        ),
+        pedidoConSaldo(
+          'ped-1045',
+          numero: 1045,
+          estado: EstadoPedido.confirmado,
+          condicion: CondicionPago.credito,
+          total: 5000,
+          plazo: 15,
+        ),
+      ];
       await montar(tester, control: accesoCon(conCredito()));
 
       expect(enResumen('credito', 'Crédito'), findsOneWidget);
@@ -189,6 +207,32 @@ void main() {
       expect(enResumen('credito', 'S/ 170.00'), findsOneWidget);
       expect(enResumen('credito', 'Disponible'), findsOneWidget);
       expect(enResumen('credito', 'S/ 830.00'), findsOneWidget);
+      expect(find.text('Crédito bloqueado por deuda vencida'), findsNothing);
+    });
+
+    testWidgets('con deuda vencida el disponible es cero y avisa en rojo que '
+        'el crédito está bloqueado', (tester) async {
+      cuenta.pedidos = pedidosDePrueba(); // El #1042 venció hace 3 días.
+      await montar(tester, control: accesoCon(conCredito()));
+
+      expect(enResumen('credito', 'Disponible'), findsOneWidget);
+      expect(enResumen('credito', 'S/ 0.00'), findsOneWidget);
+      expect(enResumen('credito', 'S/ 830.00'), findsNothing);
+      // El límite y lo usado se siguen viendo.
+      expect(enResumen('credito', 'S/ 1,000.00'), findsOneWidget);
+      expect(enResumen('credito', 'S/ 170.00'), findsOneWidget);
+      final aviso = enResumen('credito', 'Crédito bloqueado por deuda vencida');
+      expect(aviso, findsOneWidget);
+      expect(colorDe(tester, aviso), ColoresApp.error);
+    });
+
+    testWidgets('sin crédito habilitado, lo vencido no muestra el bloqueo', (
+      tester,
+    ) async {
+      cuenta.pedidos = pedidosDePrueba();
+      await montar(tester);
+
+      expect(find.text('Crédito bloqueado por deuda vencida'), findsNothing);
     });
 
     testWidgets('sin crédito habilitado no hay fila de crédito', (
@@ -203,7 +247,16 @@ void main() {
 
     testWidgets('crédito habilitado sin límite no muestra límite ni '
         'disponible', (tester) async {
-      cuenta.pedidos = pedidosDePrueba();
+      cuenta.pedidos = [
+        pedidoConSaldo(
+          'ped-1045',
+          numero: 1045,
+          estado: EstadoPedido.confirmado,
+          condicion: CondicionPago.credito,
+          total: 5000,
+          plazo: 15,
+        ),
+      ];
       final base = conCredito();
       await montar(
         tester,

@@ -68,7 +68,7 @@ class _InicioScreenState extends ConsumerState<InicioScreen> {
       ..invalidate(catalogoProvider)
       ..invalidate(resumenComprasProvider);
     // La tarjeta de deuda se actualiza sola; si falla, no se muestra.
-    invalidarCuenta(ref);
+    invalidarCuenta(ref.invalidate);
     try {
       await Future.wait([
         ref.read(catalogoProvider.future),
@@ -311,7 +311,8 @@ class _TarjetaDeuda extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final estado = observarEstadoCuenta(ref).cuenta?.estado;
+    final estado = observarEstadoCuenta(ref).cuenta
+        ?.estadoA(ref.watch(relojProvider)());
     if (estado == null || estado.deudaCentimos <= 0) {
       return const SizedBox.shrink();
     }

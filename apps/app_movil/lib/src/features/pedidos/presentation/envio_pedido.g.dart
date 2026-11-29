@@ -132,7 +132,7 @@ final class EnvioPedidoProvider
   }
 }
 
-String _$envioPedidoHash() => r'e802e8dc7f34c4bfed0ed2948f5625965ec9f0ec';
+String _$envioPedidoHash() => r'779d727b9e6a46069fc807fe07a2e5bbf68af678';
 
 /// Envía el carrito como pedido con `crear_pedido`, sin crear nunca dos:
 /// ignora una confirmación mientras hay otra en curso, reutiliza la clave de

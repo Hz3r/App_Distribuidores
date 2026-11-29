@@ -31,6 +31,11 @@ Sobre los pedidos de la bodega con `estado != cancelado` y `saldo_pendiente_cent
   regla de `crear_pedido` y de `CreditoRepositorio.deuda`.
 - **Crédito disponible** = `creditoDisponible(bodega, usado)` (función ya existente en
   `features/carrito/domain/opciones_pedido.dart`). Solo si la bodega tiene crédito habilitado.
+  **Crédito bloqueado:** `crear_pedido` rechaza todo pedido a crédito mientras la bodega tenga un
+  pedido a crédito vencido, aunque el límite alcance. Con crédito habilitado y vencido > 0 el
+  crédito está bloqueado y el disponible es `0`. Pagos y deuda lo dice en rojo ("Crédito
+  bloqueado por deuda vencida"); el carrito muestra "Bloqueado por deuda vencida" en la opción
+  "Crédito" y no deja confirmar a crédito, y el envío revalida con la misma regla.
 
 Texto de vencimiento de un pedido por pagar:
 - no entregado → `'Por pagar al recibir'` (contado) o `'Vence al entregar + N días'` (crédito, N =
@@ -101,8 +106,10 @@ Pagos recibidos
 - Pagos de un pedido: `pagos` con `pedido_id` (y distribuidor), orden `creado_en asc`.
 - RLS ya deja al cliente leer los pedidos y pagos de su bodega. Toda lectura lleva distribuidor +
   bodega y la pantalla descarta datos de otra identidad.
-- Tras un pedido nuevo, una cancelación o un refresco, `invalidarTrasPedido` invalida también el
-  estado de cuenta.
+- Tras un pedido nuevo, una cancelación (o una cancelación rechazada) o un refresco (Pagos,
+  Inicio, detalle del pedido), se invalida el estado de cuenta, los pagos y la deuda a crédito del
+  carrito (`invalidarCuenta`). El provider guarda los pedidos tal como se leyeron; el vencido, el
+  orden y los textos se calculan al mostrar, con una misma hora.
 
 ## 6. Qué queda al constructor
 

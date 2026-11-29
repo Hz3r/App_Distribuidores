@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:app_movil/src/features/carrito/domain/credito_repositorio.dart';
+import 'package:app_movil/src/features/carrito/presentation/carrito_providers.dart';
 import 'package:app_movil/src/features/pagos/domain/cuenta_repositorio.dart';
+import 'package:app_movil/src/features/pagos/domain/estado_cuenta.dart';
 import 'package:app_movil/src/features/inicio/presentation/inicio_providers.dart';
 import 'package:app_movil/src/features/pagos/presentation/cuenta_providers.dart';
 import 'package:app_movil/src/features/sesion/domain/acceso.dart';
@@ -46,13 +49,15 @@ void main() {
     ),
   );
 
-  ProviderContainer montar() {
+  ProviderContainer montar({CreditoRepositorio? credito}) {
     control = ControlAccesoFijo(ConAcceso(membresias: [d1, d2], activa: d1));
     final c = ProviderContainer(
       retry: (_, _) => null,
       overrides: [
         controlAccesoProvider.overrideWith(() => control),
         cuentaRepositorioProvider.overrideWithValue(repositorio),
+        if (credito != null)
+          creditoRepositorioProvider.overrideWithValue(credito),
         relojProvider.overrideWithValue(() => ahoraDePrueba),
       ],
     );
@@ -73,7 +78,7 @@ void main() {
       final cuenta = await container.read(estadoCuentaProvider.future);
 
       expect((cuenta.distribuidorId, cuenta.clienteId), ('d1', 'cn-d1'));
-      expect(cuenta.estado.deudaCentimos, 5000);
+      expect(cuenta.estadoA(ahoraDePrueba).deudaCentimos, 5000);
       expect(repositorio.llamadasPedidos, [
         (distribuidorId: 'd1', clienteId: 'cn-d1'),
       ]);
@@ -89,8 +94,8 @@ void main() {
       final cuenta = await container.read(estadoCuentaProvider.future);
 
       expect(cuenta.distribuidorId, 'd2');
-      expect(cuenta.estado.limiteCreditoCentimos, 50000);
-      expect(cuenta.estado.creditoDisponibleCentimos, 30000);
+      expect(cuenta.estadoA(ahoraDePrueba).limiteCreditoCentimos, 50000);
+      expect(cuenta.estadoA(ahoraDePrueba).creditoDisponibleCentimos, 30000);
       expect(repositorio.llamadasPedidos.last, (
         distribuidorId: 'd2',
         clienteId: 'cn-d2',
@@ -107,6 +112,61 @@ void main() {
       );
       expect(repositorio.llamadasPedidos, hasLength(1));
     });
+
+    test('el mismo valor da vencidos distintos según la hora con que se '
+        'calcula (medianoche de Lima)', () async {
+      repositorio.pedidos = [
+        pedidoConSaldo(
+          'a',
+          condicion: CondicionPago.credito,
+          total: 5000,
+          venceEn: DateTime(2026, 12, 5),
+        ),
+      ];
+      container = montar();
+      // La bodega de d2 tiene crédito habilitado.
+      control.fijar(ConAcceso(membresias: [d1, d2], activa: d2));
+      final cuenta = await container.read(estadoCuentaProvider.future);
+      final lecturas = repositorio.llamadasPedidos.length;
+
+      // 5 dic, 23:59 en Lima (UTC−5) y un minuto después.
+      final antes = cuenta.estadoA(DateTime.utc(2026, 12, 6, 4, 59));
+      final despues = cuenta.estadoA(DateTime.utc(2026, 12, 6, 5));
+
+      expect(antes.vencidoCentimos, 0);
+      expect(antes.creditoBloqueado, isFalse);
+      expect(despues.vencidoCentimos, 5000);
+      expect(despues.creditoBloqueado, isTrue);
+      expect(
+        textoVencimiento(
+          despues.porPagar.single,
+          ahora: DateTime.utc(2026, 12, 6, 5),
+        ),
+        'Vencido hace 1 día',
+      );
+      // Calcular a otra hora no vuelve a leer la base.
+      expect(repositorio.llamadasPedidos, hasLength(lecturas));
+    });
+
+    test(
+      'invalidarCuenta vuelve a leer la deuda a crédito del carrito',
+      () async {
+        final credito = CreditoRepositorioFijo(1000);
+        container = montar(credito: credito);
+        container.listen(deudaCreditoProvider('d1', 'cn-d1'), (_, _) {});
+        await container.read(deudaCreditoProvider('d1', 'cn-d1').future);
+        expect(credito.lecturas, hasLength(1));
+
+        invalidarCuenta(container.invalidate);
+        await container.read(deudaCreditoProvider('d1', 'cn-d1').future);
+        await container.read(estadoCuentaProvider.future);
+        await container.read(listaPagosProvider.future);
+
+        expect(credito.lecturas, hasLength(2));
+        expect(repositorio.llamadasPedidos, hasLength(2));
+        expect(repositorio.llamadasPagos, hasLength(2));
+      },
+    );
 
     test('pide no reintentar ningún error', () {
       expect(estadoCuentaProvider.retry!(0, Exception('x')), isNull);
@@ -136,7 +196,7 @@ void main() {
           ),
         ),
       );
-      expect(vista?.estado.deudaCentimos, 5000);
+      expect(vista?.estadoA(ahoraDePrueba).deudaCentimos, 5000);
 
       control.fijar(ConAcceso(membresias: [d1, d2], activa: d2));
       await tester.pump();

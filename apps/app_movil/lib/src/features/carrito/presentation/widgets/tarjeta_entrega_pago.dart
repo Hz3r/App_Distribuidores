@@ -21,6 +21,7 @@ class TarjetaEntregaPago extends StatefulWidget {
     required this.consultandoCredito,
     required this.falloCredito,
     required this.creditoInsuficiente,
+    required this.creditoBloqueado,
     required this.alReintentarCredito,
     super.key,
   });
@@ -43,6 +44,9 @@ class TarjetaEntregaPago extends StatefulWidget {
 
   /// El total del carrito supera [creditoDisponible].
   final bool creditoInsuficiente;
+
+  /// Tiene deuda vencida: la base no deja pedir a crédito.
+  final bool creditoBloqueado;
   final VoidCallback alReintentarCredito;
 
   @override
@@ -147,6 +151,7 @@ class _TarjetaEntregaPagoState extends State<TarjetaEntregaPago> {
             const SizedBox(height: 2),
             _LineaCredito(
               disponible: widget.creditoDisponible,
+              bloqueado: widget.creditoBloqueado,
               consultando: widget.consultandoCredito,
               fallo: widget.falloCredito,
               insuficiente:
@@ -201,18 +206,20 @@ class _TarjetaEntregaPagoState extends State<TarjetaEntregaPago> {
   }
 }
 
-/// "Disponible S/ 320.00", "Consultando crédito…" o el error con
-/// "Reintentar".
+/// "Bloqueado por deuda vencida", "Disponible S/ 320.00", "Consultando
+/// crédito…" o el error con "Reintentar".
 class _LineaCredito extends StatelessWidget {
   const _LineaCredito({
     required this.disponible,
     required this.consultando,
     required this.fallo,
     required this.insuficiente,
+    required this.bloqueado,
     required this.alReintentar,
   });
 
   final int? disponible;
+  final bool bloqueado;
   final bool consultando;
   final bool fallo;
   final bool insuficiente;
@@ -222,6 +229,15 @@ class _LineaCredito extends StatelessWidget {
   Widget build(BuildContext context) {
     final estilo = Theme.of(context).textTheme.bodyMedium;
     final disponible = this.disponible;
+    if (bloqueado) {
+      return Text(
+        'Bloqueado por deuda vencida',
+        style: estilo?.copyWith(
+          color: ColoresApp.error,
+          fontWeight: FontWeight.w600,
+        ),
+      );
+    }
     if (disponible != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,

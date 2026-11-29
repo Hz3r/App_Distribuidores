@@ -906,7 +906,13 @@ El repartidor no ve nada de esto.
   regla de `crear_pedido` y de `CreditoRepositorio.deuda`.
 - **Crédito disponible** = `creditoDisponible(bodega, usado)`
   (`features/carrito/domain/opciones_pedido.dart`). Solo con crédito habilitado; sin límite no
-  hay disponible.
+  hay disponible. **Excepción: crédito bloqueado.** `crear_pedido` rechaza todo pedido a crédito
+  (`P0004`, "La bodega tiene deuda vencida") mientras la bodega tenga un pedido a crédito con
+  saldo y `vence_en` anterior a hoy, aunque el límite alcance. Con crédito habilitado y **vencido
+  > 0** la app trata el crédito como bloqueado y el disponible es `0`: Pagos y deuda muestra
+  "Disponible S/ 0.00" y, en rojo, "Crédito bloqueado por deuda vencida"; el carrito muestra
+  "Bloqueado por deuda vencida" en la opción "Crédito" y no deja confirmar a crédito ("Tienes
+  deuda vencida. Paga para volver a comprar a crédito."), y el envío revalida igual.
 
 Los totales salen de los saldos de `pedidos`, nunca de sumar `pagos`: un pago anulado
 (`anulado_en` no nulo) se muestra tachado con la etiqueta "Anulado" y no cuenta en ningún total.
@@ -924,8 +930,12 @@ identidad; la RLS ya deja al cliente leer los pedidos y pagos de su bodega):
    (los anulados incluidos). Alimenta la sección "Pagos" del detalle, que no se muestra si no
    hay pagos o si la lectura falla.
 
-Tras crear o cancelar un pedido (`invalidarTrasPedido`) se vuelven a leer el estado de cuenta y
-la lista de pagos.
+Qué invalida qué (`invalidarCuenta`: estado de cuenta, lista de pagos y la deuda a crédito del
+carrito). Se invalida al: entrar a Pagos y deuda, deslizar para refrescar Pagos, Inicio o el
+detalle de un pedido, crear o cancelar un pedido (`invalidarTrasPedido`) y cuando la base rechaza
+una cancelación (`P0006`, `42501` o `P0002`: el pedido cambió por otro lado). Los pagos de un
+pedido (`pagosDePedido`) se vuelven a leer solo al refrescar el detalle. El vencido y el orden se
+calculan al mostrar, con la hora de ese momento, sobre los pedidos tal como se leyeron.
 
 ---
 

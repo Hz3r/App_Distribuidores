@@ -61,12 +61,15 @@ int? creditoDisponible({
 }
 
 /// Por qué todavía no se puede confirmar el pedido; `null` si se puede.
-/// [creditoDisponible] es `null` si no se pudo calcular.
+/// [creditoDisponible] es `null` si no se pudo calcular. Con
+/// [creditoBloqueado] (deuda vencida) no se puede pedir a crédito, sin
+/// importar el disponible.
 String? motivoBloqueo({
   required ResumenCarrito resumen,
   required OpcionesPedido opciones,
   required ClienteNegocio? bodega,
   required int? creditoDisponible,
+  required bool creditoBloqueado,
 }) {
   if (resumen.vacio) return 'Tu carrito está vacío.';
   if (resumen.tieneProblemas) {
@@ -77,6 +80,9 @@ String? motivoBloqueo({
     return 'Agrega la dirección de tu negocio para pedir con reparto.';
   }
   if (opciones.condicion == CondicionPago.credito) {
+    if (creditoBloqueado) {
+      return 'Tienes deuda vencida. Paga para volver a comprar a crédito.';
+    }
     if (creditoDisponible == null) {
       return 'No pudimos consultar tu crédito. Inténtalo de nuevo.';
     }

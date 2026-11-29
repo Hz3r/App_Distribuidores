@@ -4,29 +4,43 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../shared/fechas.dart';
 import '../../../../shared/tema_app.dart';
 import '../../../../shared/widgets/texto_ajustable.dart';
-import '../../domain/cuenta_repositorio.dart';
 import '../../domain/estado_cuenta.dart';
 
-/// Un pago en "Pagos recibidos": pedido, fecha, método con su referencia y
-/// monto. Un pago anulado va tachado y lo dice; no cuenta en ningún total.
+/// Un pago: pedido (si se da [numeroPedido]), fecha, método con su
+/// referencia y monto. Sin [numeroPedido] (dentro del detalle de un pedido),
+/// la fecha va primero y en negrita. Un pago anulado va tachado y lo dice; no
+/// cuenta en ningún total.
 class FilaPago extends StatelessWidget {
-  const FilaPago({required this.recibido, required this.ahora, super.key});
+  const FilaPago({
+    required this.pago,
+    required this.ahora,
+    this.numeroPedido,
+    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    super.key,
+  });
 
-  final PagoRecibido recibido;
+  final Pago pago;
   final DateTime ahora;
+
+  /// El número del pedido al que se pagó; `null` lo oculta.
+  final int? numeroPedido;
+
+  /// Espacio alrededor de la fila.
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
-    final pago = recibido.pago;
     final anulado = pago.anuladoEn != null;
     final referencia = pago.referencia?.trim() ?? '';
     final metodo = referencia.isEmpty
         ? textoMetodo(pago.metodo)
         : '${textoMetodo(pago.metodo)} · Ref. $referencia';
     final suave = textos.bodyMedium?.copyWith(color: ColoresApp.textoSuave);
+    final fecha = fechaCorta(pago.creadoEn, ahora: ahora);
+    final numero = numeroPedido;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: padding,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -35,12 +49,12 @@ class FilaPago extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Pedido #${recibido.numeroPedido}',
+                  numero == null ? fecha : 'Pedido #$numero',
                   style: textos.bodyLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                Text(fechaCorta(pago.creadoEn, ahora: ahora), style: suave),
+                if (numero != null) Text(fecha, style: suave),
                 Text(metodo, style: suave),
               ],
             ),

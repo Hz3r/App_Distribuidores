@@ -4,6 +4,7 @@ import 'package:app_movil/src/config/rutas.dart';
 import 'package:app_movil/src/features/carrito/presentation/carrito_providers.dart';
 import 'package:app_movil/src/features/catalogo/presentation/catalogo_providers.dart';
 import 'package:app_movil/src/features/pagos/domain/cuenta_repositorio.dart';
+import 'package:app_movil/src/features/pagos/presentation/cuenta_providers.dart';
 import 'package:app_movil/src/features/pedidos/presentation/widgets/linea_tiempo_pedido.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -248,6 +249,28 @@ void main() {
     });
   });
 
+  testWidgets('al deslizar para refrescar también se vuelve a leer el estado '
+      'de cuenta', (tester) async {
+    final cuenta = CuentaRepositorioFijo();
+    final (pedidos: _, router: _, :container) = await montar(
+      tester,
+      cuenta: cuenta,
+    );
+    // Como la lee quien lo muestra (Perfil o Inicio).
+    container.listen(estadoCuentaProvider, (_, _) {});
+    await container.read(estadoCuentaProvider.future);
+    expect(cuenta.llamadasPedidos, hasLength(1));
+
+    await tester.fling(
+      find.text('Estado del pedido'),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+
+    expect(cuenta.llamadasPedidos, hasLength(2));
+  });
+
   testWidgets('muestra la línea de tiempo', (tester) async {
     await montar(tester);
 
@@ -430,7 +453,13 @@ void main() {
       testWidgets('$codigo avisa que ya no se puede cancelar y recarga', (
         tester,
       ) async {
-        final (:pedidos, router: _, container: _) = await montar(tester);
+        final cuenta = CuentaRepositorioFijo();
+        final (:pedidos, router: _, :container) = await montar(
+          tester,
+          cuenta: cuenta,
+        );
+        container.listen(estadoCuentaProvider, (_, _) {});
+        await container.read(estadoCuentaProvider.future);
         pedidos.errorCancelar = PostgrestException(
           message: 'transición no válida',
           code: codigo,
@@ -446,6 +475,9 @@ void main() {
 
         expect(find.text('El pedido ya no se puede cancelar.'), findsOneWidget);
         expect(pedidos.llamadasPorId.length, lecturas + 1);
+        // La cancelación rechazada indica que el pedido cambió: la deuda
+        // también.
+        expect(cuenta.llamadasPedidos, hasLength(2));
         expect(find.text('Cancelar pedido'), findsNothing);
         await dejarPasarAviso(tester);
       });

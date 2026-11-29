@@ -87,10 +87,64 @@ void main() {
       final estado = calcularEstadoCuenta(
         pedidosConSaldo: mezcla(),
         bodega: bodegaConCredito(limite: 100000),
-        ahora: ahora,
+        ahora: ahora.subtract(const Duration(days: 3)),
       );
       expect(estado.limiteCreditoCentimos, 100000);
       expect(estado.creditoDisponibleCentimos, 100000 - 22000);
+    });
+
+    test('con deuda vencida el crédito queda bloqueado y sin disponible', () {
+      // La base rechaza todo pedido a crédito con un pedido a crédito vencido.
+      final estado = calcularEstadoCuenta(
+        pedidosConSaldo: mezcla(),
+        bodega: bodegaConCredito(limite: 100000),
+        ahora: ahora,
+      );
+      expect(estado.vencidoCentimos, 12000);
+      expect(estado.creditoBloqueado, isTrue);
+      expect(estado.creditoDisponibleCentimos, 0);
+      // El límite y lo usado se siguen mostrando.
+      expect(estado.limiteCreditoCentimos, 100000);
+      expect(estado.creditoUsadoCentimos, 22000);
+    });
+
+    test('sin deuda vencida el crédito no está bloqueado', () {
+      final estado = calcularEstadoCuenta(
+        pedidosConSaldo: [
+          pedidoConSaldo(
+            'c',
+            condicion: CondicionPago.credito,
+            total: 3000,
+            venceEn: DateTime(2026, 12, 9),
+          ),
+        ],
+        bodega: bodegaConCredito(limite: 100000),
+        ahora: ahora,
+      );
+      expect(estado.creditoBloqueado, isFalse);
+      expect(estado.creditoDisponibleCentimos, 97000);
+    });
+
+    test('sin crédito habilitado no hay bloqueo aunque haya vencido', () {
+      final estado = calcularEstadoCuenta(
+        pedidosConSaldo: mezcla(),
+        bodega: bodegaSinCredito(),
+        ahora: ahora,
+      );
+      expect(estado.vencidoCentimos, 12000);
+      expect(estado.creditoBloqueado, isFalse);
+      expect(estado.creditoDisponibleCentimos, isNull);
+    });
+
+    test('crédito habilitado sin límite y con vencido: bloqueado, disponible '
+        'cero', () {
+      final estado = calcularEstadoCuenta(
+        pedidosConSaldo: mezcla(),
+        bodega: bodegaConCredito(limite: null),
+        ahora: ahora,
+      );
+      expect(estado.creditoBloqueado, isTrue);
+      expect(estado.creditoDisponibleCentimos, 0);
     });
 
     test('el disponible no baja de cero', () {
@@ -118,7 +172,7 @@ void main() {
       final estado = calcularEstadoCuenta(
         pedidosConSaldo: mezcla(),
         bodega: bodegaConCredito(limite: null),
-        ahora: ahora,
+        ahora: ahora.subtract(const Duration(days: 3)),
       );
       expect(estado.limiteCreditoCentimos, isNull);
       expect(estado.creditoDisponibleCentimos, isNull);

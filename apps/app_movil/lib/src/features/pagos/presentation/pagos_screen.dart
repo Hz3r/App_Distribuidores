@@ -23,7 +23,7 @@ class PagosScreen extends ConsumerWidget {
   /// Vuelve a pedir la deuda y los pagos. Si fallan, se sigue mostrando lo
   /// que había y [build] lo avisa.
   Future<void> _recargar(WidgetRef ref) async {
-    invalidarCuenta(ref);
+    invalidarCuenta(ref.invalidate);
     try {
       await Future.wait([
         ref.read(estadoCuentaProvider.future),
@@ -86,11 +86,11 @@ class PagosScreen extends ConsumerWidget {
               icono: Icons.cloud_off_outlined,
               mensaje: 'No pudimos cargar tu estado de cuenta.',
               accion: 'Reintentar',
-              alAccion: () => invalidarCuenta(ref),
+              alAccion: () => invalidarCuenta(ref.invalidate),
             );
     } else {
       final ahora = ref.watch(relojProvider)();
-      final estado = cuenta.estado;
+      final estado = cuenta.estadoA(ahora);
       cuerpo = RefreshIndicator(
         onRefresh: () => _recargar(ref),
         child: ListView(
@@ -126,7 +126,11 @@ class PagosScreen extends ConsumerWidget {
               _TarjetaPagos(
                 children: [
                   for (final recibido in pagina.pagos)
-                    FilaPago(recibido: recibido, ahora: ahora),
+                    FilaPago(
+                      pago: recibido.pago,
+                      numeroPedido: recibido.numeroPedido,
+                      ahora: ahora,
+                    ),
                 ],
               ),
               if (pagina.hayMas)

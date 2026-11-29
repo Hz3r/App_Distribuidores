@@ -17,6 +17,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../catalogo/fabricas.dart';
 import '../catalogo/montar_cliente.dart';
+import '../pagos/fabricas_pagos.dart' show pedidoConSaldo;
 import '../registro/dobles.dart';
 import '../soporte/dobles_cliente.dart';
 
@@ -97,6 +98,7 @@ void main() {
     Map<String, int> lineas = const {},
     ControlAccesoFalso? control,
     CreditoRepositorioFijo? credito,
+    CuentaRepositorioFijo? cuenta,
     PedidosRepositorioFijo? pedidos,
     CatalogoRepositorioFijo? catalogos,
     String ubicacion = AppRutas.carrito,
@@ -106,6 +108,7 @@ void main() {
       repositorio: catalogos ?? CatalogoRepositorioFijo(catalogoDelCarrito()),
       control: control ?? accesoDe(),
       credito: credito,
+      cuenta: cuenta,
       pedidosCreados: pedidos,
       ubicacion: AppRutas.catalogo,
     );
@@ -315,6 +318,45 @@ void main() {
         of: find.byType(TarjetaEntregaPago),
         matching: find.text('El total supera tu crédito disponible.'),
       ),
+      findsOneWidget,
+    );
+    expect(botonConfirmar(tester).onPressed, isNull);
+
+    await tocar(tester, find.text('Contado'));
+    expect(botonConfirmar(tester).onPressed, isNotNull);
+  });
+
+  testWidgets('con deuda vencida el crédito aparece bloqueado y no se puede '
+      'confirmar a crédito', (tester) async {
+    // Hoy es el 26 de noviembre: el #1042 venció el 23.
+    final cuenta = CuentaRepositorioFijo(
+      pedidos: [
+        pedidoConSaldo(
+          'ped-1042',
+          numero: 1042,
+          condicion: CondicionPago.credito,
+          total: 20000,
+          saldo: 12000,
+          venceEn: DateTime(2026, 11, 23),
+        ),
+      ],
+    );
+    await montar(
+      tester,
+      lineas: {'p2-caja': 1},
+      control: accesoDe(credito: true, limite: 500000),
+      credito: CreditoRepositorioFijo(12000),
+      cuenta: cuenta,
+    );
+
+    expect(find.text('Crédito'), findsOneWidget);
+    expect(find.text('Bloqueado por deuda vencida'), findsOneWidget);
+    expect(find.textContaining('Disponible S/'), findsNothing);
+
+    await tocar(tester, find.text('Crédito'));
+
+    expect(
+      find.text('Tienes deuda vencida. Paga para volver a comprar a crédito.'),
       findsOneWidget,
     );
     expect(botonConfirmar(tester).onPressed, isNull);

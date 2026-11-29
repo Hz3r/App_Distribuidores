@@ -70,18 +70,18 @@ final class CuentaRepositorioProvider
 String _$cuentaRepositorioHash() => r'42158da7014dc279bfc3d14e31dd61a98b53f5c8';
 
 /// Lo que debe la bodega activa: sus pedidos con saldo y el crédito de su
-/// membresía, con el día de hoy en la zona del distribuidor. Se vuelve a leer
-/// al cambiar de distribuidor o de bodega y con `ref.invalidate`. Sin una
-/// membresía de bodega activa falla con [StateError]. Sin reintentos
+/// membresía (las cifras salen de [EstadoCuentaDe.estadoA]). Se vuelve a
+/// leer al cambiar de distribuidor o de bodega y con `ref.invalidate`. Sin
+/// una membresía de bodega activa falla con [StateError]. Sin reintentos
 /// automáticos.
 
 @ProviderFor(estadoCuenta)
 final estadoCuentaProvider = EstadoCuentaProvider._();
 
 /// Lo que debe la bodega activa: sus pedidos con saldo y el crédito de su
-/// membresía, con el día de hoy en la zona del distribuidor. Se vuelve a leer
-/// al cambiar de distribuidor o de bodega y con `ref.invalidate`. Sin una
-/// membresía de bodega activa falla con [StateError]. Sin reintentos
+/// membresía (las cifras salen de [EstadoCuentaDe.estadoA]). Se vuelve a
+/// leer al cambiar de distribuidor o de bodega y con `ref.invalidate`. Sin
+/// una membresía de bodega activa falla con [StateError]. Sin reintentos
 /// automáticos.
 
 final class EstadoCuentaProvider
@@ -93,9 +93,9 @@ final class EstadoCuentaProvider
         >
     with $FutureModifier<EstadoCuentaDe>, $FutureProvider<EstadoCuentaDe> {
   /// Lo que debe la bodega activa: sus pedidos con saldo y el crédito de su
-  /// membresía, con el día de hoy en la zona del distribuidor. Se vuelve a leer
-  /// al cambiar de distribuidor o de bodega y con `ref.invalidate`. Sin una
-  /// membresía de bodega activa falla con [StateError]. Sin reintentos
+  /// membresía (las cifras salen de [EstadoCuentaDe.estadoA]). Se vuelve a
+  /// leer al cambiar de distribuidor o de bodega y con `ref.invalidate`. Sin
+  /// una membresía de bodega activa falla con [StateError]. Sin reintentos
   /// automáticos.
   EstadoCuentaProvider._()
     : super(
@@ -123,7 +123,7 @@ final class EstadoCuentaProvider
   }
 }
 
-String _$estadoCuentaHash() => r'7c2ac58fe946b3d7bb5f2508692dcedc1c8598f9';
+String _$estadoCuentaHash() => r'7ccf5264e38542c14ec0b84977e19b1acfaac21b';
 
 /// Los pagos de la bodega activa, de a [tamanoPaginaPagos]. Se vuelve a pedir
 /// desde cero al cambiar de distribuidor o de bodega y con `ref.invalidate`.

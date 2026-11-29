@@ -41,7 +41,9 @@ class PerfilScreen extends ConsumerWidget {
     // La deuda solo se lee para la bodega: el repartidor no ve esta fila.
     final deuda = esRepartidor
         ? null
-        : observarEstadoCuenta(ref).cuenta?.estado.deudaCentimos;
+        : observarEstadoCuenta(ref).cuenta
+              ?.estadoA(ref.watch(relojProvider)())
+              .deudaCentimos;
 
     return Scaffold(
       backgroundColor: ColoresApp.fondoPantalla,

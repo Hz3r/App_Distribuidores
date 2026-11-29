@@ -12,6 +12,7 @@ class EstadoCuenta {
     required this.deudaCentimos,
     required this.vencidoCentimos,
     required this.porPagarAlRecibirCentimos,
+    required this.creditoHabilitado,
     required this.creditoUsadoCentimos,
     required this.limiteCreditoCentimos,
     required this.creditoDisponibleCentimos,
@@ -28,14 +29,22 @@ class EstadoCuenta {
   /// Saldo de los pedidos todavía no entregados, a contado.
   final int porPagarAlRecibirCentimos;
 
+  /// La bodega puede pedir a crédito.
+  final bool creditoHabilitado;
+
   /// Saldo de los pedidos a crédito, entregados o no.
   final int creditoUsadoCentimos;
 
   /// `null` sin crédito habilitado o sin límite.
   final int? limiteCreditoCentimos;
 
-  /// `null` sin crédito habilitado o sin límite.
+  /// `null` sin crédito habilitado o sin límite; `0` con el crédito
+  /// bloqueado ([creditoBloqueado]).
   final int? creditoDisponibleCentimos;
+
+  /// Con crédito habilitado y deuda vencida: `crear_pedido` rechaza todo
+  /// pedido a crédito (aunque el límite alcance) hasta que se pague.
+  bool get creditoBloqueado => creditoHabilitado && vencidoCentimos > 0;
 
   /// Los pedidos con saldo, en el orden en que se muestran: vencidos primero,
   /// luego por `vence_en` (sin fecha al final) y luego por creación.
@@ -76,10 +85,10 @@ EstadoCuenta calcularEstadoCuenta({
   }
 
   final conCredito = bodega != null && bodega.creditoHabilitado;
-  final disponible = creditoDisponible(
-    bodega: bodega,
-    deudaCentimos: creditoUsado,
-  );
+  // Con deuda vencida la base no deja pedir a crédito: no queda disponible.
+  final disponible = conCredito && vencido > 0
+      ? 0
+      : creditoDisponible(bodega: bodega, deudaCentimos: creditoUsado);
 
   // `sort` no es estable: el desempate final por número y id lo vuelve
   // determinista.
@@ -105,6 +114,7 @@ EstadoCuenta calcularEstadoCuenta({
     deudaCentimos: deuda,
     vencidoCentimos: vencido,
     porPagarAlRecibirCentimos: porPagarAlRecibir,
+    creditoHabilitado: conCredito,
     creditoUsadoCentimos: creditoUsado,
     limiteCreditoCentimos: conCredito ? bodega.limiteCreditoCentimos : null,
     creditoDisponibleCentimos: disponible,

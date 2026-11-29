@@ -8,6 +8,6 @@ import 'cuenta_providers.dart';
 /// Abre "Pagos y deuda" con la deuda y los pagos al día: quien la mostraba
 /// antes (Perfil) ya los leyó, y esa lectura puede ser vieja.
 void abrirPagosYDeuda(BuildContext context, WidgetRef ref) {
-  invalidarCuenta(ref);
+  invalidarCuenta(ref.invalidate);
   context.go(AppRutas.pagos);
 }

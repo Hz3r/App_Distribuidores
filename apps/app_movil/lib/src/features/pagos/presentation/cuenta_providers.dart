@@ -1,11 +1,9 @@
 import 'package:core/core.dart';
-import 'package:flutter_riverpod/experimental/mutation.dart'
-    show MutationTarget;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../shared/lectura_vigente.dart';
-import '../../inicio/presentation/inicio_providers.dart';
+import '../../carrito/presentation/carrito_providers.dart';
 import '../../sesion/presentation/sesion_activa.dart';
 import '../data/cuenta_repositorio_supabase.dart';
 import '../domain/cuenta_repositorio.dart';
@@ -21,25 +19,46 @@ part 'cuenta_providers.g.dart';
 CuentaRepositorio cuentaRepositorio(Ref ref) =>
     CuentaRepositorioSupabase(supabase);
 
-/// Vuelve a pedir la deuda y los pagos de la bodega. [ref] es el `Ref` de un
-/// provider o el `WidgetRef` de una pantalla.
-void invalidarCuenta(MutationTarget ref) {
-  ref.container
-    ..invalidate(estadoCuentaProvider)
-    ..invalidate(listaPagosProvider);
+/// Vuelve a pedir la deuda, los pagos y el crédito disponible del carrito de
+/// la bodega. [invalidar] es el `invalidate` de un `Ref`, de un `WidgetRef` o
+/// de un `ProviderContainer`: `invalidarCuenta(ref.invalidate)`.
+void invalidarCuenta(void Function(ProviderOrFamily) invalidar) {
+  invalidar(estadoCuentaProvider);
+  invalidar(listaPagosProvider);
+  invalidar(deudaCreditoProvider);
 }
 
-/// El estado de cuenta de una bodega, con la identidad para la que se leyó.
-typedef EstadoCuentaDe = ({
-  String distribuidorId,
-  String clienteId,
-  EstadoCuenta estado,
-});
+/// Los pedidos con saldo de una bodega, con la identidad para la que se
+/// leyeron. Guarda los pedidos tal cual llegaron: el vencido, el orden y los
+/// textos dependen de la hora, así que se calculan al mostrarlos con
+/// [estadoA] y todo lo que se ve usa la misma hora.
+class EstadoCuentaDe {
+  const EstadoCuentaDe({
+    required this.distribuidorId,
+    required this.clienteId,
+    required this.pedidos,
+    required this.bodega,
+  });
+
+  final String distribuidorId;
+  final String clienteId;
+  final List<Pedido> pedidos;
+
+  /// La bodega (con su crédito) con que se leyó.
+  final ClienteNegocio? bodega;
+
+  /// El estado de cuenta si "ahora" es [ahora].
+  EstadoCuenta estadoA(DateTime ahora) => calcularEstadoCuenta(
+    pedidosConSaldo: pedidos,
+    bodega: bodega,
+    ahora: ahora,
+  );
+}
 
 /// Lo que debe la bodega activa: sus pedidos con saldo y el crédito de su
-/// membresía, con el día de hoy en la zona del distribuidor. Se vuelve a leer
-/// al cambiar de distribuidor o de bodega y con `ref.invalidate`. Sin una
-/// membresía de bodega activa falla con [StateError]. Sin reintentos
+/// membresía (las cifras salen de [EstadoCuentaDe.estadoA]). Se vuelve a
+/// leer al cambiar de distribuidor o de bodega y con `ref.invalidate`. Sin
+/// una membresía de bodega activa falla con [StateError]. Sin reintentos
 /// automáticos.
 @Riverpod(retry: sinReintentos)
 Future<EstadoCuentaDe> estadoCuenta(Ref ref) async {
@@ -58,14 +77,11 @@ Future<EstadoCuentaDe> estadoCuenta(Ref ref) async {
   final pedidos = await ref
       .watch(cuentaRepositorioProvider)
       .pedidosConSaldo(distribuidorId: distribuidorId, clienteId: clienteId);
-  return (
+  return EstadoCuentaDe(
     distribuidorId: distribuidorId,
     clienteId: clienteId,
-    estado: calcularEstadoCuenta(
-      pedidosConSaldo: pedidos,
-      bodega: bodega,
-      ahora: ref.read(relojProvider)(),
-    ),
+    pedidos: pedidos,
+    bodega: bodega,
   );
 }
 

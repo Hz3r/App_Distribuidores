@@ -9,6 +9,8 @@ import '../../carrito/domain/opciones_pedido.dart';
 import '../../carrito/presentation/carrito_providers.dart';
 import '../../catalogo/domain/catalogo.dart';
 import '../../catalogo/presentation/catalogo_providers.dart';
+import '../../inicio/presentation/inicio_providers.dart';
+import '../../pagos/presentation/cuenta_providers.dart';
 import '../../sesion/presentation/sesion_activa.dart';
 import '../domain/clave_idempotencia.dart';
 import '../domain/fallo_envio.dart';
@@ -160,6 +162,7 @@ class EnvioPedido extends _$EnvioPedido {
     if (resumen.tieneProblemas) return _noEnviado(_avisoProductos);
 
     int? disponible;
+    var creditoBloqueado = false;
     if (opciones.condicion == CondicionPago.credito &&
         bodega.creditoHabilitado) {
       try {
@@ -171,12 +174,24 @@ class EnvioPedido extends _$EnvioPedido {
         disponible = null;
       }
       if (!vigente()) return null;
+      // La deuda vencida bloquea el crédito (como en `crear_pedido`). Si no
+      // se puede leer el estado de cuenta, la base decide.
+      try {
+        final cuenta = await ref.read(estadoCuentaProvider.future);
+        creditoBloqueado = cuenta
+            .estadoA(ref.read(relojProvider)())
+            .creditoBloqueado;
+      } catch (_) {
+        creditoBloqueado = false;
+      }
+      if (!vigente()) return null;
     }
     final motivo = motivoBloqueo(
       resumen: resumen,
       opciones: opciones,
       bodega: bodega,
       creditoDisponible: disponible,
+      creditoBloqueado: creditoBloqueado,
     );
     if (motivo != null) return _noEnviado(motivo);
 

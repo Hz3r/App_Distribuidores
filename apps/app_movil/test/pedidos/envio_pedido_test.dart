@@ -5,6 +5,7 @@ import 'package:app_movil/src/features/carrito/presentation/carrito_providers.da
 import 'package:app_movil/src/features/catalogo/domain/catalogo.dart';
 import 'package:app_movil/src/features/catalogo/presentation/catalogo_providers.dart';
 import 'package:app_movil/src/features/inicio/presentation/inicio_providers.dart';
+import 'package:app_movil/src/features/pagos/presentation/cuenta_providers.dart';
 import 'package:app_movil/src/features/pedidos/presentation/envio_pedido.dart';
 import 'package:app_movil/src/features/pedidos/presentation/pedidos_providers.dart';
 import 'package:app_movil/src/features/sesion/domain/acceso.dart';
@@ -16,6 +17,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../catalogo/fabricas.dart';
 import '../catalogo/montar_cliente.dart';
+import '../pagos/fabricas_pagos.dart' show pedidoConSaldo;
 import '../registro/dobles.dart';
 import '../sesion/acceso_fijo.dart';
 import '../soporte/dobles_cliente.dart';
@@ -66,6 +68,7 @@ void main() {
   late CatalogoRepositorioFijo catalogos;
   late PedidosRepositorioFijo pedidos;
   late CreditoRepositorioFijo credito;
+  late CuentaRepositorioFijo cuenta;
 
   /// Bodega de d1 con dirección y, si se pide, crédito.
   Membresia bodega({bool creditoHabilitado = false, int? limite}) {
@@ -87,6 +90,7 @@ void main() {
     catalogos = CatalogoRepositorioFijo(catalogoCon());
     pedidos = PedidosRepositorioFijo();
     credito = CreditoRepositorioFijo();
+    cuenta = CuentaRepositorioFijo();
     container = ProviderContainer(
       retry: (_, _) => null,
       overrides: [
@@ -94,6 +98,8 @@ void main() {
         catalogoRepositorioProvider.overrideWithValue(catalogos),
         pedidosRepositorioProvider.overrideWithValue(pedidos),
         creditoRepositorioProvider.overrideWithValue(credito),
+        cuentaRepositorioProvider.overrideWithValue(cuenta),
+        relojProvider.overrideWithValue(() => ahoraDePrueba),
         tiempoEsperaEnvioProvider.overrideWithValue(
           const Duration(milliseconds: 20),
         ),
@@ -340,6 +346,62 @@ void main() {
     expect(pedidos.llamadasCrear, isEmpty);
     expect(estado().aviso, 'El total supera tu crédito disponible.');
     expect(credito.lecturas, [(distribuidorId: 'd1', clienteId: 'cn-d1')]);
+  });
+
+  test('crédito con deuda vencida: no envía y avisa del bloqueo', () async {
+    montar(activa: bodega(creditoHabilitado: true, limite: 100000));
+    // Hoy es el 26 de noviembre: el #1042 venció el 23.
+    cuenta.pedidos = [
+      pedidoConSaldo(
+        'ped-1042',
+        numero: 1042,
+        condicion: CondicionPago.credito,
+        total: 20000,
+        venceEn: DateTime(2026, 11, 23),
+      ),
+    ];
+    credito.deudaCentimos = 20000;
+    agregar('p2-caja', 1);
+    container
+        .read(opcionesPedidoActualesProvider.notifier)
+        .fijar(const OpcionesPedido(condicion: CondicionPago.credito));
+
+    expect(await envio().confirmar(totalMostrado: 4500), isNull);
+
+    expect(pedidos.llamadasCrear, isEmpty);
+    expect(
+      estado().aviso,
+      'Tienes deuda vencida. Paga para volver a comprar a crédito.',
+    );
+  });
+
+  test('crédito con deuda vencida pero al contado: envía', () async {
+    montar(activa: bodega(creditoHabilitado: true, limite: 100000));
+    cuenta.pedidos = [
+      pedidoConSaldo(
+        'ped-1042',
+        numero: 1042,
+        condicion: CondicionPago.credito,
+        total: 20000,
+        venceEn: DateTime(2026, 11, 23),
+      ),
+    ];
+    agregar('p2-caja', 1);
+
+    expect((await envio().confirmar(totalMostrado: 4500))?.id, 'ped-1');
+  });
+
+  test('crédito: si no se puede leer el estado de cuenta, sigue como antes '
+      '(la base decide)', () async {
+    montar(activa: bodega(creditoHabilitado: true, limite: 100000));
+    cuenta.errorPedidos = Exception('sin red');
+    agregar('p2-caja', 1);
+    container
+        .read(opcionesPedidoActualesProvider.notifier)
+        .fijar(const OpcionesPedido(condicion: CondicionPago.credito));
+
+    expect((await envio().confirmar(totalMostrado: 4500))?.id, 'ped-1');
+    expect(pedidos.llamadasCrear.single.condicion, CondicionPago.credito);
   });
 
   test('crédito dentro del límite: envía a crédito', () async {

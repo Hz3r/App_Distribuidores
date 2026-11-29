@@ -36,6 +36,6 @@ void main() {
 
     expect(cuenta.llamadasPedidos, hasLength(2));
     expect(cuenta.llamadasPagos, hasLength(2));
-    expect(estado.estado.deudaCentimos, 9000);
+    expect(estado.estadoA(ahoraDePrueba).deudaCentimos, 9000);
   });
 }

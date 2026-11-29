@@ -60,6 +60,9 @@ void main() {
     expect(consulta.igual, {'distribuidor_id': 'd1', 'pedido_id': 'ped-1'});
     expect(consulta.distinto, isEmpty);
     expect(consulta.mayorQue, isEmpty);
-    expect(consulta.orden, [(columna: 'creado_en', ascendente: true)]);
+    expect(consulta.orden, [
+      (columna: 'creado_en', ascendente: true),
+      (columna: 'id', ascendente: true),
+    ]);
   });
 }

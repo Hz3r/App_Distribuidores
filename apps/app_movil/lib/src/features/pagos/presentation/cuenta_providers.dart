@@ -1,4 +1,6 @@
 import 'package:core/core.dart';
+import 'package:flutter_riverpod/experimental/mutation.dart'
+    show MutationTarget;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -18,6 +20,14 @@ part 'cuenta_providers.g.dart';
 @Riverpod(keepAlive: true)
 CuentaRepositorio cuentaRepositorio(Ref ref) =>
     CuentaRepositorioSupabase(supabase);
+
+/// Vuelve a pedir la deuda y los pagos de la bodega. [ref] es el `Ref` de un
+/// provider o el `WidgetRef` de una pantalla.
+void invalidarCuenta(MutationTarget ref) {
+  ref.container
+    ..invalidate(estadoCuentaProvider)
+    ..invalidate(listaPagosProvider);
+}
 
 /// El estado de cuenta de una bodega, con la identidad para la que se leyó.
 typedef EstadoCuentaDe = ({

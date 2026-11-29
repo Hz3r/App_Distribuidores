@@ -126,11 +126,11 @@ final ahoraDePrueba = DateTime.utc(2026, 11, 26, 15);
 /// (sin deuda si no se da), [pedidosCreados] (el repositorio que crea y lee
 /// los pedidos; uno vacío si no se da), [perfil] (el repositorio del perfil;
 /// uno sin datos si no se da), [cuenta] (el repositorio de la deuda y los
-/// pagos; uno sin deuda ni pagos si no se da) y [abrirEnlace] (lo que abre "Llamar" y
-/// "WhatsApp"; no abre nada si no se da), con el reloj
-/// en [ahoraDePrueba], y navega a [ubicacion], en un teléfono de [ancho]
-/// puntos lógicos. [control] reemplaza el acceso fijo de la bodega (por
-/// ejemplo, para cambiar de membresía durante la prueba).
+/// pagos; uno sin deuda ni pagos si no se da) y [abrirEnlace] (lo que abre
+/// "Llamar" y "WhatsApp"; no abre nada si no se da), con el reloj en
+/// [ahoraDePrueba], y navega a [ubicacion], en un teléfono de [ancho] puntos
+/// lógicos. [control] reemplaza el acceso fijo de la bodega (por ejemplo,
+/// para cambiar de membresía durante la prueba).
 ///
 /// Sin reintentos automáticos de Riverpod, para que un error quede a la
 /// vista; con [reintentosPorDefecto] el contenedor usa la política por

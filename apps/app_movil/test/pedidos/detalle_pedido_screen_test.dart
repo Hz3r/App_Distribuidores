@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app_movil/src/config/rutas.dart';
 import 'package:app_movil/src/features/carrito/presentation/carrito_providers.dart';
 import 'package:app_movil/src/features/catalogo/presentation/catalogo_providers.dart';
+import 'package:app_movil/src/features/pagos/domain/cuenta_repositorio.dart';
 import 'package:app_movil/src/features/pedidos/presentation/widgets/linea_tiempo_pedido.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../catalogo/montar_cliente.dart';
+import '../pagos/fabricas_pagos.dart';
 import '../soporte/dobles_cliente.dart';
 import 'fabricas_linea_tiempo.dart';
 
@@ -57,6 +59,7 @@ void main() {
     PedidosRepositorioFijo? repositorio,
     String id = 'ped-1',
     CatalogoRepositorioFijo? catalogo,
+    CuentaRepositorioFijo? cuenta,
   }) async {
     final doble =
         repositorio ?? PedidosRepositorioFijo(pedido: pedidoRecibido());
@@ -64,6 +67,7 @@ void main() {
       tester,
       repositorio: catalogo ?? CatalogoRepositorioFijo(catalogoDePrueba()),
       pedidosCreados: doble,
+      cuenta: cuenta,
       ubicacion: AppRutas.detallePedido(id),
     );
     return (
@@ -118,6 +122,130 @@ void main() {
     expect(pedidos.llamadasPorId, [
       (distribuidorId: 'd1', clienteId: 'cn-d1', id: 'ped-1'),
     ]);
+  });
+
+  group('pagos', () {
+    /// Un pago de S/ 80.00 por Yape y otro anulado de S/ 50.00 en efectivo.
+    List<PagoRecibido> pagosDelPedido() => [
+      (
+        pago: pagoDePrueba(
+          'pg-2',
+          pedidoId: 'ped-1',
+          monto: 5000,
+          metodo: MetodoPago.efectivo,
+          anuladoEn: DateTime.utc(2026, 11, 20),
+          creadoEn: DateTime.utc(2026, 11, 19, 15),
+        ),
+        numeroPedido: 1043,
+      ),
+      (
+        pago: pagoDePrueba(
+          'pg-1',
+          pedidoId: 'ped-1',
+          monto: 8000,
+          referencia: '123456',
+          creadoEn: DateTime.utc(2026, 11, 18, 14, 10),
+        ),
+        numeroPedido: 1043,
+      ),
+    ];
+
+    Future<void> verPagos(WidgetTester tester) => tester.scrollUntilVisible(
+      find.text('Pagos'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    testWidgets('muestra fecha, método, referencia y monto de cada pago', (
+      tester,
+    ) async {
+      final cuenta = CuentaRepositorioFijo(pagosGuardados: pagosDelPedido());
+      await montar(tester, cuenta: cuenta);
+      await verPagos(tester);
+
+      expect(find.text('Pagos'), findsOneWidget);
+      expect(find.text('18 nov · 9:10 a.m.'), findsOneWidget);
+      expect(find.text('Yape / Plin · Ref. 123456'), findsOneWidget);
+      expect(find.text('S/ 80.00'), findsOneWidget);
+      expect(cuenta.llamadasPagosDePedido, [
+        (distribuidorId: 'd1', pedidoId: 'ped-1'),
+      ]);
+    });
+
+    testWidgets('un pago anulado va tachado y dice "Anulado"; el otro no', (
+      tester,
+    ) async {
+      await montar(
+        tester,
+        cuenta: CuentaRepositorioFijo(pagosGuardados: pagosDelPedido()),
+      );
+      await verPagos(tester);
+
+      expect(find.text('Efectivo'), findsOneWidget);
+      expect(find.text('Anulado'), findsOneWidget);
+      TextDecoration? decoracion(String monto) =>
+          tester.widget<Text>(find.text(monto)).style?.decoration;
+      expect(decoracion('S/ 50.00'), TextDecoration.lineThrough);
+      expect(decoracion('S/ 80.00'), isNot(TextDecoration.lineThrough));
+    });
+
+    testWidgets('sin pagos no hay sección', (tester) async {
+      final cuenta = CuentaRepositorioFijo();
+      await montar(tester, cuenta: cuenta);
+      await irAlFinal(tester);
+
+      expect(find.text('Pagos'), findsNothing);
+      expect(cuenta.llamadasPagosDePedido, hasLength(1));
+    });
+
+    testWidgets('si la lectura falla no hay sección y el resto sigue', (
+      tester,
+    ) async {
+      final cuenta = CuentaRepositorioFijo(pagosGuardados: pagosDelPedido())
+        ..errorPagosDePedido = Exception('sin red');
+      await montar(tester, cuenta: cuenta);
+      await irAlFinal(tester);
+
+      expect(find.text('Pagos'), findsNothing);
+      expect(find.text('Pedido #1043'), findsOneWidget);
+      expect(find.text('Repetir pedido'), findsOneWidget);
+    });
+
+    testWidgets('no muestra pagos de otra bodega', (tester) async {
+      final cuenta = CuentaRepositorioFijo(
+        pagosGuardados: [
+          (
+            pago: pagoDePrueba('pg-x', pedidoId: 'ped-1', clienteId: 'cn-otra'),
+            numeroPedido: 1043,
+          ),
+        ],
+      );
+      await montar(tester, cuenta: cuenta);
+      await irAlFinal(tester);
+
+      expect(find.text('Pagos'), findsNothing);
+    });
+
+    testWidgets('al deslizar para refrescar se vuelven a leer', (tester) async {
+      final cuenta = CuentaRepositorioFijo();
+      await montar(tester, cuenta: cuenta);
+      await irAlFinal(tester);
+      expect(cuenta.llamadasPagosDePedido, hasLength(1));
+      expect(find.text('Pagos'), findsNothing);
+
+      cuenta.pagosGuardados = pagosDelPedido();
+      // El futuro de `show` espera al refresco: se bombea sin esperarlo.
+      unawaited(
+        tester
+            .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+            .show(),
+      );
+      await tester.pumpAndSettle();
+
+      expect(cuenta.llamadasPagosDePedido, hasLength(2));
+      await verPagos(tester);
+      expect(find.text('S/ 80.00'), findsOneWidget);
+    });
   });
 
   testWidgets('muestra la línea de tiempo', (tester) async {

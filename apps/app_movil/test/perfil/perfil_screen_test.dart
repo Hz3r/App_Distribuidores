@@ -7,6 +7,7 @@ import 'package:core/core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import '../catalogo/montar_cliente.dart';
 import '../pagos/fabricas_pagos.dart';
@@ -33,7 +34,7 @@ void main() {
         ConAcceso(membresias: todas ?? [activa], activa: activa),
       );
 
-  Future<({dynamic router, dynamic container})> montar(
+  Future<({GoRouter router, ProviderContainer container})> montar(
     WidgetTester tester,
     ControlAccesoFijo control,
   ) => montarCliente(
@@ -120,7 +121,7 @@ void main() {
 
       setUp(() => cuenta = CuentaRepositorioFijo());
 
-      Future<({dynamic router, dynamic container})> montarConCuenta(
+      Future<({GoRouter router, ProviderContainer container})> montarConCuenta(
         WidgetTester tester,
         ControlAccesoFijo control,
       ) => montarCliente(

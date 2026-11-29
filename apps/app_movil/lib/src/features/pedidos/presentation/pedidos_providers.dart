@@ -6,6 +6,7 @@ import '../../../shared/lectura_vigente.dart';
 import '../../carrito/presentation/carrito_providers.dart';
 import '../../catalogo/presentation/catalogo_providers.dart';
 import '../../inicio/presentation/inicio_providers.dart';
+import '../../pagos/presentation/cuenta_providers.dart';
 import '../../perfil/presentation/perfil_providers.dart';
 import '../../sesion/presentation/sesion_activa.dart';
 import '../data/pedidos_repositorio_supabase.dart';
@@ -48,8 +49,8 @@ Future<Pedido?> pedidoPorId(Ref ref, String id) async {
 }
 
 /// Lo que cambia cuando se crea o se cancela un pedido: el catálogo (stock),
-/// el resumen del inicio, la deuda a crédito, la lista de "Mis pedidos" y
-/// las cifras del perfil.
+/// el resumen del inicio, la deuda a crédito, la lista de "Mis pedidos", las
+/// cifras del perfil y el estado de cuenta con sus pagos.
 void invalidarTrasPedido(Ref ref) {
   ref
     ..invalidate(catalogoProvider)
@@ -57,6 +58,7 @@ void invalidarTrasPedido(Ref ref) {
     ..invalidate(deudaCreditoProvider)
     ..invalidate(listaPedidosProvider)
     ..invalidate(cifrasAnioProvider);
+  invalidarCuenta(ref);
 }
 
 /// Cancela pedidos de la bodega. Un pedido a la vez: mientras hay una

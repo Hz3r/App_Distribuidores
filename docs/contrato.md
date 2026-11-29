@@ -888,6 +888,45 @@ Estado de cada app:
   Si el distribuidor está `suspendido` o `cancelado`, el panel sigue abierto y muestra un aviso
   fijo (la BD ya rechaza los pedidos nuevos con `P0003`).
 
+### Pagos y deuda (`app_movil`, rol cliente, solo lectura)
+
+La bodega ve lo que debe y los pagos que le registró el distribuidor (panel) o el repartidor;
+la app no registra ni avisa pagos y no cambia la base. Pantalla `/perfil/pagos` (fila "Pagos y
+deuda" en Perfil), tarjeta "Debes S/ X" en Inicio y sección "Pagos" en el detalle del pedido.
+El repartidor no ve nada de esto.
+
+**Definiciones** (céntimos enteros). Sobre los pedidos de la bodega con
+`estado <> 'cancelado'` y `saldo_pendiente_centimos > 0`:
+
+- **Deuda** = suma del saldo de los pedidos `entregado` (contado o crédito).
+- **Vencido** = suma del saldo de los pedidos `entregado`, a crédito, con `vence_en` anterior a
+  hoy. "Hoy" es la fecha en la zona del distribuidor (`desfaseZonaDistribuidor`, UTC-5).
+- **Por pagar al recibir** = suma del saldo de los pedidos no entregados a **contado**.
+- **Crédito usado** = suma del saldo de los pedidos a **crédito**, entregados o no. Es la misma
+  regla de `crear_pedido` y de `CreditoRepositorio.deuda`.
+- **Crédito disponible** = `creditoDisponible(bodega, usado)`
+  (`features/carrito/domain/opciones_pedido.dart`). Solo con crédito habilitado; sin límite no
+  hay disponible.
+
+Los totales salen de los saldos de `pedidos`, nunca de sumar `pagos`: un pago anulado
+(`anulado_en` no nulo) se muestra tachado con la etiqueta "Anulado" y no cuenta en ningún total.
+
+**Lecturas** (todas con `distribuidor_id` y la bodega activa; la pantalla descarta datos de otra
+identidad; la RLS ya deja al cliente leer los pedidos y pagos de su bodega):
+
+1. **Pedidos con saldo:** `pedidos` con `distribuidor_id`, `cliente_id`,
+   `estado <> 'cancelado'` y `saldo_pendiente_centimos > 0`, paginado de 1000 en 1000 con orden
+   estable. De ahí salen la deuda, lo vencido, lo que se paga al recibir, el crédito usado y la
+   lista "Pedidos por pagar" (vencidos primero, luego por `vence_en` y por fecha de creación).
+2. **Pagos recibidos:** `pagos` con `distribuidor_id` y `cliente_id`, orden `creado_en desc,
+   id desc`, de 30 en 30, con el número de pedido embebido (`pedido:pedidos(numero)`).
+3. **Pagos de un pedido:** `pagos` con `pedido_id` y `distribuidor_id`, orden `creado_en asc`
+   (los anulados incluidos). Alimenta la sección "Pagos" del detalle, que no se muestra si no
+   hay pagos o si la lectura falla.
+
+Tras crear o cancelar un pedido (`invalidarTrasPedido`) se vuelven a leer el estado de cuenta y
+la lista de pagos.
+
 ---
 
 ## 8. Seed de desarrollo

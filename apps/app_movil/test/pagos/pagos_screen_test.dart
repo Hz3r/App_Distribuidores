@@ -6,6 +6,7 @@ import 'package:app_movil/src/features/sesion/domain/acceso.dart';
 import 'package:app_movil/src/shared/tema_app.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../catalogo/montar_cliente.dart';
@@ -96,7 +97,7 @@ void main() {
   /// alto: lo bastante alto para ver el resumen, los pedidos y los primeros
   /// pagos sin deslizar (con la fuente de las pruebas, el texto ocupa
   /// mucho).
-  Future<dynamic> montar(
+  Future<GoRouter> montar(
     WidgetTester tester, {
     ControlAccesoFijo? control,
     double alto = 2400,
@@ -277,6 +278,21 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(router.state.matchedLocation, '/pedidos/ped-1042');
+    });
+
+    testWidgets('"atrás" desde el detalle vuelve a Pagos y deuda', (
+      tester,
+    ) async {
+      cuenta.pedidos = pedidosDePrueba();
+      final router = await montar(tester);
+
+      await tester.tap(find.text('Pedido #1042 · 18 nov'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      expect(router.state.matchedLocation, AppRutas.pagos);
+      expect(find.text('Pagos y deuda'), findsOneWidget);
     });
   });
 

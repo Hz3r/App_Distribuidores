@@ -18,10 +18,10 @@ import '../domain/contacto.dart';
 import 'perfil_providers.dart';
 
 /// Perfil de la persona. Con rol cliente: su bodega, las cifras del año,
-/// "Datos del negocio", "Pagos y deuda", contactar al distribuidor, cambiar de distribuidor
-/// (si tiene más de uno) y cerrar sesión. Con rol repartidor, una versión
-/// reducida: su nombre, su distribuidor, cambiar de distribuidor y cerrar
-/// sesión.
+/// "Datos del negocio", "Pagos y deuda", contactar al distribuidor, cambiar
+/// de distribuidor (si tiene más de uno) y cerrar sesión. Con rol
+/// repartidor, una versión reducida: su nombre, su distribuidor, cambiar de
+/// distribuidor y cerrar sesión.
 class PerfilScreen extends ConsumerWidget {
   const PerfilScreen({super.key});
 

@@ -7,8 +7,11 @@ import '../../../config/rutas.dart';
 import '../../../shared/fechas.dart';
 import '../../../shared/lectura_vigente.dart';
 import '../../../shared/tema_app.dart';
+import '../../../shared/widgets/texto_ajustable.dart';
 import '../../catalogo/presentation/widgets/mensaje_estado.dart';
 import '../../inicio/presentation/inicio_providers.dart';
+import '../../pagos/domain/estado_cuenta.dart' show textoMetodo;
+import '../../pagos/presentation/cuenta_providers.dart';
 import '../../sesion/presentation/sesion_activa.dart';
 import '../domain/linea_tiempo.dart';
 import '../domain/textos_pedido.dart';
@@ -46,7 +49,9 @@ class _DetallePedidoScreenState extends ConsumerState<DetallePedidoScreen> {
   /// sigue mostrando lo que había.
   Future<void> _recargar() async {
     final mensajero = ScaffoldMessenger.of(context);
-    ref.invalidate(pedidoPorIdProvider(widget.pedidoId));
+    ref
+      ..invalidate(pedidoPorIdProvider(widget.pedidoId))
+      ..invalidate(pagosDePedidoProvider(widget.pedidoId));
     try {
       await ref.read(pedidoPorIdProvider(widget.pedidoId).future);
     } catch (_) {
@@ -250,6 +255,7 @@ class _Detalle extends StatelessWidget {
             ],
           ),
         ),
+        _SeccionPagos(pedido: pedido, ahora: ahora),
         const SizedBox(height: 20),
         FilledButton(onPressed: alRepetir, child: const Text('Repetir pedido')),
         if (pedido.estado == EstadoPedido.recibido) ...[
@@ -271,6 +277,116 @@ class _Detalle extends StatelessWidget {
             child: const Text('Cancelar pedido'),
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// Los pagos del pedido, del más antiguo al más reciente. No pinta nada sin
+/// pagos, mientras carga, si la lectura falla (el resto del detalle sigue) ni
+/// con pagos de otra bodega.
+class _SeccionPagos extends ConsumerWidget {
+  const _SeccionPagos({required this.pedido, required this.ahora});
+
+  final Pedido pedido;
+  final DateTime ahora;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pagos = ref
+        .watch(pagosDePedidoProvider(pedido.id))
+        .valorVigente(
+          (lista) => lista.every(
+            (p) =>
+                p.distribuidorId == pedido.distribuidorId &&
+                p.clienteId == pedido.clienteId,
+          ),
+        );
+    if (pagos == null || pagos.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: _Tarjeta(
+        titulo: 'Pagos',
+        child: Column(
+          children: [
+            for (final (i, pago) in pagos.indexed) ...[
+              if (i > 0) const Divider(height: 20, color: ColoresApp.borde),
+              _FilaPago(pago: pago, ahora: ahora),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Un pago: fecha, método con su referencia y monto. Anulado va tachado y
+/// lo dice.
+class _FilaPago extends StatelessWidget {
+  const _FilaPago({required this.pago, required this.ahora});
+
+  final Pago pago;
+  final DateTime ahora;
+
+  @override
+  Widget build(BuildContext context) {
+    final textos = Theme.of(context).textTheme;
+    final suave = textos.bodyMedium?.copyWith(color: ColoresApp.textoSuave);
+    final anulado = pago.anuladoEn != null;
+    final referencia = pago.referencia?.trim() ?? '';
+    final metodo = referencia.isEmpty
+        ? textoMetodo(pago.metodo)
+        : '${textoMetodo(pago.metodo)} · Ref. $referencia';
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                fechaCorta(pago.creadoEn, ahora: ahora),
+                style: textos.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              Text(metodo, style: suave),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              TextoAjustable(
+                pago.montoCentimos.formatoSoles,
+                style: textos.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: anulado ? ColoresApp.textoSuave : ColoresApp.texto,
+                  decoration: anulado ? TextDecoration.lineThrough : null,
+                ),
+              ),
+              if (anulado)
+                Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: ColoresApp.fondoError,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'Anulado',
+                    style: textos.bodySmall?.copyWith(
+                      color: ColoresApp.error,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }

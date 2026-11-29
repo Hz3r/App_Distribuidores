@@ -12,6 +12,8 @@ import '../../catalogo/domain/catalogo.dart';
 import '../../catalogo/domain/filtros_catalogo.dart';
 import '../../catalogo/presentation/catalogo_providers.dart';
 import '../../catalogo/presentation/widgets/tarjeta_producto.dart';
+import '../../pagos/presentation/abrir_pagos.dart';
+import '../../pagos/presentation/cuenta_providers.dart';
 import '../../pedidos/presentation/widgets/etiqueta_estado.dart';
 import '../../sesion/presentation/sesion_activa.dart';
 import '../domain/resumen_compras.dart';
@@ -65,6 +67,8 @@ class _InicioScreenState extends ConsumerState<InicioScreen> {
     ref
       ..invalidate(catalogoProvider)
       ..invalidate(resumenComprasProvider);
+    // La tarjeta de deuda se actualiza sola; si falla, no se muestra.
+    invalidarCuenta(ref);
     try {
       await Future.wait([
         ref.read(catalogoProvider.future),
@@ -105,6 +109,7 @@ class _InicioScreenState extends ConsumerState<InicioScreen> {
                 child: _Buscador(controller: _busqueda, alBuscar: _buscar),
               ),
               const SizedBox(height: 16),
+              const _TarjetaDeuda(),
               ..._contenido(),
             ],
           ),
@@ -293,6 +298,72 @@ class _Buscador extends StatelessWidget {
         fillColor: Colors.white,
         border: borde,
         enabledBorder: borde,
+      ),
+    );
+  }
+}
+
+/// "Debes S/ X" (y, si hay, "S/ Y vencido" en rojo), que abre "Pagos y
+/// deuda". Solo con deuda: mientras carga, si falla o si la lectura es de
+/// otra bodega no pinta nada (el inicio no muestra errores por ella).
+class _TarjetaDeuda extends ConsumerWidget {
+  const _TarjetaDeuda();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final estado = observarEstadoCuenta(ref).cuenta?.estado;
+    if (estado == null || estado.deudaCentimos <= 0) {
+      return const SizedBox.shrink();
+    }
+    final textos = Theme.of(context).textTheme;
+    return _Margen(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Material(
+          key: const ValueKey('tarjeta-deuda'),
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radioApp),
+            side: const BorderSide(color: ColoresApp.borde),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => abrirPagosYDeuda(context, ref),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Debes',
+                          style: textos.bodySmall?.copyWith(
+                            color: ColoresApp.textoSuave,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        _Cifra(estado.deudaCentimos.formatoSoles),
+                        if (estado.vencidoCentimos > 0) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            '${estado.vencidoCentimos.formatoSoles} vencido',
+                            style: textos.bodySmall?.copyWith(
+                              color: ColoresApp.error,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right, color: ColoresApp.textoSuave),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

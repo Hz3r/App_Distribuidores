@@ -424,8 +424,8 @@ class _FilaPedido extends StatelessWidget {
                             padding: const EdgeInsets.only(top: 2),
                             child: Text(
                               vencido
-                                  ? 'Venció el ${fechaCorta(vence)}'
-                                  : 'Vence el ${fechaCorta(vence)}',
+                                  ? 'Venció el ${fechaDeCalendario(vence)}'
+                                  : 'Vence el ${fechaDeCalendario(vence)}',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: vencido

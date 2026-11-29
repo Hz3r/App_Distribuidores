@@ -19,6 +19,7 @@ import '../../sesion/presentation/control_acceso.dart';
 import '../domain/resumen_ventas.dart';
 import 'dashboard_providers.dart';
 import 'grafico_ventas.dart';
+import '../../../shared/zona_horaria.dart';
 
 /// Resumen del negocio: ventas del mes, lo que hay que atender hoy, los
 /// mejores clientes y los productos que se están quedando sin disponibilidad.
@@ -28,7 +29,9 @@ class DashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final consulta = ref.watch(datosDashboardProvider);
-    final ahora = ref.watch(relojProvider)().toLocal();
+    final momento = ref.watch(relojProvider)();
+    // La hora del distribuidor, para el mes y el "hoy" del gráfico.
+    final ahora = horaDistribuidor(momento);
     final negocio = ref
         .watch(membresiaActivaProvider)
         ?.distribuidor
@@ -49,8 +52,8 @@ class DashboardScreen extends ConsumerWidget {
     return PaginaPanel(
       titulo: 'Dashboard',
       descripcion: negocio == null
-          ? 'Hoy es ${fechaLarga(ahora)}.'
-          : '$negocio · ${fechaLarga(ahora)}.',
+          ? 'Hoy es ${fechaLarga(momento)}.'
+          : '$negocio · ${fechaLarga(momento)}.',
       acciones: [
         IconButton(
           tooltip: 'Actualizar el resumen',
@@ -88,7 +91,9 @@ class _Contenido extends ConsumerWidget {
 
     void ir(String ruta) => GoRouter.maybeOf(context)?.go(ruta);
 
-    final mesAnterior = nombreMes(DateTime(ahora.year, ahora.month - 1).month);
+    final mesAnterior = nombreMes(
+      DateTime.utc(ahora.year, ahora.month - 1).month,
+    );
     final variacion = variacionPorcentual(
       resumen.ventasMesCentimos,
       resumen.ventasMesAnteriorCentimos,

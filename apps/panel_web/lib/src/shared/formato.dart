@@ -1,3 +1,5 @@
+import 'zona_horaria.dart';
+
 /// Convierte lo que la persona escribe como precio a céntimos, sin pasar por
 /// `double`. Acepta `62.90`, `62,90`, `S/ 62.90`, `1,234.50` y `1234`.
 /// Devuelve null si no es un monto válido (negativo, más de 2 decimales, texto).
@@ -91,15 +93,18 @@ const _meses = [
   'dic',
 ];
 
-/// Fecha corta en la hora del dispositivo: `24 nov 2026`.
-String fechaCorta(DateTime fecha) {
-  final local = fecha.toLocal();
-  return '${local.day} ${_meses[local.month - 1]} ${local.year}';
-}
+/// Día de un momento, en la hora del distribuidor: `24 nov 2026`.
+String fechaCorta(DateTime fecha) => fechaDeCalendario(horaDistribuidor(fecha));
 
-/// Fecha y hora cortas en la hora del dispositivo: `24 nov, 10:05`.
+/// Una fecha de calendario (`vence_en`, periodos) tal cual, sin convertir
+/// zona: `24 nov 2026`.
+String fechaDeCalendario(DateTime dia) =>
+    '${dia.day} ${_meses[dia.month - 1]} ${dia.year}';
+
+/// Fecha y hora cortas de un momento, en la hora del distribuidor:
+/// `24 nov, 10:05`.
 String fechaHoraCorta(DateTime fecha) {
-  final local = fecha.toLocal();
+  final local = horaDistribuidor(fecha);
   final hora = '${local.hour}'.padLeft(2, '0');
   final minuto = '${local.minute}'.padLeft(2, '0');
   return '${local.day} ${_meses[local.month - 1]}, $hora:$minuto';
@@ -135,12 +140,14 @@ const _diasCompletos = [
 /// Nombre del mes (1 a 12): `noviembre`.
 String nombreMes(int mes) => _mesesCompletos[mes - 1];
 
-/// Día de la semana abreviado: `lun`.
+/// Día de la semana abreviado de un día ya en la hora del distribuidor
+/// (sin convertir): `lun`.
 String diaCorto(DateTime fecha) => _diasCortos[fecha.weekday - 1];
 
-/// Fecha larga en la hora del dispositivo: `miércoles 25 de noviembre`.
+/// Fecha larga de un momento, en la hora del distribuidor:
+/// `miércoles 25 de noviembre`.
 String fechaLarga(DateTime fecha) {
-  final local = fecha.toLocal();
+  final local = horaDistribuidor(fecha);
   return '${_diasCompletos[local.weekday - 1]} ${local.day} de '
       '${nombreMes(local.month)}';
 }

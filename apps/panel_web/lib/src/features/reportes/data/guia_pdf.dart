@@ -219,7 +219,7 @@ Future<Uint8List> armarGuiaPdf({
               ? vence == null
                     ? 'Pago a crédito: ${pedido.plazoCreditoDias ?? 0} días '
                           'desde la entrega.'
-                    : 'Pago a crédito: vence el ${fechaCorta(vence)}.'
+                    : 'Pago a crédito: vence el ${fechaDeCalendario(vence)}.'
               : 'Pago al contado.',
           style: _normal,
         ),

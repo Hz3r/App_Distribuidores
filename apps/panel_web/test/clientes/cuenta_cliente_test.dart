@@ -4,10 +4,12 @@ import 'package:panel_web/src/features/clientes/domain/cuenta_cliente.dart';
 
 import '../soporte/dobles_clientes.dart';
 import '../soporte/dobles_pedidos.dart';
+import '../soporte/hora_lima.dart';
 
 void main() {
-  // Hora del dispositivo, para no depender de la zona de la máquina.
-  final ahora = DateTime(2026, 11, 25, 10);
+  // 10 a. m. en Lima. `ayer` y `manana` son fechas de calendario
+  // (`vence_en`), que no se convierten de zona.
+  final ahora = enLima(2026, 11, 25, 10);
   final ayer = DateTime(2026, 11, 24);
   final manana = DateTime(2026, 11, 26);
 
@@ -27,7 +29,7 @@ void main() {
     total: total,
     saldo: saldo,
     venceEn: vence,
-    creadoEn: creado ?? DateTime(2026, 11, 20, 9),
+    creadoEn: creado ?? enLima(2026, 11, 20, 9),
   );
 
   group('deudaDe', () {
@@ -82,19 +84,14 @@ void main() {
   group('cuentaDe', () {
     test('compras del mes y en total, sin cancelados', () {
       final cuenta = cuentaDe(cliente('c1'), [
-        pedido('a', total: 5000, creadoEn: DateTime(2026, 11, 3, 9)),
-        pedido('b', total: 2000, saldo: 0, creadoEn: DateTime(2026, 11, 1)),
-        pedido(
-          'c',
-          total: 4000,
-          saldo: 0,
-          creadoEn: DateTime(2026, 10, 31, 23),
-        ),
+        pedido('a', total: 5000, creadoEn: enLima(2026, 11, 3, 9)),
+        pedido('b', total: 2000, saldo: 0, creadoEn: enLima(2026, 11, 1)),
+        pedido('c', total: 4000, saldo: 0, creadoEn: enLima(2026, 10, 31, 23)),
         pedido(
           'd',
           estado: EstadoPedido.cancelado,
           total: 9900,
-          creadoEn: DateTime(2026, 11, 10),
+          creadoEn: enLima(2026, 11, 10),
         ),
       ], ahora);
 
@@ -102,8 +99,8 @@ void main() {
       expect(cuenta.pedidosMes, 2);
       expect(cuenta.comprasTotalCentimos, 11000);
       expect(cuenta.pedidosTotal, 3);
-      expect(cuenta.primerPedido, DateTime(2026, 10, 31, 23));
-      expect(cuenta.ultimoPedido, DateTime(2026, 11, 3, 9));
+      expect(cuenta.primerPedido, enLima(2026, 10, 31, 23));
+      expect(cuenta.ultimoPedido, enLima(2026, 11, 3, 9));
       expect(cuenta.deuda.porCobrarCentimos, 5000);
       expect(cuenta.credito, isNull);
     });

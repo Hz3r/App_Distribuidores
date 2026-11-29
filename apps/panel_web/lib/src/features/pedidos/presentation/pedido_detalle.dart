@@ -496,7 +496,7 @@ class _Cobro extends ConsumerWidget {
         ? vence == null
               ? 'A crédito: ${pedido.plazoCreditoDias ?? 0} días desde la '
                     'entrega'
-              : 'A crédito: vence el ${fechaCorta(vence)}'
+              : 'A crédito: vence el ${fechaDeCalendario(vence)}'
         : 'Al contado';
     final metodo = pedido.metodoPago;
 

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_web/src/features/configuracion/domain/plan_vigente.dart';
 
 import '../soporte/dobles_configuracion.dart';
+import '../soporte/hora_lima.dart';
 
 void main() {
   group('elegirPlan', () {
@@ -63,14 +64,14 @@ void main() {
     ).suscripcion;
 
     test('cuenta hoy y el último día, sin importar la hora', () {
-      expect(diasRestantes(fin, DateTime(2026, 11, 26, 23, 59)), 5);
-      expect(diasRestantes(fin, DateTime(2026, 11, 26, 0, 1)), 5);
+      expect(diasRestantes(fin, enLima(2026, 11, 26, 23, 59)), 5);
+      expect(diasRestantes(fin, enLima(2026, 11, 26, 0, 1)), 5);
     });
 
     test('el último día queda 1; después, cero o negativo', () {
-      expect(diasRestantes(fin, DateTime(2026, 11, 30, 18)), 1);
-      expect(diasRestantes(fin, DateTime(2026, 12, 1)), 0);
-      expect(diasRestantes(fin, DateTime(2026, 12, 5)), -4);
+      expect(diasRestantes(fin, enLima(2026, 11, 30, 18)), 1);
+      expect(diasRestantes(fin, enLima(2026, 12, 1)), 0);
+      expect(diasRestantes(fin, enLima(2026, 12, 5)), -4);
     });
   });
 

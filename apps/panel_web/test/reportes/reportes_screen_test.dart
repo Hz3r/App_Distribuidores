@@ -108,7 +108,7 @@ void main() {
       'producto', (tester) async {
     final (pedidos, _) = await montar(tester);
 
-    expect(pedidos.ultimoRango, (esteMes.desde, esteMes.hasta));
+    expect(pedidos.ultimoRango, (esteMes.desdeInstante, esteMes.hastaInstante));
     expect(find.text('Ventas del ${esteMes.descripcion}.'), findsOneWidget);
     expect(
       tester
@@ -163,7 +163,10 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Mes pasado'));
     await tester.pumpAndSettle();
 
-    expect(pedidos.ultimoRango, (mesPasado.desde, mesPasado.hasta));
+    expect(pedidos.ultimoRango, (
+      mesPasado.desdeInstante,
+      mesPasado.hastaInstante,
+    ));
     expect(find.text('Ventas del ${mesPasado.descripcion}.'), findsOneWidget);
     expect(find.text('Sin ventas en este periodo'), findsOneWidget);
     expect(find.text('S/ 0.00'), findsNWidgets(2));
@@ -233,7 +236,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Mismas fechas, pero ya no es el atajo "Este mes".
-    expect(pedidos.ultimoRango, (esteMes.desde, esteMes.hasta));
+    expect(pedidos.ultimoRango, (esteMes.desdeInstante, esteMes.hastaInstante));
     expect(
       tester
           .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Este mes'))

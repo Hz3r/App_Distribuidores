@@ -243,13 +243,29 @@ class _Indicadores extends StatelessWidget {
             ? 2
             : 1;
         const hueco = 16.0;
-        final anchoTarjeta = (ancho - hueco * (columnas - 1)) / columnas;
-        return Wrap(
-          spacing: hueco,
-          runSpacing: hueco,
+        // Por filas, y cada fila con todas sus tarjetas del mismo alto (la
+        // de crédito lleva una barra y queda más alta).
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final tarjeta in tarjetas)
-              SizedBox(width: anchoTarjeta, child: tarjeta),
+            for (var i = 0; i < tarjetas.length; i += columnas) ...[
+              if (i > 0) const SizedBox(height: hueco),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var j = i; j < i + columnas; j++) ...[
+                      if (j > i) const SizedBox(width: hueco),
+                      Expanded(
+                        child: j < tarjetas.length
+                            ? tarjetas[j]
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ],
         );
       },

@@ -131,7 +131,20 @@ Total                                   S/ 137.70
 | `P0003` | "Tu distribuidor no está recibiendo pedidos por ahora." |
 | `P0004` | "No se pudo usar crédito: revisa tu límite o tus pagos vencidos." |
 | `42501` | "Tu cuenta ya no tiene acceso a este distribuidor." |
-| red / otros | "No se pudo enviar el pedido. Revisa tu conexión e inténtalo de nuevo." (misma clave) |
+| red / otros | Ver "Fallo ambiguo" abajo. |
+
+**Fallo ambiguo** (corte de red, tiempo agotado, error desconocido): el pedido pudo haberse
+creado. Antes de volver a validar el catálogo o de dejar editar el carrito, la app busca en
+`pedidos` un pedido de la bodega con esa `clave_idempotencia`:
+- Si existe, se trata como éxito (paso 4).
+- Si no existe, se muestra "No se pudo enviar el pedido. Revisa tu conexión e inténtalo de
+  nuevo." y el reintento usa la misma clave.
+- Si la búsqueda también falla, el carrito queda bloqueado con "No pudimos comprobar si tu
+  pedido se envió" y un botón "Comprobar de nuevo"; no se permite editar ni reenviar hasta
+  saberlo. Así nunca se crean dos pedidos por un reintento.
+
+**Comparación de precios (paso 2):** al tocar "Confirmar" se guarda el total mostrado; tras
+releer el catálogo se recalcula y se compara con ese valor.
 
 ### 5.3 Pedido enviado (`/pedidos/enviado/:id`, sin barra inferior)
 
@@ -204,7 +217,15 @@ Mi perfil
   distribuidor"), RUC/DNI (editable solo si está vacío), dirección, referencia, teléfono, y "Tu
   nombre" (`perfiles.nombre`). Guarda con `completar_datos_negocio` y un `update` de
   `perfiles.nombre`. Un campo no se puede dejar vacío si ya tenía valor (se avisa). Al guardar
-  se refresca el acceso para que el carrito vea la dirección nueva, **sin vaciar el carrito**.
+  se refresca el acceso para que el carrito vea la dirección nueva, **sin vaciar el carrito**
+  ni sacar al usuario de la pantalla. `ControlAcceso.recargar()` no sirve (pasa por `Cargando`,
+  vacía el carrito y redirige a inicio): hace falta un refresco silencioso nuevo en
+  `features/sesion` que reemplace la membresía activa en su sitio, conservando su `id`.
+- El teléfono del encabezado es `clientes_negocio.telefono` (`perfiles.telefono` queda nulo con
+  ingreso por correo). Si no hay, se muestra solo el nombre.
+- **Repartidor:** el router ya le permite entrar a `/perfil`. Ve un perfil reducido: su nombre,
+  "Cliente de…" cambia por "Repartidor de {distribuidor}", "Cambiar de distribuidor" (si
+  aplica) y "Cerrar sesión". Sin cifras, sin datos del negocio, sin contactar.
 - **Contactar:** hoja con "Llamar" y "WhatsApp" usando `distribuidores.telefono`
   (`url_launcher`, ya es dependencia). Sin teléfono: "Tu distribuidor aún no registró un
   teléfono".
@@ -227,6 +248,7 @@ Mi perfil
   es así como está resuelto hoy.
 - Colores y medidas siguiendo `tema_app.dart` y las pantallas ya hechas.
 - `docs/contrato.md` sección 7: describir cómo la app crea, lee, cancela y repite pedidos.
+  Corregir de paso la línea que dice que la migración 7 no está aplicada en DEV (sí lo está).
 
 ## 7. Pruebas
 
@@ -236,6 +258,7 @@ Mi perfil
   cifras del año, formato de fecha.
 - Widgets: carrito (vacío, con líneas, problema bloquea confirmar, crédito oculto sin
   habilitar), confirmar (éxito navega y vacía; error conserva carrito; doble toque = una
-  llamada), mis pedidos (filtros, cargar más, vacío), detalle (cancelar solo en `recibido`),
+  llamada; fallo ambiguo con pedido existente = éxito; sin poder comprobar = carrito
+  bloqueado), mis pedidos (filtros, cargar más, vacío), detalle (cancelar solo en `recibido`),
   perfil (filas "Próximamente" deshabilitadas, cerrar sesión con confirmación).
 - Identidad: cambiar de distribuidor no muestra pedidos ni cifras del anterior.

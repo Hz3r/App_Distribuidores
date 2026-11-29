@@ -71,10 +71,12 @@ class ResumenCarrito {
   bool get vacio => lineas.isEmpty;
 }
 
-/// Cruza [carrito] con [catalogo]. Una presentación está en el catálogo si
-/// está activa y su producto es activo y de una categoría activa (o sin
+/// Las presentaciones que están en el catálogo, por id, con su producto: la
+/// presentación activa de un producto activo y de una categoría activa (o sin
 /// categoría), igual que [productosDelCatalogo].
-ResumenCarrito resumirCarrito(Catalogo catalogo, Carrito carrito) {
+Map<String, (Producto, Presentacion)> presentacionesEnCatalogo(
+  Catalogo catalogo,
+) {
   final categoriasActivas = {for (final c in catalogo.categorias) c.id};
   final enCatalogo = <String, (Producto, Presentacion)>{};
   for (final producto in catalogo.productos) {
@@ -88,6 +90,12 @@ ResumenCarrito resumirCarrito(Catalogo catalogo, Carrito carrito) {
       enCatalogo[presentacion.id] = (producto, presentacion);
     }
   }
+  return enCatalogo;
+}
+
+/// Cruza [carrito] con [catalogo] (ver [presentacionesEnCatalogo]).
+ResumenCarrito resumirCarrito(Catalogo catalogo, Carrito carrito) {
+  final enCatalogo = presentacionesEnCatalogo(catalogo);
 
   final lineas = <LineaCarrito>[];
   var unidades = 0;

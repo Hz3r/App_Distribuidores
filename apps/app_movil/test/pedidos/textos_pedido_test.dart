@@ -82,4 +82,15 @@ void main() {
       7,
     );
   });
+
+  test('etiquetaEstadoPago para los tres estados', () {
+    expect(
+      {for (final e in EstadoPago.values) e: etiquetaEstadoPago(e)},
+      {
+        EstadoPago.pendiente: 'Pendiente',
+        EstadoPago.parcial: 'Pago parcial',
+        EstadoPago.pagado: 'Pagado',
+      },
+    );
+  });
 }

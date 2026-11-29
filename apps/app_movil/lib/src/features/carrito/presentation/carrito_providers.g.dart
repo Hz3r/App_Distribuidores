@@ -56,7 +56,7 @@ final class CarritoActualProvider
   }
 }
 
-String _$carritoActualHash() => r'b888a29353de7438816d3685429342342f06d48d';
+String _$carritoActualHash() => r'59ca9f0185ceeaec2ce080b6c8cf8ab845440b19';
 
 /// Carrito de la sesión, solo en memoria. Se vacía cuando cambia la
 /// membresía activa: otro distribuidor, otra persona o cierre de sesión.

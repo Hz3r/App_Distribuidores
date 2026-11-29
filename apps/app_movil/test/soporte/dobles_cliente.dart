@@ -133,11 +133,21 @@ typedef LlamadaCrear = ({
   String? nota,
 });
 
+/// Lo que recibió `listar` en una llamada.
+typedef LlamadaListar = ({
+  String distribuidorId,
+  String clienteId,
+  Set<EstadoPedido>? estados,
+  int desde,
+  int cantidad,
+});
+
 /// Doble de [PedidosRepositorio]. `crear` devuelve [idCreado]; si [errorCrear]
 /// no es null lo lanza; si [respuestaCrear] no es null, queda pendiente hasta
 /// que la prueba lo complete. `idPorClave` devuelve [idExistente] o lanza
-/// [errorIdPorClave]. `porId` devuelve [pedido] o lanza [errorPorId]. Anota
-/// cada llamada.
+/// [errorIdPorClave]. `porId` devuelve [pedido] o lanza [errorPorId]. `listar`
+/// devuelve la página pedida de [listado] o lanza [errorListar]. `cancelar`
+/// lanza [errorCancelar] si no es null. Anota cada llamada.
 class PedidosRepositorioFijo implements PedidosRepositorio {
   PedidosRepositorioFijo({this.pedido});
 
@@ -152,6 +162,21 @@ class PedidosRepositorioFijo implements PedidosRepositorio {
   Pedido? pedido;
   Object? errorPorId;
 
+  /// Lo que hay en la base para `listar`, del más reciente al más antiguo;
+  /// `listar` filtra por estados y pagina sobre esta lista como lo haría la
+  /// consulta real.
+  List<Pedido> listado = [];
+  Object? errorListar;
+
+  /// Si no es null, `listar` espera a que la prueba lo complete.
+  Completer<void>? respuestaListar;
+  Object? errorCancelar;
+
+  /// Si no es null, `cancelar` espera a que la prueba lo complete.
+  Completer<void>? respuestaCancelar;
+
+  final llamadasListar = <LlamadaListar>[];
+  final llamadasCancelar = <({String pedidoId, String motivo})>[];
   final llamadasCrear = <LlamadaCrear>[];
   final llamadasIdPorClave =
       <({String distribuidorId, String clienteId, String clave})>[];
@@ -215,5 +240,41 @@ class PedidosRepositorioFijo implements PedidosRepositorio {
     final fallo = errorPorId;
     if (fallo != null) throw fallo;
     return pedido;
+  }
+
+  @override
+  Future<List<Pedido>> listar({
+    required String distribuidorId,
+    required String clienteId,
+    Set<EstadoPedido>? estados,
+    required int desde,
+    int cantidad = tamanoPaginaPedidos,
+  }) async {
+    llamadasListar.add((
+      distribuidorId: distribuidorId,
+      clienteId: clienteId,
+      estados: estados,
+      desde: desde,
+      cantidad: cantidad,
+    ));
+    await respuestaListar?.future;
+    final fallo = errorListar;
+    if (fallo != null) throw fallo;
+    final filtrados = [
+      for (final p in listado)
+        if (estados == null || estados.contains(p.estado)) p,
+    ];
+    return filtrados.skip(desde).take(cantidad).toList();
+  }
+
+  @override
+  Future<void> cancelar({
+    required String pedidoId,
+    required String motivo,
+  }) async {
+    llamadasCancelar.add((pedidoId: pedidoId, motivo: motivo));
+    await respuestaCancelar?.future;
+    final fallo = errorCancelar;
+    if (fallo != null) throw fallo;
   }
 }

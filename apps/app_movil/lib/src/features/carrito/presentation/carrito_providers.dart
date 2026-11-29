@@ -37,6 +37,13 @@ class CarritoActual extends _$CarritoActual {
     state = state.fijar(presentacionId, cantidad, disponible: disponible);
   }
 
+  /// Fija el carrito entero (por ejemplo, el resultado de repetir un
+  /// pedido).
+  void reemplazar(Carrito carrito) {
+    if (_bloqueado) return;
+    state = carrito;
+  }
+
   void quitar(String presentacionId) {
     if (_bloqueado) return;
     state = state.quitar(presentacionId);

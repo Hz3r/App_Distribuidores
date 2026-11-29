@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/carrito/presentation/widgets/icono_carrito.dart';
+import '../features/pedidos/presentation/lista_pedidos.dart';
 import '../features/sesion/presentation/sesion_activa.dart';
 import '../shared/tema_app.dart';
 
@@ -103,11 +104,17 @@ class EstructuraCliente extends ConsumerWidget {
         bottomNavigationBar: esCliente
             ? BarraCliente(
                 indiceActual: navegacion.currentIndex,
-                // Tocar la pestaña activa vuelve a su pantalla inicial.
-                alElegir: (indice) => navegacion.goBranch(
-                  indice,
-                  initialLocation: indice == navegacion.currentIndex,
-                ),
+                alElegir: (indice) {
+                  // Entrar a Pedidos trae la lista al día.
+                  if (indice == _indicePedidos) {
+                    ref.invalidate(listaPedidosProvider);
+                  }
+                  // Tocar la pestaña activa vuelve a su pantalla inicial.
+                  navegacion.goBranch(
+                    indice,
+                    initialLocation: indice == navegacion.currentIndex,
+                  );
+                },
               )
             : null,
       ),
@@ -116,4 +123,7 @@ class EstructuraCliente extends ConsumerWidget {
 
   /// Rama de Inicio: la primera del router.
   static const _indiceInicio = 0;
+
+  /// Rama de Pedidos: la cuarta del router.
+  static const _indicePedidos = 3;
 }

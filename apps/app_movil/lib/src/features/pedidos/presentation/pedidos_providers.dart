@@ -8,7 +8,9 @@ import '../../catalogo/presentation/catalogo_providers.dart';
 import '../../inicio/presentation/inicio_providers.dart';
 import '../../sesion/presentation/sesion_activa.dart';
 import '../data/pedidos_repositorio_supabase.dart';
+import '../domain/fallo_cancelacion.dart';
 import '../domain/pedidos_repositorio.dart';
+import 'lista_pedidos.dart';
 
 part 'pedidos_providers.g.dart';
 
@@ -44,12 +46,53 @@ Future<Pedido?> pedidoPorId(Ref ref, String id) async {
       .porId(distribuidorId: distribuidorId, clienteId: clienteId, id: id);
 }
 
-/// Lo que cambia cuando se crea un pedido: el catálogo (stock), el resumen
-/// del inicio y la deuda a crédito. Las demás pantallas de pedidos suman aquí
-/// lo suyo.
+/// Lo que cambia cuando se crea o se cancela un pedido: el catálogo (stock),
+/// el resumen del inicio, la deuda a crédito y la lista de "Mis pedidos".
 void invalidarTrasPedido(Ref ref) {
   ref
     ..invalidate(catalogoProvider)
     ..invalidate(resumenComprasProvider)
-    ..invalidate(deudaCreditoProvider);
+    ..invalidate(deudaCreditoProvider)
+    ..invalidate(listaPedidosProvider);
+}
+
+/// Cancela pedidos de la bodega. Un pedido a la vez: mientras hay una
+/// cancelación en curso, [state] es `true` y otra se ignora.
+@Riverpod(keepAlive: true)
+class CancelacionPedido extends _$CancelacionPedido {
+  @override
+  bool build() {
+    ref.watch(membresiaActivaProvider.select((m) => m?.id));
+    return false;
+  }
+
+  /// Cancela el pedido [pedidoId] con su [motivo] y devuelve el aviso para
+  /// la persona; `null` si ya había una cancelación en curso (no hace nada).
+  ///
+  /// Al cancelar, vuelve a leer el detalle y la lista y lo que cambia con un
+  /// pedido ([invalidarTrasPedido]). Si la base dice que ya no se puede
+  /// (`P0006`), vuelve a leer el detalle y la lista, que ya cambiaron.
+  Future<String?> cancelar({
+    required String pedidoId,
+    required String motivo,
+  }) async {
+    if (state) return null;
+    state = true;
+    try {
+      await ref
+          .read(pedidosRepositorioProvider)
+          .cancelar(pedidoId: pedidoId, motivo: motivo);
+      ref.invalidate(pedidoPorIdProvider(pedidoId));
+      invalidarTrasPedido(ref);
+      return avisoPedidoCancelado;
+    } catch (error) {
+      if (!esCancelacionRechazada(error)) return avisoCancelacionFallida;
+      ref
+        ..invalidate(pedidoPorIdProvider(pedidoId))
+        ..invalidate(listaPedidosProvider);
+      return avisoNoSePuedeCancelar;
+    } finally {
+      if (ref.mounted) state = false;
+    }
+  }
 }

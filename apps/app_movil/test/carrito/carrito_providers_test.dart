@@ -44,6 +44,14 @@ void main() {
     expect(carrito().lineas, 0);
   });
 
+  test('reemplazar fija el carrito entero', () {
+    notifier().agregar('a', 2, disponible: 5);
+
+    notifier().reemplazar(const Carrito.vacio().agregar('b', 3, disponible: 5));
+
+    expect(carrito().cantidades, {'b': 3});
+  });
+
   test('al cambiar la membresía activa de un distribuidor a otro, el '
       'carrito queda vacío', () {
     notifier().agregar('a', 2, disponible: 5);
@@ -85,6 +93,8 @@ void main() {
       notifier().quitar('a');
       expect(carrito().cantidades, {'a': 2});
       notifier().vaciar();
+      expect(carrito().cantidades, {'a': 2});
+      notifier().reemplazar(const Carrito.vacio());
       expect(carrito().cantidades, {'a': 2});
 
       container.read(carritoBloqueadoProvider.notifier).fijar(false);

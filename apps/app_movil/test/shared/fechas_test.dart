@@ -106,4 +106,18 @@ void main() {
       'Hoy, 4:24 p.m.',
     );
   });
+
+  group('fechaDia', () {
+    test('un día de este año: "5 dic"', () {
+      expect(fechaDia(DateTime(2026, 12, 5), ahora: ahora), '5 dic');
+    });
+
+    test('de otro año lleva el año', () {
+      expect(fechaDia(DateTime(2027, 1, 3), ahora: ahora), '3 ene 2027');
+    });
+
+    test('no mueve el día por la zona: es una fecha de calendario', () {
+      expect(fechaDia(DateTime.utc(2026, 12, 5), ahora: ahora), '5 dic');
+    });
+  });
 }

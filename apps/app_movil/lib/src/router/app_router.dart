@@ -15,6 +15,7 @@ import '../features/registro/presentation/codigo_screen.dart';
 import '../features/registro/presentation/registro_screen.dart';
 import '../features/registro/presentation/revisa_correo_screen.dart';
 import '../features/inicio/presentation/inicio_screen.dart';
+import '../features/pedidos/presentation/detalle_pedido_screen.dart';
 import '../features/pedidos/presentation/pedido_enviado_screen.dart';
 import '../features/pedidos/presentation/pedidos_screen.dart';
 import '../features/repartidor/presentation/repartidor_screen.dart';
@@ -158,6 +159,14 @@ GoRouter appRouter(Ref ref) {
               GoRoute(
                 path: AppRutas.pedidos,
                 builder: (_, _) => const PedidosScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (_, state) => DetallePedidoScreen(
+                      pedidoId: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

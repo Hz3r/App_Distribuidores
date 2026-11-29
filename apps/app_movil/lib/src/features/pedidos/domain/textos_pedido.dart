@@ -10,6 +10,13 @@ String etiquetaEstadoPedido(EstadoPedido estado) => switch (estado) {
   EstadoPedido.cancelado => 'Cancelado',
 };
 
+/// Estado del pago de un pedido: "Pendiente", "Pago parcial" o "Pagado".
+String etiquetaEstadoPago(EstadoPago estado) => switch (estado) {
+  EstadoPago.pendiente => 'Pendiente',
+  EstadoPago.parcial => 'Pago parcial',
+  EstadoPago.pagado => 'Pagado',
+};
+
 /// "Reparto a {dirección}", "Reparto" (sin dirección) o "Recojo en tienda".
 String textoEntrega(Pedido pedido) {
   if (pedido.despacho == DespachoPedido.recojo) return 'Recojo en tienda';

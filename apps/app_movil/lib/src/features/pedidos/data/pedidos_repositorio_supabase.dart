@@ -68,7 +68,65 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
         .maybeSingle();
     return fila == null ? null : Pedido.fromJson(fila);
   }
+
+  @override
+  Future<List<Pedido>> listar({
+    required String distribuidorId,
+    required String clienteId,
+    Set<EstadoPedido>? estados,
+    required int desde,
+    int cantidad = tamanoPaginaPedidos,
+  }) async {
+    var consulta = _cliente
+        .from('pedidos')
+        .select('*, items:pedido_items(*)')
+        .eq('distribuidor_id', distribuidorId)
+        .eq('cliente_id', clienteId);
+    if (estados != null && estados.isNotEmpty) {
+      consulta = consulta.inFilter('estado', [
+        for (final e in estados) valorEstadoPedido(e),
+      ]);
+    }
+    final filas = await consulta
+        .order('creado_en', ascending: false)
+        .range(desde, desde + cantidad - 1);
+    return filas.map(Pedido.fromJson).toList();
+  }
+
+  @override
+  Future<void> cancelar({
+    required String pedidoId,
+    required String motivo,
+  }) async {
+    await _cliente.rpc<dynamic>(
+      'cambiar_estado_pedido',
+      params: parametrosCancelarPedido(pedidoId: pedidoId, motivo: motivo),
+    );
+  }
 }
+
+/// Valor de [estado] en la base (`docs/contrato.md` sección 2).
+@visibleForTesting
+String valorEstadoPedido(EstadoPedido estado) => switch (estado) {
+  EstadoPedido.recibido => 'recibido',
+  EstadoPedido.confirmado => 'confirmado',
+  EstadoPedido.enCamino => 'en_camino',
+  EstadoPedido.listoRecojo => 'listo_recojo',
+  EstadoPedido.entregado => 'entregado',
+  EstadoPedido.cancelado => 'cancelado',
+};
+
+/// Parámetros de `cambiar_estado_pedido` para cancelar: el motivo va como
+/// nota, sin espacios sobrantes.
+@visibleForTesting
+Map<String, dynamic> parametrosCancelarPedido({
+  required String pedidoId,
+  required String motivo,
+}) => {
+  'p_pedido_id': pedidoId,
+  'p_estado': valorEstadoPedido(EstadoPedido.cancelado),
+  'p_nota': motivo.trim(),
+};
 
 /// Parámetros de `crear_pedido`. No envía `p_cliente_id`: para una bodega la
 /// base usa la de su membresía. Los valores de los enums son los de la base

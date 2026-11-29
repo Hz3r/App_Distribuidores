@@ -182,3 +182,65 @@ final class PedidoPorIdFamily extends $Family
   @override
   String toString() => r'pedidoPorIdProvider';
 }
+
+/// Cancela pedidos de la bodega. Un pedido a la vez: mientras hay una
+/// cancelación en curso, [state] es `true` y otra se ignora.
+
+@ProviderFor(CancelacionPedido)
+final cancelacionPedidoProvider = CancelacionPedidoProvider._();
+
+/// Cancela pedidos de la bodega. Un pedido a la vez: mientras hay una
+/// cancelación en curso, [state] es `true` y otra se ignora.
+final class CancelacionPedidoProvider
+    extends $NotifierProvider<CancelacionPedido, bool> {
+  /// Cancela pedidos de la bodega. Un pedido a la vez: mientras hay una
+  /// cancelación en curso, [state] es `true` y otra se ignora.
+  CancelacionPedidoProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'cancelacionPedidoProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$cancelacionPedidoHash();
+
+  @$internal
+  @override
+  CancelacionPedido create() => CancelacionPedido();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$cancelacionPedidoHash() => r'ed9b94270a98d54b65efe7af54fc936a9eb886de';
+
+/// Cancela pedidos de la bodega. Un pedido a la vez: mientras hay una
+/// cancelación en curso, [state] es `true` y otra se ignora.
+
+abstract class _$CancelacionPedido extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}

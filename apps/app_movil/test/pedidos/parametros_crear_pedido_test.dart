@@ -60,4 +60,29 @@ void main() {
     expect(metodo(MetodoPago.efectivo), 'efectivo');
     expect(metodo(MetodoPago.transferencia), 'transferencia');
   });
+
+  test('cancelar usa cambiar_estado_pedido con el motivo como nota', () {
+    expect(
+      parametrosCancelarPedido(pedidoId: 'ped-1', motivo: '  Me equivoqué '),
+      {
+        'p_pedido_id': 'ped-1',
+        'p_estado': 'cancelado',
+        'p_nota': 'Me equivoqué',
+      },
+    );
+  });
+
+  test('los estados se escriben como en la base', () {
+    expect(
+      {for (final e in EstadoPedido.values) e: valorEstadoPedido(e)},
+      {
+        EstadoPedido.recibido: 'recibido',
+        EstadoPedido.confirmado: 'confirmado',
+        EstadoPedido.enCamino: 'en_camino',
+        EstadoPedido.listoRecojo: 'listo_recojo',
+        EstadoPedido.entregado: 'entregado',
+        EstadoPedido.cancelado: 'cancelado',
+      },
+    );
+  });
 }

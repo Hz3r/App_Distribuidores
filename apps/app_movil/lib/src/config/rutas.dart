@@ -35,6 +35,10 @@ abstract final class AppRutas {
   static const String carrito = '/carrito';
   static const String pedidos = '/pedidos';
 
+  /// Detalle del pedido [id]. Subruta de la pestaña Pedidos, con la barra
+  /// inferior.
+  static String detallePedido(String id) => '$pedidos/$id';
+
   /// "Pedido enviado": la confirmación tras crear el pedido [id]. Fuera de
   /// la barra inferior, y declarada antes que `/pedidos/:id`.
   static String pedidoEnviado(String id) =>

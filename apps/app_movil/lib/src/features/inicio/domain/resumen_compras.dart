@@ -148,16 +148,6 @@ List<ProductoEnCatalogo> productosEnOrden(
   return [for (final id in ids) ?porId[id]];
 }
 
-/// Texto del estado de un pedido para la bodega.
-String etiquetaEstado(EstadoPedido estado) => switch (estado) {
-  EstadoPedido.recibido => 'Recibido',
-  EstadoPedido.confirmado => 'Confirmado',
-  EstadoPedido.enCamino => 'En camino',
-  EstadoPedido.listoRecojo => 'Listo para recoger',
-  EstadoPedido.entregado => 'Entregado',
-  EstadoPedido.cancelado => 'Cancelado',
-};
-
 /// Nombre del [mes] (1 = enero) en español, en minúsculas.
 String nombreMes(int mes) => _meses[mes - 1];
 

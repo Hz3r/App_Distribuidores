@@ -100,7 +100,7 @@ GoRouter appRouter(Ref ref) {
       // "Pedido enviado": de primer nivel, sin barra inferior. Va antes que
       // la zona con pestañas para que ningún `/pedidos/:id` la capture.
       GoRoute(
-        path: '${AppRutas.pedidos}/enviado/:id',
+        path: AppRutas.plantillaPedidoEnviado,
         builder: (_, state) =>
             PedidoEnviadoScreen(pedidoId: state.pathParameters['id']!),
       ),

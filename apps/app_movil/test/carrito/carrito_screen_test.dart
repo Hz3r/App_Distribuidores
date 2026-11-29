@@ -630,7 +630,6 @@ void main() {
       await montar(tester, lineas: {'p2-caja': 1}, pedidos: pedidos);
       await tester.tap(find.text('Confirmar pedido'));
       await tester.pumpAndSettle();
-
       expect(container.read(envioPedidoProvider).porComprobar, isTrue);
       expect(
         tester
@@ -640,6 +639,27 @@ void main() {
             .onPressed,
         isNotNull,
       );
+
+      pedidos
+        ..errorIdPorClave = null
+        ..idExistente = 'ped-9'
+        ..respuestaIdPorClave = Completer<void>();
+      await tester.tap(find.text('Comprobar de nuevo'));
+      await tester.pump();
+
+      expect(find.text('Comprobar de nuevo'), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Comprobando…'),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      pedidos.respuestaIdPorClave!.complete();
+      await tester.pumpAndSettle();
+      expect(router.state.matchedLocation, AppRutas.pedidoEnviado('ped-9'));
     });
   });
 

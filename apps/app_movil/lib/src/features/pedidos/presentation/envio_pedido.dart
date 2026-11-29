@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -37,14 +39,23 @@ class EstadoEnvio {
 const _avisoProductos = 'Algunos productos cambiaron. Revisa tu carrito.';
 const _avisoSinComprobar = 'No pudimos comprobar si tu pedido se envió.';
 
+/// Cuánto espera el envío a la relectura del catálogo, a `crear_pedido` y a
+/// la búsqueda por clave antes de darlas por perdidas.
+const tiempoEsperaEnvioPorDefecto = Duration(seconds: 20);
+
+/// Tiempo de espera del envío; las pruebas lo reemplazan por uno corto.
+@Riverpod(keepAlive: true)
+Duration tiempoEsperaEnvio(Ref ref) => tiempoEsperaEnvioPorDefecto;
+
 /// Envía el carrito como pedido con `crear_pedido`, sin crear nunca dos:
 /// ignora una confirmación mientras hay otra en curso, reutiliza la clave de
 /// idempotencia en los reintentos y, si no sabe si el pedido llegó, lo busca
 /// por su clave antes de dejar editar el carrito.
 ///
 /// Se reinicia al cambiar la membresía activa. Todo lo que ocurre después de
-/// un `await` comprueba que la membresía siga siendo la misma; si cambió, no
-/// toca el estado ni el carrito (ya son de otra bodega).
+/// un `await` comprueba que no haya habido un reinicio (la [_generacion]
+/// sigue siendo la misma, aunque se haya vuelto a la misma membresía) y que
+/// la membresía siga siendo la misma; si no, no toca el estado ni el carrito.
 @Riverpod(keepAlive: true)
 class EnvioPedido extends _$EnvioPedido {
   /// Clave del intento de compra en curso y la huella del contenido con que
@@ -52,12 +63,30 @@ class EnvioPedido extends _$EnvioPedido {
   String? _clave;
   String? _huella;
 
+  /// Cuenta los reinicios de [build]: una continuación de antes de un
+  /// reinicio no vale aunque la membresía haya vuelto a ser la misma.
+  int _generacion = 0;
+
   @override
   EstadoEnvio build() {
     ref.watch(membresiaActivaProvider.select((m) => m?.id));
+    _generacion++;
+    // Cada cambio de membresía cuenta al instante, aunque el provider
+    // todavía no se haya reconstruido (A→B→A sin que nadie lo lea).
+    ref.listen(
+      membresiaActivaProvider.select((m) => m?.id),
+      (_, _) => _generacion++,
+    );
     _clave = null;
     _huella = null;
     return const EstadoEnvio();
+  }
+
+  /// Nada se reinició desde que empezó la operación [generacion] con la
+  /// membresía [idMembresia].
+  bool _sigueVigente(int generacion, String idMembresia) {
+    return _generacion == generacion &&
+        ref.read(membresiaActivaProvider)?.id == idMembresia;
   }
 
   /// Quita el aviso de la pantalla.
@@ -81,7 +110,9 @@ class EnvioPedido extends _$EnvioPedido {
     if (idMembresia == null || distribuidorId == null || bodega == null) {
       return null;
     }
-    bool vigente() => ref.read(membresiaActivaProvider)?.id == idMembresia;
+    final generacion = _generacion;
+    final espera = ref.read(tiempoEsperaEnvioProvider);
+    bool vigente() => _sigueVigente(generacion, idMembresia);
 
     state = const EstadoEnvio(enviando: true);
     ref.read(carritoBloqueadoProvider.notifier).fijar(true);
@@ -96,7 +127,7 @@ class EnvioPedido extends _$EnvioPedido {
     // carrito.
     final Catalogo catalogo;
     try {
-      catalogo = await ref.refresh(catalogoProvider.future);
+      catalogo = await ref.refresh(catalogoProvider.future).timeout(espera);
     } catch (_) {
       if (!vigente()) return null;
       return _noEnviado(mensajeSinConexion);
@@ -157,13 +188,15 @@ class EnvioPedido extends _$EnvioPedido {
             condicion: opciones.condicion,
             metodo: opciones.metodo,
             nota: opciones.nota.trim().isEmpty ? null : opciones.nota.trim(),
-          );
+          )
+          .timeout(espera);
     } catch (e) {
       if (!vigente()) return null;
       final fallo = clasificarFallo(e);
       if (fallo.tipo == TipoFallo.ambiguo) {
         return _buscarPorClave(
           idMembresia: idMembresia,
+          generacion: generacion,
           distribuidorId: distribuidorId,
           clienteId: bodega.id,
           clave: clave,
@@ -193,6 +226,7 @@ class EnvioPedido extends _$EnvioPedido {
     state = EstadoEnvio(enviando: true, porComprobar: true, aviso: state.aviso);
     return _buscarPorClave(
       idMembresia: idMembresia,
+      generacion: _generacion,
       distribuidorId: distribuidorId,
       clienteId: clienteId,
       clave: clave,
@@ -203,11 +237,13 @@ class EnvioPedido extends _$EnvioPedido {
   /// envió; si la búsqueda falla, queda por comprobar.
   Future<String?> _buscarPorClave({
     required String idMembresia,
+    required int generacion,
     required String distribuidorId,
     required String clienteId,
     required String clave,
   }) async {
-    bool vigente() => ref.read(membresiaActivaProvider)?.id == idMembresia;
+    bool vigente() => _sigueVigente(generacion, idMembresia);
+    final espera = ref.read(tiempoEsperaEnvioProvider);
     final String? id;
     try {
       id = await ref
@@ -216,7 +252,8 @@ class EnvioPedido extends _$EnvioPedido {
             distribuidorId: distribuidorId,
             clienteId: clienteId,
             claveIdempotencia: clave,
-          );
+          )
+          .timeout(espera);
     } catch (_) {
       if (!vigente()) return null;
       state = const EstadoEnvio(porComprobar: true, aviso: _avisoSinComprobar);

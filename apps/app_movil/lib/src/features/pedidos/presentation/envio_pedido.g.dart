@@ -8,14 +8,61 @@ part of 'envio_pedido.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// Tiempo de espera del envío; las pruebas lo reemplazan por uno corto.
+
+@ProviderFor(tiempoEsperaEnvio)
+final tiempoEsperaEnvioProvider = TiempoEsperaEnvioProvider._();
+
+/// Tiempo de espera del envío; las pruebas lo reemplazan por uno corto.
+
+final class TiempoEsperaEnvioProvider
+    extends $FunctionalProvider<Duration, Duration, Duration>
+    with $Provider<Duration> {
+  /// Tiempo de espera del envío; las pruebas lo reemplazan por uno corto.
+  TiempoEsperaEnvioProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'tiempoEsperaEnvioProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$tiempoEsperaEnvioHash();
+
+  @$internal
+  @override
+  $ProviderElement<Duration> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  Duration create(Ref ref) {
+    return tiempoEsperaEnvio(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Duration value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Duration>(value),
+    );
+  }
+}
+
+String _$tiempoEsperaEnvioHash() => r'eb04cd2f5dbf57a27a28e5498a0586d6a37c195f';
+
 /// Envía el carrito como pedido con `crear_pedido`, sin crear nunca dos:
 /// ignora una confirmación mientras hay otra en curso, reutiliza la clave de
 /// idempotencia en los reintentos y, si no sabe si el pedido llegó, lo busca
 /// por su clave antes de dejar editar el carrito.
 ///
 /// Se reinicia al cambiar la membresía activa. Todo lo que ocurre después de
-/// un `await` comprueba que la membresía siga siendo la misma; si cambió, no
-/// toca el estado ni el carrito (ya son de otra bodega).
+/// un `await` comprueba que no haya habido un reinicio (la [_generacion]
+/// sigue siendo la misma, aunque se haya vuelto a la misma membresía) y que
+/// la membresía siga siendo la misma; si no, no toca el estado ni el carrito.
 
 @ProviderFor(EnvioPedido)
 final envioPedidoProvider = EnvioPedidoProvider._();
@@ -26,8 +73,9 @@ final envioPedidoProvider = EnvioPedidoProvider._();
 /// por su clave antes de dejar editar el carrito.
 ///
 /// Se reinicia al cambiar la membresía activa. Todo lo que ocurre después de
-/// un `await` comprueba que la membresía siga siendo la misma; si cambió, no
-/// toca el estado ni el carrito (ya son de otra bodega).
+/// un `await` comprueba que no haya habido un reinicio (la [_generacion]
+/// sigue siendo la misma, aunque se haya vuelto a la misma membresía) y que
+/// la membresía siga siendo la misma; si no, no toca el estado ni el carrito.
 final class EnvioPedidoProvider
     extends $NotifierProvider<EnvioPedido, EstadoEnvio> {
   /// Envía el carrito como pedido con `crear_pedido`, sin crear nunca dos:
@@ -36,8 +84,9 @@ final class EnvioPedidoProvider
   /// por su clave antes de dejar editar el carrito.
   ///
   /// Se reinicia al cambiar la membresía activa. Todo lo que ocurre después de
-  /// un `await` comprueba que la membresía siga siendo la misma; si cambió, no
-  /// toca el estado ni el carrito (ya son de otra bodega).
+  /// un `await` comprueba que no haya habido un reinicio (la [_generacion]
+  /// sigue siendo la misma, aunque se haya vuelto a la misma membresía) y que
+  /// la membresía siga siendo la misma; si no, no toca el estado ni el carrito.
   EnvioPedidoProvider._()
     : super(
         from: null,
@@ -65,7 +114,7 @@ final class EnvioPedidoProvider
   }
 }
 
-String _$envioPedidoHash() => r'7962182a4c6141642ad83495c3058acfe9a1e7cb';
+String _$envioPedidoHash() => r'f98752f465f687008dc01835dd5476a859ae8083';
 
 /// Envía el carrito como pedido con `crear_pedido`, sin crear nunca dos:
 /// ignora una confirmación mientras hay otra en curso, reutiliza la clave de
@@ -73,8 +122,9 @@ String _$envioPedidoHash() => r'7962182a4c6141642ad83495c3058acfe9a1e7cb';
 /// por su clave antes de dejar editar el carrito.
 ///
 /// Se reinicia al cambiar la membresía activa. Todo lo que ocurre después de
-/// un `await` comprueba que la membresía siga siendo la misma; si cambió, no
-/// toca el estado ni el carrito (ya son de otra bodega).
+/// un `await` comprueba que no haya habido un reinicio (la [_generacion]
+/// sigue siendo la misma, aunque se haya vuelto a la misma membresía) y que
+/// la membresía siga siendo la misma; si no, no toca el estado ni el carrito.
 
 abstract class _$EnvioPedido extends $Notifier<EstadoEnvio> {
   EstadoEnvio build();

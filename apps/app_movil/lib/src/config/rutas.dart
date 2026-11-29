@@ -37,7 +37,11 @@ abstract final class AppRutas {
 
   /// "Pedido enviado": la confirmación tras crear el pedido [id]. Fuera de
   /// la barra inferior, y declarada antes que `/pedidos/:id`.
-  static String pedidoEnviado(String id) => '$pedidos/enviado/$id';
+  static String pedidoEnviado(String id) =>
+      plantillaPedidoEnviado.replaceFirst(':id', id);
+
+  /// Patrón de [pedidoEnviado] para go_router.
+  static const String plantillaPedidoEnviado = '$pedidos/enviado/:id';
   static const String perfil = '/perfil';
 
   /// Zona exclusiva del rol repartidor.

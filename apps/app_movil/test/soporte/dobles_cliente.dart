@@ -20,6 +20,9 @@ class CatalogoRepositorioFijo implements CatalogoRepositorio {
   Object? error;
   int cargas = 0;
 
+  /// Si no es null, la carga siguiente espera a que la prueba lo complete.
+  Completer<Catalogo>? respuesta;
+
   @override
   Future<Catalogo> cargar({
     required String distribuidorId,
@@ -27,6 +30,8 @@ class CatalogoRepositorioFijo implements CatalogoRepositorio {
     required String? clienteNegocioId,
   }) async {
     cargas++;
+    final pendiente = respuesta;
+    if (pendiente != null) return pendiente.future;
     final fallo = error;
     if (fallo != null) throw fallo;
     return catalogo;
@@ -141,6 +146,9 @@ class PedidosRepositorioFijo implements PedidosRepositorio {
   Completer<String>? respuestaCrear;
   String? idExistente;
   Object? errorIdPorClave;
+
+  /// Si no es null, `idPorClave` espera a que la prueba lo complete.
+  Completer<void>? respuestaIdPorClave;
   Pedido? pedido;
   Object? errorPorId;
 
@@ -187,6 +195,7 @@ class PedidosRepositorioFijo implements PedidosRepositorio {
       clienteId: clienteId,
       clave: claveIdempotencia,
     ));
+    await respuestaIdPorClave?.future;
     final fallo = errorIdPorClave;
     if (fallo != null) throw fallo;
     return idExistente;

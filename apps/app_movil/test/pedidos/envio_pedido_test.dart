@@ -94,6 +94,9 @@ void main() {
         catalogoRepositorioProvider.overrideWithValue(catalogos),
         pedidosRepositorioProvider.overrideWithValue(pedidos),
         creditoRepositorioProvider.overrideWithValue(credito),
+        tiempoEsperaEnvioProvider.overrideWithValue(
+          const Duration(milliseconds: 20),
+        ),
         pedidosResumenRepositorioProvider.overrideWithValue(
           PedidosResumenRepositorioFijo(),
         ),
@@ -103,6 +106,7 @@ void main() {
     // Como la app: el catálogo y el envío tienen quien los escuche.
     container.listen(catalogoProvider, (_, _) {});
     container.listen(envioPedidoProvider, (_, _) {});
+    container.listen(carritoActualProvider, (_, _) {});
   }
 
   void agregar(String id, int cantidad) => container
@@ -647,6 +651,156 @@ void main() {
       expect(estado().porComprobar, isFalse);
       expect(estado().aviso, isNull);
       expect(bloqueado(), isFalse);
+    });
+
+    test('A→B→A durante crear: la continuación vieja no toca la sesión '
+        'nueva', () async {
+      final original = bodega();
+      agregar('p2-caja', 1);
+      pedidos.respuestaCrear = Completer<String>();
+      final enviando = envio().confirmar(totalMostrado: 4500);
+      await Future<void>.delayed(Duration.zero);
+      expect(pedidos.llamadasCrear, hasLength(1));
+
+      control.fijar(ConAcceso(membresias: [original, b2], activa: b2));
+      await Future<void>.delayed(Duration.zero);
+      control.fijar(ConAcceso(membresias: [original, b2], activa: original));
+      await Future<void>.delayed(Duration.zero);
+      agregar('nuevo', 3);
+      expect(carrito(), {'nuevo': 3});
+
+      pedidos.respuestaCrear!.complete('ped-1');
+
+      expect(await enviando, isNull);
+      expect(carrito(), {'nuevo': 3});
+      expect(estado().enviando, isFalse);
+      expect(estado().aviso, isNull);
+      expect(bloqueado(), isFalse);
+      // La sesión nueva puede enviar y su clave es propia.
+      pedidos.respuestaCrear = null;
+      expect(await envio().confirmar(totalMostrado: 0), isNull);
+    });
+
+    test('A→B→A durante la relectura del catálogo: no envía el carrito '
+        'viejo', () async {
+      final original = bodega();
+      agregar('p2-caja', 1);
+      final recarga = Completer<Catalogo>();
+      catalogos.respuesta = recarga;
+      final enviando = envio().confirmar(totalMostrado: 4500);
+      await Future<void>.delayed(Duration.zero);
+
+      control.fijar(ConAcceso(membresias: [original, b2], activa: b2));
+      await Future<void>.delayed(Duration.zero);
+      control.fijar(ConAcceso(membresias: [original, b2], activa: original));
+      await Future<void>.delayed(Duration.zero);
+      agregar('nuevo', 3);
+      recarga.complete(catalogoCon());
+
+      expect(await enviando, isNull);
+      expect(pedidos.llamadasCrear, isEmpty);
+      expect(carrito(), {'nuevo': 3});
+      expect(estado().enviando, isFalse);
+      expect(bloqueado(), isFalse);
+    });
+
+    test('A→B→A durante comprobar: no toca la sesión nueva', () async {
+      final original = bodega();
+      agregar('p2-caja', 1);
+      pedidos.errorCrear = Exception('socket');
+      pedidos.errorIdPorClave = Exception('sin red');
+      await envio().confirmar(totalMostrado: 4500);
+      pedidos.errorIdPorClave = null;
+      pedidos.idExistente = 'ped-9';
+      pedidos.respuestaIdPorClave = Completer<void>();
+
+      final comprobando = envio().comprobar();
+      await Future<void>.delayed(Duration.zero);
+      control.fijar(ConAcceso(membresias: [original, b2], activa: b2));
+      await Future<void>.delayed(Duration.zero);
+      control.fijar(ConAcceso(membresias: [original, b2], activa: original));
+      await Future<void>.delayed(Duration.zero);
+      agregar('nuevo', 3);
+      pedidos.respuestaIdPorClave!.complete();
+
+      expect(await comprobando, isNull);
+      expect(carrito(), {'nuevo': 3});
+      expect(estado().porComprobar, isFalse);
+    });
+  });
+
+  group('tiempo de espera', () {
+    setUp(() => agregar('p2-caja', 1));
+
+    test('relectura del catálogo que no responde: no envía y avisa de la '
+        'conexión', () async {
+      catalogos.respuesta = Completer<Catalogo>();
+
+      expect(await envio().confirmar(totalMostrado: 4500), isNull);
+
+      expect(pedidos.llamadasCrear, isEmpty);
+      expect(
+        estado().aviso,
+        'No se pudo enviar el pedido. Revisa tu conexión e inténtalo de nuevo.',
+      );
+      expect(estado().enviando, isFalse);
+      expect(bloqueado(), isFalse);
+      expect(carrito(), {'p2-caja': 1});
+    });
+
+    test(
+      'crear que no responde es ambiguo: busca el pedido por su clave',
+      () async {
+        pedidos.respuestaCrear = Completer<String>();
+        pedidos.idExistente = 'ped-9';
+
+        expect(await envio().confirmar(totalMostrado: 4500), 'ped-9');
+
+        expect(pedidos.llamadasIdPorClave, hasLength(1));
+      },
+    );
+
+    test('crear que no responde y sin pedido: aviso de conexión y '
+        'carrito editable', () async {
+      pedidos.respuestaCrear = Completer<String>();
+
+      expect(await envio().confirmar(totalMostrado: 4500), isNull);
+
+      expect(estado().porComprobar, isFalse);
+      expect(bloqueado(), isFalse);
+      expect(
+        estado().aviso,
+        'No se pudo enviar el pedido. Revisa tu conexión e inténtalo de nuevo.',
+      );
+    });
+
+    test(
+      'idPorClave que no responde: queda por comprobar y bloqueado',
+      () async {
+        pedidos.errorCrear = Exception('socket');
+        pedidos.respuestaIdPorClave = Completer<void>();
+
+        expect(await envio().confirmar(totalMostrado: 4500), isNull);
+
+        expect(estado().porComprobar, isTrue);
+        expect(estado().enviando, isFalse);
+        expect(estado().aviso, 'No pudimos comprobar si tu pedido se envió.');
+        expect(bloqueado(), isTrue);
+      },
+    );
+
+    test('comprobar que no responde sigue por comprobar', () async {
+      pedidos.errorCrear = Exception('socket');
+      pedidos.errorIdPorClave = Exception('sin red');
+      await envio().confirmar(totalMostrado: 4500);
+      pedidos.errorIdPorClave = null;
+      pedidos.respuestaIdPorClave = Completer<void>();
+
+      expect(await envio().comprobar(), isNull);
+
+      expect(estado().porComprobar, isTrue);
+      expect(estado().enviando, isFalse);
+      expect(bloqueado(), isTrue);
     });
   });
 }

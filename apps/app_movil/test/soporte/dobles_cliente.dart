@@ -1,3 +1,4 @@
+import 'package:app_movil/src/features/carrito/domain/credito_repositorio.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo_repositorio.dart';
 import 'package:app_movil/src/features/inicio/domain/pedidos_resumen_repositorio.dart';
@@ -89,5 +90,26 @@ class PedidosResumenRepositorioFijo implements PedidosResumenRepositorio {
     final porFecha = [...pedidos]
       ..sort((a, b) => b.creadoEn.compareTo(a.creadoEn));
     return porFecha.firstOrNull;
+  }
+}
+
+/// Doble de [CreditoRepositorio]: devuelve [deudaCentimos], o lanza [error]
+/// si no es null. Anota cada lectura.
+class CreditoRepositorioFijo implements CreditoRepositorio {
+  CreditoRepositorioFijo([this.deudaCentimos = 0]);
+
+  int deudaCentimos;
+  Object? error;
+  final lecturas = <({String distribuidorId, String clienteId})>[];
+
+  @override
+  Future<int> deuda({
+    required String distribuidorId,
+    required String clienteId,
+  }) async {
+    lecturas.add((distribuidorId: distribuidorId, clienteId: clienteId));
+    final fallo = error;
+    if (fallo != null) throw fallo;
+    return deudaCentimos;
   }
 }

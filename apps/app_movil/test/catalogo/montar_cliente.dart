@@ -1,5 +1,7 @@
 import 'package:app_movil/app.dart';
 import 'package:app_movil/src/config/rutas.dart';
+import 'package:app_movil/src/features/carrito/domain/credito_repositorio.dart';
+import 'package:app_movil/src/features/carrito/presentation/carrito_providers.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo_repositorio.dart';
 import 'package:app_movil/src/features/catalogo/presentation/catalogo_providers.dart';
@@ -114,7 +116,8 @@ Membresia bodegaDePrueba() => membresia('d1').copyWith(
 final ahoraDePrueba = DateTime.utc(2026, 11, 26, 15);
 
 /// Monta la app completa (router, barra y avisos reales) con una bodega
-/// activa, [repositorio] y [pedidos] (sin pedidos si no se da), con el reloj
+/// activa, [repositorio], [pedidos] (sin pedidos si no se da) y [credito]
+/// (sin deuda si no se da), con el reloj
 /// en [ahoraDePrueba], y navega a [ubicacion], en un teléfono de [ancho]
 /// puntos lógicos. [control] reemplaza el acceso fijo de la bodega (por
 /// ejemplo, para cambiar de membresía durante la prueba).
@@ -126,6 +129,7 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
   WidgetTester tester, {
   required CatalogoRepositorio repositorio,
   PedidosResumenRepositorio? pedidos,
+  CreditoRepositorio? credito,
   String ubicacion = AppRutas.catalogo,
   double ancho = 390,
   ControlAcceso? control,
@@ -147,6 +151,9 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
       catalogoRepositorioProvider.overrideWithValue(repositorio),
       pedidosResumenRepositorioProvider.overrideWithValue(
         pedidos ?? PedidosResumenRepositorioFijo(),
+      ),
+      creditoRepositorioProvider.overrideWithValue(
+        credito ?? CreditoRepositorioFijo(),
       ),
       relojProvider.overrideWithValue(() => ahoraDePrueba),
     ],

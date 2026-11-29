@@ -7,6 +7,8 @@ import '../../../config/rutas.dart';
 import '../../../shared/tema_app.dart';
 import '../../../shared/widgets/texto_ajustable.dart';
 import '../../inicio/presentation/inicio_providers.dart';
+import '../../pagos/presentation/abrir_pagos.dart';
+import '../../pagos/presentation/cuenta_providers.dart';
 import '../../sesion/domain/acceso.dart';
 import '../../sesion/presentation/cerrar_sesion.dart';
 import '../../sesion/presentation/control_acceso.dart';
@@ -16,7 +18,7 @@ import '../domain/contacto.dart';
 import 'perfil_providers.dart';
 
 /// Perfil de la persona. Con rol cliente: su bodega, las cifras del año,
-/// "Datos del negocio", contactar al distribuidor, cambiar de distribuidor
+/// "Datos del negocio", "Pagos y deuda", contactar al distribuidor, cambiar de distribuidor
 /// (si tiene más de uno) y cerrar sesión. Con rol repartidor, una versión
 /// reducida: su nombre, su distribuidor, cambiar de distribuidor y cerrar
 /// sesión.
@@ -36,6 +38,10 @@ class PerfilScreen extends ConsumerWidget {
     );
     final persona = observarPerfil(ref).perfil?.nombre.trim() ?? '';
     final distribuidor = membresia.distribuidor?.nombreVisible ?? '';
+    // La deuda solo se lee para la bodega: el repartidor no ve esta fila.
+    final deuda = esRepartidor
+        ? null
+        : observarEstadoCuenta(ref).cuenta?.estado.deudaCentimos;
 
     return Scaffold(
       backgroundColor: ColoresApp.fondoPantalla,
@@ -79,6 +85,14 @@ class PerfilScreen extends ConsumerWidget {
                     icono: Icons.storefront_outlined,
                     titulo: 'Datos del negocio',
                     alTocar: () => context.go(AppRutas.datosNegocio),
+                  ),
+                  _Fila(
+                    icono: Icons.account_balance_wallet_outlined,
+                    titulo: 'Pagos y deuda',
+                    detalle: deuda != null && deuda > 0
+                        ? deuda.formatoSoles
+                        : null,
+                    alTocar: () => abrirPagosYDeuda(context, ref),
                   ),
                   const _Fila(
                     icono: Icons.location_on_outlined,
@@ -357,12 +371,13 @@ class _Lista extends StatelessWidget {
 }
 
 /// Una fila de la lista. Con [proximamente] queda deshabilitada y lo dice;
-/// con [destructiva], se ve en rojo.
+/// con [destructiva], se ve en rojo; con [detalle], lo muestra a la derecha.
 class _Fila extends StatelessWidget {
   const _Fila({
     required this.icono,
     required this.titulo,
     this.alTocar,
+    this.detalle,
     this.proximamente = false,
     this.destructiva = false,
   });
@@ -370,6 +385,7 @@ class _Fila extends StatelessWidget {
   final IconData icono;
   final String titulo;
   final VoidCallback? alTocar;
+  final String? detalle;
   final bool proximamente;
   final bool destructiva;
 
@@ -392,7 +408,23 @@ class _Fila extends StatelessWidget {
               'Próximamente',
               style: TextStyle(fontSize: 12, color: ColoresApp.textoSuave),
             )
-          : (destructiva ? null : const Icon(Icons.chevron_right)),
+          : (destructiva
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (detalle != null)
+                        Text(
+                          detalle!,
+                          key: const ValueKey('monto-deuda'),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: ColoresApp.texto,
+                          ),
+                        ),
+                      const Icon(Icons.chevron_right),
+                    ],
+                  )),
     );
   }
 }

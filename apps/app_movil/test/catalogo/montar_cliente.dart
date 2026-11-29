@@ -7,6 +7,8 @@ import 'package:app_movil/src/features/catalogo/domain/catalogo_repositorio.dart
 import 'package:app_movil/src/features/catalogo/presentation/catalogo_providers.dart';
 import 'package:app_movil/src/features/inicio/domain/pedidos_resumen_repositorio.dart';
 import 'package:app_movil/src/features/inicio/presentation/inicio_providers.dart';
+import 'package:app_movil/src/features/pagos/domain/cuenta_repositorio.dart';
+import 'package:app_movil/src/features/pagos/presentation/cuenta_providers.dart';
 import 'package:app_movil/src/features/pedidos/domain/pedidos_repositorio.dart';
 import 'package:app_movil/src/features/pedidos/presentation/pedidos_providers.dart';
 import 'package:app_movil/src/features/perfil/domain/perfil_repositorio.dart';
@@ -123,7 +125,8 @@ final ahoraDePrueba = DateTime.utc(2026, 11, 26, 15);
 /// activa, [repositorio], [pedidos] (sin pedidos si no se da) y [credito]
 /// (sin deuda si no se da), [pedidosCreados] (el repositorio que crea y lee
 /// los pedidos; uno vacío si no se da), [perfil] (el repositorio del perfil;
-/// uno sin datos si no se da) y [abrirEnlace] (lo que abre "Llamar" y
+/// uno sin datos si no se da), [cuenta] (el repositorio de la deuda y los
+/// pagos; uno sin deuda ni pagos si no se da) y [abrirEnlace] (lo que abre "Llamar" y
 /// "WhatsApp"; no abre nada si no se da), con el reloj
 /// en [ahoraDePrueba], y navega a [ubicacion], en un teléfono de [ancho]
 /// puntos lógicos. [control] reemplaza el acceso fijo de la bodega (por
@@ -139,6 +142,7 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
   CreditoRepositorio? credito,
   PedidosRepositorio? pedidosCreados,
   PerfilRepositorio? perfil,
+  CuentaRepositorio? cuenta,
   Future<bool> Function(Uri)? abrirEnlace,
   String ubicacion = AppRutas.catalogo,
   double ancho = 390,
@@ -170,6 +174,9 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
       ),
       perfilRepositorioProvider.overrideWithValue(
         perfil ?? PerfilRepositorioFijo(),
+      ),
+      cuentaRepositorioProvider.overrideWithValue(
+        cuenta ?? CuentaRepositorioFijo(),
       ),
       abrirEnlaceProvider.overrideWithValue(abrirEnlace ?? (_) async => true),
       relojProvider.overrideWithValue(() => ahoraDePrueba),

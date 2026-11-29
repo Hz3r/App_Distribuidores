@@ -7,6 +7,7 @@ import '../features/auth/presentation/ingreso_screen.dart';
 import '../features/carrito/presentation/carrito_screen.dart';
 import '../features/catalogo/presentation/catalogo_screen.dart';
 import '../features/catalogo/presentation/detalle_producto_screen.dart';
+import '../features/pagos/presentation/pagos_screen.dart';
 import '../features/perfil/presentation/datos_negocio_screen.dart';
 import '../features/perfil/presentation/perfil_screen.dart';
 import '../features/registro/domain/argumentos_registro.dart';
@@ -187,6 +188,10 @@ GoRouter appRouter(Ref ref) {
                           state.uri.queryParameters['volver'] ==
                           DatosNegocioScreen.valorVolverAlCarrito,
                     ),
+                  ),
+                  GoRoute(
+                    path: 'pagos',
+                    builder: (_, _) => const PagosScreen(),
                   ),
                 ],
               ),

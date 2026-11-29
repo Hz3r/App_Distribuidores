@@ -4,6 +4,7 @@ import 'package:app_movil/src/features/carrito/domain/credito_repositorio.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo_repositorio.dart';
 import 'package:app_movil/src/features/inicio/domain/pedidos_resumen_repositorio.dart';
+import 'package:app_movil/src/features/pagos/domain/cuenta_repositorio.dart';
 import 'package:app_movil/src/features/pedidos/domain/pedidos_repositorio.dart';
 import 'package:app_movil/src/features/perfil/domain/perfil_repositorio.dart';
 import 'package:core/core.dart';
@@ -373,5 +374,80 @@ class PerfilRepositorioFijo implements PerfilRepositorio {
     await respuestaGuardar?.future;
     final fallo = errorCompletar;
     if (fallo != null) throw fallo;
+  }
+}
+
+/// Doble de [CuentaRepositorio]. `pedidosConSaldo` devuelve [pedidos] o lanza
+/// [errorPedidos]; si [respuestaPedidos] no es null, queda pendiente hasta que
+/// la prueba lo complete. `pagos` devuelve la página pedida de [pagosGuardados]
+/// (del más reciente al más antiguo) o lanza [errorPagos]; si
+/// [respuestaPagos] no es null, espera a que la prueba lo complete.
+/// `pagosDePedido` devuelve los de [pagosGuardados] de ese pedido, del más
+/// antiguo al más reciente, o lanza [errorPagosDePedido]. Anota cada llamada.
+class CuentaRepositorioFijo implements CuentaRepositorio {
+  CuentaRepositorioFijo({
+    this.pedidos = const [],
+    this.pagosGuardados = const [],
+  });
+
+  List<Pedido> pedidos;
+  List<PagoRecibido> pagosGuardados;
+  Object? errorPedidos;
+  Object? errorPagos;
+  Object? errorPagosDePedido;
+  Completer<void>? respuestaPedidos;
+  Completer<void>? respuestaPagos;
+
+  final llamadasPedidos = <({String distribuidorId, String clienteId})>[];
+  final llamadasPagos =
+      <({String distribuidorId, String clienteId, int desde, int cantidad})>[];
+  final llamadasPagosDePedido = <({String distribuidorId, String pedidoId})>[];
+
+  @override
+  Future<List<Pedido>> pedidosConSaldo({
+    required String distribuidorId,
+    required String clienteId,
+  }) async {
+    llamadasPedidos.add((distribuidorId: distribuidorId, clienteId: clienteId));
+    await respuestaPedidos?.future;
+    final fallo = errorPedidos;
+    if (fallo != null) throw fallo;
+    return pedidos;
+  }
+
+  @override
+  Future<List<PagoRecibido>> pagos({
+    required String distribuidorId,
+    required String clienteId,
+    required int desde,
+    int cantidad = tamanoPaginaPagos,
+  }) async {
+    llamadasPagos.add((
+      distribuidorId: distribuidorId,
+      clienteId: clienteId,
+      desde: desde,
+      cantidad: cantidad,
+    ));
+    await respuestaPagos?.future;
+    final fallo = errorPagos;
+    if (fallo != null) throw fallo;
+    return pagosGuardados.skip(desde).take(cantidad).toList();
+  }
+
+  @override
+  Future<List<Pago>> pagosDePedido({
+    required String distribuidorId,
+    required String pedidoId,
+  }) async {
+    llamadasPagosDePedido.add((
+      distribuidorId: distribuidorId,
+      pedidoId: pedidoId,
+    ));
+    final fallo = errorPagosDePedido;
+    if (fallo != null) throw fallo;
+    return [
+      for (final p in pagosGuardados.reversed)
+        if (p.pago.pedidoId == pedidoId) p.pago,
+    ];
   }
 }

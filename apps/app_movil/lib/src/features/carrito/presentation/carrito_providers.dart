@@ -1,13 +1,21 @@
+import 'package:core/core.dart' show supabase;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../shared/lectura_vigente.dart';
 import '../../sesion/presentation/sesion_activa.dart';
+import '../data/credito_repositorio_supabase.dart';
 import '../domain/carrito.dart';
+import '../domain/credito_repositorio.dart';
+import '../domain/opciones_pedido.dart';
 
 part 'carrito_providers.g.dart';
 
 /// Carrito de la sesión, solo en memoria. Se vacía cuando cambia la
 /// membresía activa: otro distribuidor, otra persona o cierre de sesión.
+///
+/// Mientras [carritoBloqueadoProvider] es `true` (hay un envío sin
+/// confirmar), no se puede cambiar.
 @Riverpod(keepAlive: true)
 class CarritoActual extends _$CarritoActual {
   @override
@@ -17,16 +25,81 @@ class CarritoActual extends _$CarritoActual {
     return const Carrito.vacio();
   }
 
-  void agregar(
-    String presentacionId,
-    int cantidad, {
-    required int disponible,
-  }) => state = state.agregar(presentacionId, cantidad, disponible: disponible);
+  bool get _bloqueado => ref.read(carritoBloqueadoProvider);
 
-  void fijar(String presentacionId, int cantidad, {required int disponible}) =>
-      state = state.fijar(presentacionId, cantidad, disponible: disponible);
+  /// Suma [cantidad] a la presentación. Devuelve `false` si no hizo nada
+  /// porque el carrito está bloqueado.
+  bool agregar(String presentacionId, int cantidad, {required int disponible}) {
+    if (_bloqueado) return false;
+    state = state.agregar(presentacionId, cantidad, disponible: disponible);
+    return true;
+  }
 
-  void quitar(String presentacionId) => state = state.quitar(presentacionId);
+  /// Fija la cantidad de la presentación. Devuelve `false` si no hizo nada
+  /// porque el carrito está bloqueado.
+  bool fijar(String presentacionId, int cantidad, {required int disponible}) {
+    if (_bloqueado) return false;
+    state = state.fijar(presentacionId, cantidad, disponible: disponible);
+    return true;
+  }
 
-  void vaciar() => state = state.vaciar();
+  /// Fija el carrito entero (por ejemplo, el resultado de repetir un
+  /// pedido).
+  void reemplazar(Carrito carrito) {
+    if (_bloqueado) return;
+    state = carrito;
+  }
+
+  void quitar(String presentacionId) {
+    if (_bloqueado) return;
+    state = state.quitar(presentacionId);
+  }
+
+  void vaciar() {
+    if (_bloqueado) return;
+    state = state.vaciar();
+  }
 }
+
+/// Entrega, pago y nota del pedido en curso. Tiene el mismo ciclo de vida
+/// que el carrito: vuelve a los valores por defecto al cambiar la membresía
+/// activa. No cambia mientras [carritoBloqueadoProvider] es `true`.
+@Riverpod(keepAlive: true)
+class OpcionesPedidoActuales extends _$OpcionesPedidoActuales {
+  @override
+  OpcionesPedido build() {
+    ref.watch(membresiaActivaProvider.select((m) => m?.id));
+    return const OpcionesPedido();
+  }
+
+  void fijar(OpcionesPedido opciones) {
+    if (ref.read(carritoBloqueadoProvider)) return;
+    state = opciones;
+  }
+}
+
+/// El carrito no se puede editar: un envío quedó sin confirmar y no se sabe
+/// si el pedido se creó. Vuelve a `false` al cambiar la membresía activa.
+@Riverpod(keepAlive: true)
+class CarritoBloqueado extends _$CarritoBloqueado {
+  @override
+  bool build() {
+    ref.watch(membresiaActivaProvider.select((m) => m?.id));
+    return false;
+  }
+
+  void fijar(bool bloqueado) => state = bloqueado;
+}
+
+/// Repositorio inyectable; las pruebas lo reemplazan con un doble.
+@Riverpod(keepAlive: true)
+CreditoRepositorio creditoRepositorio(Ref ref) =>
+    CreditoRepositorioSupabase(supabase);
+
+/// Lo que la bodega [clienteId] debe a crédito a [distribuidorId], en
+/// céntimos. Sin reintentos automáticos: un fallo se ve de inmediato.
+@Riverpod(retry: sinReintentos)
+Future<int> deudaCredito(Ref ref, String distribuidorId, String clienteId) =>
+    ref
+        .watch(creditoRepositorioProvider)
+        .deuda(distribuidorId: distribuidorId, clienteId: clienteId);

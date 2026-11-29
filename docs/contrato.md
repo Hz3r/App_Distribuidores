@@ -43,7 +43,7 @@ Migraciones, en orden (cada una pasa sus pruebas sin las siguientes):
 | 4 | `supabase/migrations/20261122130000_cobros.sql` | Pagos de pedidos |
 | 5 | `supabase/migrations/20261122140000_plataforma.sql` | Planes, suscripciones, alta de distribuidores |
 | 6 | `supabase/migrations/20261122150000_ajustes_post_revision.sql` | Ajustes tras la revisión: catálogo visible para cliente y repartidor, `crear_pedido` rechaza categorías inactivas, `execute` de `public.rls_auto_enable()` |
-| 7 | `supabase/migrations/20261125100000_registro_por_invitacion.sql` | Registro por invitación: `intentos_consulta`, `consultar_invitacion` (sin sesión), `completar_datos_negocio`. Aún no aplicada en DEV |
+| 7 | `supabase/migrations/20261125100000_registro_por_invitacion.sql` | Registro por invitación: `intentos_consulta`, `consultar_invitacion` (sin sesión), `completar_datos_negocio`. Aplicada en DEV el 2026-11-25 |
 
 ### Tipos (enums)
 
@@ -770,9 +770,9 @@ Estado de cada app:
     "Reintentar" o al cambiar de distribuidor, de bodega o de cuenta (mientras llega el nuevo
     no se muestra el anterior: el catálogo lleva el distribuidor y la bodega para los que se
     cargó). Entretanto, la BD puede cambiar precios, listas y stock, así que lo
-    que se ve puede estar desactualizado. **La pantalla de checkout deberá volver a validar
-    disponibilidad y precios** antes de confirmar; la que decide es la BD (`crear_pedido`, con
-    bloqueo de fila), nunca el catálogo en memoria.
+    que se ve puede estar desactualizado. **Al confirmar, el carrito vuelve a leer el catálogo**
+    y valida disponibilidad y precios (ver "Carrito y envío del pedido" abajo); la que decide es
+    la BD (`crear_pedido`, con bloqueo de fila), nunca el catálogo en memoria.
   - **Inicio:** `pedidos` con `select('*, items:pedido_items(*)')`, filtrando por
     `distribuidor_id`, `cliente_id` (el `cliente_negocio_id` de la membresía activa; la RLS ya
     limita a los de su bodega) y `creado_en >=` 90 días atrás o el inicio del mes anterior, lo
@@ -790,7 +790,91 @@ Estado de cada app:
   - **Carrito: solo en memoria.** "+" y "Agregar" llenan un carrito local, con el tope del stock
     disponible del producto (compartido entre sus presentaciones). No se guarda en la BD; se
     vacía al cerrar la app, al cambiar de distribuidor o de sesión. El pedido se crea con
-    `crear_pedido` cuando exista el checkout.
+    `crear_pedido` (siguiente punto).
+- **`app_movil`: carrito, envío y pedidos de la bodega (rol cliente).** La app **nunca escribe
+  las tablas de pedidos**: crea con `crear_pedido` y cancela con `cambiar_estado_pedido`; lo
+  demás son lecturas filtradas por `distribuidor_id` y `cliente_id` (el `cliente_negocio_id` de
+  la membresía activa).
+  - **Cómo arma el carrito.** Cada línea es una presentación con su cantidad, acotada por el stock
+    disponible del producto (compartido entre sus presentaciones). Además elige entrega
+    (`recojo` o `reparto`), condición de pago (`contado` o `credito`), método de pago y una nota
+    (hasta 300 caracteres). `reparto` exige que la bodega tenga `direccion`. `credito` solo se
+    ofrece si la bodega tiene `credito_habilitado`; el crédito disponible es
+    `limite_credito_centimos` menos la deuda, que la app calcula sumando
+    `saldo_pendiente_centimos` de los pedidos a crédito no cancelados con saldo (leídos de a 1000
+    filas, el máximo de PostgREST). La base repite todas estas reglas (`crear_pedido`); las de la
+    app solo evitan mandar un pedido que se sabe rechazado. El carrito, las opciones y el estado
+    del envío se reinician cuando cambia el **`id` de la membresía activa**; releer las
+    membresías (ver "Datos del negocio") no lo cambia y por eso no los vacía.
+  - **Cómo envía.** Al confirmar, la app vuelve a leer el catálogo, revisa las líneas y el total
+    mostrado (si los precios cambiaron avisa el total nuevo y pide confirmar otra vez) y llama
+    `crear_pedido` con `p_items` y **sin `p_cliente_id`** (para una bodega la base usa la de su
+    membresía). **Idempotencia:** la app genera un UUID v4 (`p_clave_idempotencia`) por intento de
+    compra y lo reutiliza mientras no cambien las líneas ni las opciones; una confirmación
+    mientras hay otra en curso se ignora. Respuestas de la base que dejan claro que no se creó
+    nada (`P0001` stock, `P0002` producto no disponible, `P0003` distribuidor sin recibir pedidos,
+    `P0004` crédito, `42501` sin acceso, `22023`) se muestran con su aviso y el carrito se
+    conserva. **Fallo ambiguo** (sin respuesta, tiempo agotado de 20 s, error desconocido): el
+    pedido pudo crearse, así que antes de dejar editar el carrito la app busca en `pedidos` por
+    `clave_idempotencia` (con `distribuidor_id` y `cliente_id`); si aparece, es un éxito con ese
+    id. Si no se puede buscar, el carrito queda bloqueado con "Comprobar de nuevo". Si no aparece, el
+    intento anterior queda como pendiente: antes de usar una clave nueva se vuelve a buscar la
+    pendiente. Un éxito vacía el carrito y lleva a "Pedido enviado", que lee el pedido por id.
+    **Límite aceptado:** `.timeout` no cancela la petición, así que una petición de `crear_pedido`
+    que aterriza en la base **después** de la última búsqueda por clave no se detecta desde la
+    app (y un reintento con otra clave crearía un segundo pedido). Cerrarlo exige un cambio en la
+    base de datos (ver sección 9).
+  - **Cómo lista y lee.** "Mis pedidos": `pedidos` con `select('*, items:pedido_items(*)')`,
+    del más reciente al más antiguo, de a 30 con `range`, con filtro opcional por `estado`
+    (Pendientes: `recibido` y `confirmado`; En camino: `en_camino` y `listo_recojo`; Entregados;
+    Cancelados). El detalle lee el pedido con `items:pedido_items(*)` y
+    `eventos:pedido_eventos(*)` y arma la línea de tiempo según `despacho` y `estado`. Se
+    actualizan al entrar a la pantalla y al deslizar hacia abajo; no hay Realtime.
+  - **Cómo cancela.** Solo desde `recibido`: `cambiar_estado_pedido(p_pedido_id, 'cancelado',
+    p_nota)` con el motivo (obligatorio, hasta 200 caracteres, sin espacios sobrantes) como nota.
+    `P0006` (transición no válida), `42501` (el distribuidor ya lo confirmó: un cliente solo
+    cancela desde `recibido`) y `P0002` (el pedido ya no es visible) se avisan como "ya no se puede
+    cancelar" y se vuelve a leer el detalle y la lista; cualquier otro error pide reintentar. Al cancelar se vuelven a leer el detalle, la lista, el
+    catálogo (el stock se liberó), el resumen del inicio, la deuda a crédito y las cifras del
+    perfil.
+  - **Cómo repite.** "Repetir" no llama a la base: suma al carrito, desde el catálogo vigente,
+    cada línea del pedido que siga disponible, acotada por el stock (descontando lo que el carrito
+    ya reserva del mismo producto) y a los precios actuales. Las líneas que ya no existen o no
+    tienen stock no entran, y la app dice cuántas se ajustaron y cuántas no están.
+- **`app_movil`: perfil y datos del negocio.**
+  - **Cifras del perfil:** `pedidos` con `select('total_centimos')`, filtrando por
+    `distribuidor_id`, `cliente_id`, `estado <> 'cancelado'` y `creado_en >=` el 1 de enero
+    00:00 del año en curso **en la zona del distribuidor** (la app solo conoce `America/Lima`,
+    UTC−5, como en el inicio), de a 1000 filas con `order('creado_en')` y `order('id')`. Muestra
+    cuántos son y la suma de `total_centimos`. Mientras cargan o si fallan se muestra "—".
+  - **Perfil de la persona:** `perfiles` filtrando por su `id` (`auth.uid()`); de ahí el nombre
+    del encabezado. El teléfono del encabezado es `clientes_negocio.telefono`
+    (`perfiles.telefono` queda nulo con el ingreso por correo). "Contactar a mi distribuidor"
+    usa `distribuidores.telefono`.
+  - **Datos del negocio (`/perfil/datos`):** la bodega edita **RUC o DNI** (solo si está vacío),
+    **dirección** (hasta 200), **referencia** (hasta 200) y **teléfono** (hasta 20) con
+    **`completar_datos_negocio(p_distribuidor_id, ...)`**, enviando **solo los campos que
+    cambiaron** (uno nulo o vacío no cambia su columna y un campo con valor no se puede dejar
+    vacío: la app lo avisa antes de llamar). El nombre de la persona se cambia con un `update` de
+    **`perfiles.nombre`** filtrado por su `id` (la RLS solo permite esa columna; como un `update`
+    no permitido no da error, la app comprueba que se haya cambiado una fila). El nombre del
+    negocio (`nombre_negocio`) lo cambia el distribuidor, nunca la app. Si falla cualquiera de las
+    dos escrituras la pantalla se queda abierta con el aviso; si ambas funcionan se relee el
+    acceso y se vuelve al perfil (o al carrito, si se llegó con `?volver=carrito` desde
+    "Cambiar"; cualquier otro valor se ignora). Las dos escrituras no son atómicas: si los datos
+    ya se guardaron y falla el nombre, igual se relee el acceso antes de avisar el error, y un
+    refresco fallido tras guardar igual muestra "Datos guardados". El teléfono nuevo se valida
+    como en el registro (celular de 9 dígitos); uno que no cambió no se valida.
+  - **Releer las membresías sin vaciar el carrito.** Tras guardar, `ControlAcceso.
+    refrescarMembresias()` vuelve a leer `membresias` (misma consulta que al entrar) y reemplaza
+    en su sitio la lista y la activa **sin pasar por `Cargando`**, para que el carrito vea la
+    dirección nueva. La activa sigue siendo la del mismo `distribuidor_id` (si ya no existe, se
+    elige con las reglas de siempre). `recargar()` no sirve para esto: pasa por `Cargando` y
+    reinicia todo. Si la lectura falla se conserva el estado.
+  - **Repartidor:** el perfil es reducido (su nombre, "Repartidor de {distribuidor}", cambiar de
+    distribuidor si tiene varios y cerrar sesión); `/perfil/datos` lo redirige a su zona.
+  - "Direcciones de entrega", "Usuarios del negocio" y "Notificaciones" aparecen como
+    "Próximamente": la base aún no tiene esos datos.
 - **`user_metadata.distribuidor_activo` es la preferencia de la app móvil.** El panel debe usar
   su propia clave (por ejemplo `distribuidor_activo_panel`): una persona puede ser `admin` en un
   distribuidor y `cliente` en otro, y cada app elige entre membresías distintas.
@@ -875,3 +959,9 @@ Termina con `TODO OK`. En CI corre en el job `sql` de `.github/workflows/ci.yml`
       2026-11-22.
 - [ ] Validación sobre Supabase real (rama de Supabase o `supabase start`): la carga del seed con
       `supabase db reset` y los asesores de seguridad y rendimiento.
+- [ ] `crear_pedido` desde la app móvil: una petición que aterriza después de la última búsqueda
+      por `clave_idempotencia` no se detecta (el tiempo de espera de la app no cancela la
+      petición) y un reintento con otra clave crearía un segundo pedido. Cerrarlo exige un cambio
+      de base de datos (por ejemplo, que el servidor rechace una clave nueva mientras haya una
+      petición anterior de la misma bodega en curso, o una función que consulte por clave con el
+      mismo bloqueo de la bodega). Decisión de Hz3r; el panel no se ve afectado.

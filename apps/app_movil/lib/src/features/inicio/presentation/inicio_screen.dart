@@ -12,6 +12,7 @@ import '../../catalogo/domain/catalogo.dart';
 import '../../catalogo/domain/filtros_catalogo.dart';
 import '../../catalogo/presentation/catalogo_providers.dart';
 import '../../catalogo/presentation/widgets/tarjeta_producto.dart';
+import '../../pedidos/presentation/widgets/etiqueta_estado.dart';
 import '../../sesion/presentation/sesion_activa.dart';
 import '../domain/resumen_compras.dart';
 import 'inicio_providers.dart';
@@ -325,7 +326,7 @@ class _TarjetasResumen extends StatelessWidget {
                 : [
                     _Cifra('#${ultimo.numero}'),
                     const SizedBox(height: 6),
-                    _PildoraEstado(estado: ultimo.estado),
+                    EtiquetaEstado(estado: ultimo.estado),
                   ],
           ),
         ),
@@ -429,44 +430,6 @@ class _Cifra extends StatelessWidget {
     style: Theme.of(context).textTheme.titleLarge
         ?.copyWith(fontWeight: FontWeight.w800, color: ColoresApp.texto),
   );
-}
-
-/// Píldora con un punto y el estado del pedido.
-class _PildoraEstado extends StatelessWidget {
-  const _PildoraEstado({required this.estado});
-
-  final EstadoPedido estado;
-
-  @override
-  Widget build(BuildContext context) {
-    final cancelado = estado == EstadoPedido.cancelado;
-    final color = cancelado ? ColoresApp.error : ColoresApp.exito;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: cancelado ? ColoresApp.fondoError : ColoresApp.fondoExito,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            child: const SizedBox.square(dimension: 7),
-          ),
-          const SizedBox(width: 6),
-          // Puede pasar a dos líneas ("Listo para recoger" a lo angosto).
-          Flexible(
-            child: Text(
-              etiquetaEstado(estado),
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: color, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// Título de sección con "Ver todo" a la derecha.

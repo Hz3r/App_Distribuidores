@@ -156,7 +156,7 @@ final class ControlAccesoProvider
   }
 }
 
-String _$controlAccesoHash() => r'd60e109d8fd3577f0a3494151d2631b8e54de770';
+String _$controlAccesoHash() => r'9cdd1ad5a0d17fc4bf1a9d443ac8e198a7492e5b';
 
 /// Acceso de la persona en la app móvil: decide a qué zona entra según sus
 /// membresías. La redirección la hace el router leyendo este estado.

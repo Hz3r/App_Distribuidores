@@ -45,10 +45,10 @@ class TarjetaProducto extends ConsumerWidget {
     final todoEnCarrito = !item.agotado && !puedeAgregar;
 
     void agregar() {
-      ref
+      final agregado = ref
           .read(carritoActualProvider.notifier)
           .agregar(principal.id, 1, disponible: tope);
-      avisarAgregadoAlCarrito(context);
+      avisarAgregadoAlCarrito(context, agregado: agregado);
     }
 
     final textos = Theme.of(context).textTheme;
@@ -200,13 +200,20 @@ String textoDisponibilidad(int disponible) => switch (disponible) {
 
 /// Avisa "Agregado al carrito" con el mensajero raíz de la app, el mismo de
 /// los avisos de acceso, para que se vea por encima de la barra inferior.
-void avisarAgregadoAlCarrito(BuildContext context) {
+/// Si no se agregó nada ([agregado] es `false`: el carrito está bloqueado),
+/// avisa el motivo.
+void avisarAgregadoAlCarrito(BuildContext context, {required bool agregado}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
-      const SnackBar(
-        content: Text('Agregado al carrito'),
-        duration: Duration(seconds: 2),
+      SnackBar(
+        content: Text(
+          agregado
+              ? 'Agregado al carrito'
+              : 'Termina de comprobar tu pedido anterior antes de agregar '
+                    'productos.',
+        ),
+        duration: const Duration(seconds: 2),
       ),
     );
 }

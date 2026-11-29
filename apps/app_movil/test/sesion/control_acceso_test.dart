@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:app_movil/src/features/carrito/domain/opciones_pedido.dart';
+import 'package:app_movil/src/features/carrito/presentation/carrito_providers.dart';
 import 'package:app_movil/src/features/registro/domain/codigo_por_canjear.dart';
 import 'package:app_movil/src/features/registro/domain/cuentas_repositorio.dart';
 import 'package:app_movil/src/features/registro/domain/registro_pendiente.dart';
@@ -184,6 +186,146 @@ void main() {
 
     expect(leer(), same(antes));
     expect(repositorio.lecturas, 1);
+  });
+
+  group('refrescarMembresias', () {
+    Membresia conDireccion(Membresia m, String direccion) => m.copyWith(
+      clienteNegocioId: 'cn-${m.distribuidorId}',
+      clienteNegocio: ClienteNegocio(
+        id: 'cn-${m.distribuidorId}',
+        distribuidorId: m.distribuidorId,
+        nombreNegocio: 'Bodega',
+        direccion: direccion,
+        activo: true,
+        creadoEn: DateTime.utc(2026),
+        creditoHabilitado: false,
+      ),
+    );
+
+    ControlAcceso control() => container.read(controlAccesoProvider.notifier);
+
+    test('reemplaza la activa sin pasar por Cargando y conserva el carrito '
+        'y las opciones', () async {
+      repositorio.membresias = [conDireccion(membresia('d1'), 'Calle vieja')];
+      await emitir(true);
+      // Mantiene vivos los providers del carrito, como lo hace la app.
+      container
+        ..listen(carritoActualProvider, (_, _) {})
+        ..listen(opcionesPedidoActualesProvider, (_, _) {});
+      container
+          .read(carritoActualProvider.notifier)
+          .agregar('p1-caja', 3, disponible: 10);
+      const opciones = OpcionesPedido(
+        despacho: DespachoPedido.recojo,
+        condicion: CondicionPago.credito,
+        metodo: MetodoPago.transferencia,
+        nota: 'Tocar el timbre',
+      );
+      container.read(opcionesPedidoActualesProvider.notifier).fijar(opciones);
+      final carritoAntes = container.read(carritoActualProvider);
+      final desde = estados.length;
+
+      repositorio.membresias = [conDireccion(membresia('d1'), 'Calle nueva')];
+      await control().refrescarMembresias();
+
+      final acceso = leer() as ConAcceso;
+      expect(acceso.activa!.clienteNegocio!.direccion, 'Calle nueva');
+      expect(acceso.membresias.single.clienteNegocio!.direccion, 'Calle nueva');
+      expect(
+        estados.skip(desde).whereType<Cargando>(),
+        isEmpty,
+        reason: 'no debe pasar por Cargando',
+      );
+      expect(estados.length, greaterThan(desde));
+      expect(container.read(carritoActualProvider), carritoAntes);
+      expect(container.read(carritoActualProvider).cantidadDe('p1-caja'), 3);
+      expect(container.read(opcionesPedidoActualesProvider), opciones);
+    });
+
+    test('con varias membresías, mantiene activa la del mismo '
+        'distribuidor', () async {
+      repositorio.membresias = [
+        conDireccion(membresia('d1'), 'Calle 1'),
+        conDireccion(membresia('d2'), 'Calle 2'),
+      ];
+      await emitir(true);
+      await control().elegirDistribuidor('d2');
+
+      repositorio.membresias = [
+        conDireccion(membresia('d1'), 'Calle 1'),
+        conDireccion(membresia('d2'), 'Calle 2 nueva'),
+      ];
+      await control().refrescarMembresias();
+
+      final acceso = leer() as ConAcceso;
+      expect(acceso.activa!.distribuidorId, 'd2');
+      expect(acceso.activa!.clienteNegocio!.direccion, 'Calle 2 nueva');
+      expect(acceso.membresias, hasLength(2));
+    });
+
+    test('si la activa ya no existe, elige otra con las reglas de '
+        'siempre', () async {
+      repositorio.membresias = [membresia('d1'), membresia('d2')];
+      await emitir(true);
+      await control().elegirDistribuidor('d2');
+
+      repositorio.membresias = [membresia('d1')];
+      await control().refrescarMembresias();
+
+      final acceso = leer() as ConAcceso;
+      expect(acceso.activa!.distribuidorId, 'd1');
+      expect(acceso.membresias, hasLength(1));
+    });
+
+    test('si la lectura falla conserva el estado y relanza el error', () async {
+      repositorio.membresias = [conDireccion(membresia('d1'), 'Calle vieja')];
+      await emitir(true);
+      final antes = leer();
+      final desde = estados.length;
+      repositorio.error = Exception('sin red');
+
+      await expectLater(control().refrescarMembresias(), throwsException);
+
+      expect(leer(), same(antes));
+      expect(estados.length, desde);
+    });
+
+    test('sin sesión no lee nada', () async {
+      await emitir(false);
+
+      await control().refrescarMembresias();
+
+      expect(leer(), isA<SinSesion>());
+      expect(repositorio.lecturas, 0);
+    });
+
+    test('si el estado no es ConAcceso no hace nada', () async {
+      repositorio.error = Exception('sin red');
+      await emitir(true);
+      expect(leer(), isA<ErrorAcceso>());
+      final lecturas = repositorio.lecturas;
+      repositorio.error = null;
+
+      await control().refrescarMembresias();
+
+      expect(leer(), isA<ErrorAcceso>());
+      expect(repositorio.lecturas, lecturas);
+    });
+
+    test('si la sesión se cierra mientras lee, el resultado se '
+        'descarta', () async {
+      repositorio.membresias = [membresia('d1')];
+      await emitir(true);
+      final respuesta = Completer<List<Membresia>>();
+      repositorio.respuesta = respuesta;
+
+      final refresco = control().refrescarMembresias();
+      await emitir(false);
+      respuesta.complete([membresia('d1')]);
+      await refresco;
+
+      expect(leer(), isA<SinSesion>());
+    });
   });
 
   group('registro pendiente', () {

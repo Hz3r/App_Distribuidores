@@ -48,9 +48,10 @@ final todasLasRutas = [
   detalle,
   carritoDelDetalle,
   AppRutas.carrito,
-  AppRutas.checkout,
+  AppRutas.pedidoEnviado('p1'),
   AppRutas.pedidos,
   AppRutas.perfil,
+  AppRutas.datosNegocio,
   AppRutas.repartidor,
 ];
 
@@ -202,6 +203,15 @@ void main() {
   group('destinoRedireccion, casos puntuales', () {
     test('repartidor en perfil no redirige', () {
       expect(destino(soloCon(repartidor), AppRutas.perfil), isNull);
+    });
+
+    test('repartidor en datos del negocio va a repartidor; cliente no '
+        'redirige', () {
+      expect(
+        destino(soloCon(repartidor), AppRutas.datosNegocio),
+        AppRutas.repartidor,
+      );
+      expect(destino(soloCon(cliente), AppRutas.datosNegocio), isNull);
     });
 
     test('repartidor en catálogo va a repartidor', () {

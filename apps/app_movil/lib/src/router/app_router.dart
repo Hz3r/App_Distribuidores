@@ -7,7 +7,7 @@ import '../features/auth/presentation/ingreso_screen.dart';
 import '../features/carrito/presentation/carrito_screen.dart';
 import '../features/catalogo/presentation/catalogo_screen.dart';
 import '../features/catalogo/presentation/detalle_producto_screen.dart';
-import '../features/checkout/presentation/checkout_screen.dart';
+import '../features/perfil/presentation/datos_negocio_screen.dart';
 import '../features/perfil/presentation/perfil_screen.dart';
 import '../features/registro/domain/argumentos_registro.dart';
 import '../features/registro/domain/codigo_por_canjear.dart';
@@ -16,6 +16,8 @@ import '../features/registro/presentation/codigo_screen.dart';
 import '../features/registro/presentation/registro_screen.dart';
 import '../features/registro/presentation/revisa_correo_screen.dart';
 import '../features/inicio/presentation/inicio_screen.dart';
+import '../features/pedidos/presentation/detalle_pedido_screen.dart';
+import '../features/pedidos/presentation/pedido_enviado_screen.dart';
 import '../features/pedidos/presentation/pedidos_screen.dart';
 import '../features/repartidor/presentation/repartidor_screen.dart';
 import '../features/seleccion_distribuidor/presentation/seleccion_distribuidor_screen.dart';
@@ -97,6 +99,16 @@ GoRouter appRouter(Ref ref) {
         path: AppRutas.seleccionDistribuidor,
         builder: (_, _) => const SeleccionDistribuidorScreen(),
       ),
+      // "Pedido enviado": de primer nivel, sin barra inferior. Va antes que
+      // la zona con pestañas para que ningún `/pedidos/:id` la capture.
+      GoRoute(
+        path: AppRutas.plantillaPedidoEnviado,
+        builder: (_, state) => PedidoEnviadoScreen(
+          pedidoId: state.pathParameters['id']!,
+          eraPedidoAnterior:
+              state.uri.queryParameters[AppRutas.parametroAnterior] == '1',
+        ),
+      ),
       // Zona de la bodega con la barra inferior: una rama por pestaña, cada
       // una con su propia pila.
       StatefulShellRoute.indexedStack(
@@ -151,6 +163,14 @@ GoRouter appRouter(Ref ref) {
               GoRoute(
                 path: AppRutas.pedidos,
                 builder: (_, _) => const PedidosScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (_, state) => DetallePedidoScreen(
+                      pedidoId: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -159,14 +179,20 @@ GoRouter appRouter(Ref ref) {
               GoRoute(
                 path: AppRutas.perfil,
                 builder: (_, _) => const PerfilScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'datos',
+                    builder: (_, state) => DatosNegocioScreen(
+                      volverAlCarrito:
+                          state.uri.queryParameters['volver'] ==
+                          DatosNegocioScreen.valorVolverAlCarrito,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
         ],
-      ),
-      GoRoute(
-        path: AppRutas.checkout,
-        builder: (_, _) => const CheckoutScreen(),
       ),
       GoRoute(
         path: AppRutas.repartidor,

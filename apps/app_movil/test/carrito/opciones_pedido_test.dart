@@ -1,0 +1,263 @@
+import 'package:app_movil/src/features/carrito/domain/carrito.dart';
+import 'package:app_movil/src/features/carrito/domain/lineas_carrito.dart';
+import 'package:app_movil/src/features/carrito/domain/opciones_pedido.dart';
+import 'package:app_movil/src/features/catalogo/domain/catalogo.dart';
+import 'package:core/core.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../catalogo/fabricas.dart';
+
+ClienteNegocio bodega({
+  String? direccion = 'Av. Los Olivos 123',
+  bool credito = false,
+  int? limite,
+}) => ClienteNegocio(
+  id: 'cn-d1',
+  distribuidorId: 'd1',
+  nombreNegocio: 'Bodega',
+  direccion: direccion,
+  activo: true,
+  creadoEn: DateTime.utc(2026),
+  creditoHabilitado: credito,
+  limiteCreditoCentimos: limite,
+);
+
+/// Un carrito de [cantidad] unidades de un producto de S/ 10 con stock.
+ResumenCarrito resumenDe({int cantidad = 1, bool conProblema = false}) {
+  final catalogo = Catalogo(
+    distribuidorId: 'd1',
+    clienteNegocioId: 'cn-d1',
+    categorias: [categoria('c1')],
+    productos: [
+      producto(
+        'p1',
+        stockFisico: 100,
+        presentaciones: [
+          presentacion('p1-u', productoId: 'p1', precioBase: 1000),
+        ],
+      ),
+    ],
+    preciosLista: const {},
+  );
+  var carrito = const Carrito.vacio();
+  if (cantidad > 0) {
+    carrito = carrito.agregar('p1-u', cantidad, disponible: 100);
+  }
+  if (conProblema) carrito = carrito.agregar('fantasma', 1, disponible: 10);
+  return resumirCarrito(catalogo, carrito);
+}
+
+void main() {
+  group('OpcionesPedido', () {
+    test('valores por defecto', () {
+      const o = OpcionesPedido();
+      expect(o.despacho, DespachoPedido.reparto);
+      expect(o.condicion, CondicionPago.contado);
+      expect(o.metodo, MetodoPago.efectivo);
+      expect(o.nota, '');
+    });
+
+    test('copyWith cambia solo lo pedido; == y hashCode por valor', () {
+      const base = OpcionesPedido();
+      final otra = base.copyWith(despacho: DespachoPedido.recojo);
+      expect(otra.despacho, DespachoPedido.recojo);
+      expect(otra.condicion, base.condicion);
+      expect(otra, isNot(base));
+      expect(otra.copyWith(despacho: DespachoPedido.reparto), base);
+      expect(
+        const OpcionesPedido(nota: 'x').hashCode,
+        const OpcionesPedido(nota: 'x').hashCode,
+      );
+    });
+
+    test('la nota admite hasta 300 caracteres', () {
+      expect(largoMaximoNota, 300);
+    });
+  });
+
+  group('creditoDisponible', () {
+    test('null sin bodega', () {
+      expect(creditoDisponible(bodega: null, deudaCentimos: 0), isNull);
+    });
+
+    test('null si no tiene crédito habilitado', () {
+      expect(
+        creditoDisponible(
+          bodega: bodega(credito: false, limite: 50000),
+          deudaCentimos: 0,
+        ),
+        isNull,
+      );
+    });
+
+    test('null si no tiene límite', () {
+      expect(
+        creditoDisponible(bodega: bodega(credito: true), deudaCentimos: 0),
+        isNull,
+      );
+    });
+
+    test('límite menos deuda', () {
+      expect(
+        creditoDisponible(
+          bodega: bodega(credito: true, limite: 50000),
+          deudaCentimos: 18000,
+        ),
+        32000,
+      );
+    });
+
+    test('nunca baja de 0', () {
+      expect(
+        creditoDisponible(
+          bodega: bodega(credito: true, limite: 50000),
+          deudaCentimos: 70000,
+        ),
+        0,
+      );
+    });
+  });
+
+  group('motivoBloqueo', () {
+    String? motivo({
+      ResumenCarrito? resumen,
+      OpcionesPedido opciones = const OpcionesPedido(),
+      ClienteNegocio? bodegaDada,
+      int? credito,
+      bool sinBodega = false,
+    }) => motivoBloqueo(
+      resumen: resumen ?? resumenDe(),
+      opciones: opciones,
+      bodega: sinBodega ? null : (bodegaDada ?? bodega()),
+      creditoDisponible: credito,
+    );
+
+    test('carrito vacío', () {
+      expect(motivo(resumen: resumenDe(cantidad: 0)), 'Tu carrito está vacío.');
+    });
+
+    test('con problemas', () {
+      expect(
+        motivo(resumen: resumenDe(conProblema: true)),
+        'Corrige los productos marcados para continuar.',
+      );
+    });
+
+    test('vacío gana a problemas', () {
+      // Sin líneas no puede haber problemas; el vacío va primero igual.
+      expect(
+        motivo(
+          resumen: resumenDe(cantidad: 0),
+          opciones: const OpcionesPedido(condicion: CondicionPago.credito),
+        ),
+        'Tu carrito está vacío.',
+      );
+    });
+
+    test('problemas ganan a la dirección y al crédito', () {
+      expect(
+        motivo(
+          resumen: resumenDe(conProblema: true),
+          bodegaDada: bodega(direccion: null),
+          opciones: const OpcionesPedido(condicion: CondicionPago.credito),
+        ),
+        'Corrige los productos marcados para continuar.',
+      );
+    });
+
+    test('reparto sin dirección', () {
+      const texto = 'Agrega la dirección de tu negocio para pedir con reparto.';
+      expect(motivo(bodegaDada: bodega(direccion: null)), texto);
+      expect(motivo(bodegaDada: bodega(direccion: '   ')), texto);
+      expect(motivo(sinBodega: true), texto);
+    });
+
+    test('recojo no pide dirección', () {
+      expect(
+        motivo(
+          bodegaDada: bodega(direccion: null),
+          opciones: const OpcionesPedido(despacho: DespachoPedido.recojo),
+        ),
+        isNull,
+      );
+    });
+
+    test('la dirección gana al crédito', () {
+      expect(
+        motivo(
+          bodegaDada: bodega(direccion: null),
+          opciones: const OpcionesPedido(condicion: CondicionPago.credito),
+          credito: null,
+        ),
+        'Agrega la dirección de tu negocio para pedir con reparto.',
+      );
+    });
+
+    test('crédito sin disponible conocido', () {
+      expect(
+        motivo(
+          opciones: const OpcionesPedido(condicion: CondicionPago.credito),
+          credito: null,
+        ),
+        'No pudimos consultar tu crédito. Inténtalo de nuevo.',
+      );
+    });
+
+    test('crédito con total mayor al disponible', () {
+      // 2 × S/ 10 = 2000.
+      expect(
+        motivo(
+          resumen: resumenDe(cantidad: 2),
+          opciones: const OpcionesPedido(condicion: CondicionPago.credito),
+          credito: 1999,
+        ),
+        'El total supera tu crédito disponible.',
+      );
+    });
+
+    test('crédito con total igual al disponible: sin bloqueo', () {
+      expect(
+        motivo(
+          resumen: resumenDe(cantidad: 2),
+          opciones: const OpcionesPedido(condicion: CondicionPago.credito),
+          credito: 2000,
+        ),
+        isNull,
+      );
+    });
+
+    test('contado ignora el crédito', () {
+      expect(motivo(credito: 0), isNull);
+      expect(motivo(credito: null), isNull);
+    });
+  });
+
+  group('normalizarOpciones', () {
+    const aCredito = OpcionesPedido(
+      condicion: CondicionPago.credito,
+      metodo: MetodoPago.transferencia,
+      nota: 'hola',
+    );
+
+    test('sin crédito habilitado pasa a contado y conserva el resto', () {
+      final normalizadas = normalizarOpciones(
+        aCredito,
+        creditoHabilitado: false,
+      );
+
+      expect(normalizadas.condicion, CondicionPago.contado);
+      expect(normalizadas.metodo, MetodoPago.transferencia);
+      expect(normalizadas.nota, 'hola');
+    });
+
+    test('con crédito habilitado no cambia nada', () {
+      expect(normalizarOpciones(aCredito, creditoHabilitado: true), aCredito);
+    });
+
+    test('al contado no cambia nada, haya o no crédito', () {
+      const contado = OpcionesPedido();
+      expect(normalizarOpciones(contado, creditoHabilitado: false), contado);
+      expect(normalizarOpciones(contado, creditoHabilitado: true), contado);
+    });
+  });
+}

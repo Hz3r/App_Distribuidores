@@ -249,6 +249,30 @@ void main() {
     await dejarPasarAviso(tester);
   });
 
+  testWidgets('agregar con el carrito bloqueado no agrega y avisa el motivo', (
+    tester,
+  ) async {
+    final (:router, :container) = await montarCliente(
+      tester,
+      repositorio: repositorio,
+      ubicacion: AppRutas.detalleProducto('p1'),
+    );
+    container.read(carritoBloqueadoProvider.notifier).fijar(true);
+
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+
+    expect(container.read(carritoActualProvider).lineas, 0);
+    expect(find.text('Agregado al carrito'), findsNothing);
+    expect(
+      find.text(
+        'Termina de comprobar tu pedido anterior antes de agregar productos.',
+      ),
+      findsOneWidget,
+    );
+    await dejarPasarAviso(tester);
+  });
+
   testWidgets('agotado: el botón dice "Agotado" y no agrega', (tester) async {
     await montarCliente(
       tester,

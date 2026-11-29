@@ -247,20 +247,6 @@ void main() {
     );
   });
 
-  test('etiquetaEstado para los seis estados', () {
-    expect(
-      {for (final e in EstadoPedido.values) e: etiquetaEstado(e)},
-      {
-        EstadoPedido.recibido: 'Recibido',
-        EstadoPedido.confirmado: 'Confirmado',
-        EstadoPedido.enCamino: 'En camino',
-        EstadoPedido.listoRecojo: 'Listo para recoger',
-        EstadoPedido.entregado: 'Entregado',
-        EstadoPedido.cancelado: 'Cancelado',
-      },
-    );
-  });
-
   test('nombreMes en minúsculas', () {
     expect(nombreMes(1), 'enero');
     expect(nombreMes(10), 'octubre');

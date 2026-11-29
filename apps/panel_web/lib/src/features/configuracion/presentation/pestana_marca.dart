@@ -29,7 +29,7 @@ class _PestanaMarcaState extends ConsumerState<PestanaMarca>
   late final TextEditingController _nombre;
   late final TextEditingController _primario;
   late final TextEditingController _secundario;
-  CambioLogo _logo = const MantenerLogo();
+  CambioImagen _logo = const MantenerImagen();
   String? _errorLogo;
   bool _revisar = false;
   bool _guardando = false;
@@ -65,7 +65,7 @@ class _PestanaMarcaState extends ConsumerState<PestanaMarca>
       normalizarColor(_primario.text) != normalizarColor(tema.colorPrimario) ||
       normalizarColor(_secundario.text) !=
           normalizarColor(tema.colorSecundario) ||
-      _logo is! MantenerLogo;
+      _logo is! MantenerImagen;
 
   void _descartar(ConfigTema tema) {
     _nombre.text = tema.nombre;
@@ -73,7 +73,7 @@ class _PestanaMarcaState extends ConsumerState<PestanaMarca>
     _secundario.text =
         normalizarColor(tema.colorSecundario) ?? tema.colorSecundario;
     setState(() {
-      _logo = const MantenerLogo();
+      _logo = const MantenerImagen();
       _errorLogo = null;
       _revisar = false;
       _error = null;
@@ -87,7 +87,7 @@ class _PestanaMarcaState extends ConsumerState<PestanaMarca>
       final motivo = validarLogo(imagen.bytes);
       setState(() {
         _errorLogo = motivo;
-        if (motivo == null) _logo = NuevoLogo(imagen.bytes);
+        if (motivo == null) _logo = NuevaImagen(imagen.bytes);
       });
     } catch (_) {
       if (mounted) {
@@ -122,7 +122,7 @@ class _PestanaMarcaState extends ConsumerState<PestanaMarca>
       _primario.text = primario;
       _secundario.text = secundario;
       setState(() {
-        _logo = const MantenerLogo();
+        _logo = const MantenerImagen();
         _revisar = false;
       });
       avisos?.showSnackBar(
@@ -158,9 +158,9 @@ class _PestanaMarcaState extends ConsumerState<PestanaMarca>
         ? distribuidor.nombre
         : _nombre.text.trim();
     final logo = switch (_logo) {
-      NuevoLogo(:final bytes) => Image.memory(bytes, fit: BoxFit.contain),
-      QuitarLogo() => null,
-      MantenerLogo() => switch (tema.logoUrl) {
+      NuevaImagen(:final bytes) => Image.memory(bytes, fit: BoxFit.contain),
+      QuitarImagen() => null,
+      MantenerImagen() => switch (tema.logoUrl) {
         final url? => Image.network(
           url,
           fit: BoxFit.contain,
@@ -217,9 +217,9 @@ class _PestanaMarcaState extends ConsumerState<PestanaMarca>
                   : () => setState(() {
                       _errorLogo = null;
                       // Quitar un logo recién elegido vuelve al guardado.
-                      _logo = _logo is NuevoLogo && tema.logoUrl == null
-                          ? const MantenerLogo()
-                          : const QuitarLogo();
+                      _logo = _logo is NuevaImagen && tema.logoUrl == null
+                          ? const MantenerImagen()
+                          : const QuitarImagen();
                     }),
             ),
           ),

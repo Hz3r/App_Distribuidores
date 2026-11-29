@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
+import '../../../shared/imagenes.dart';
 import '../../../shared/widgets/estados.dart';
 import '../domain/catalogo_repositorio.dart';
+import '../../configuracion/presentation/configuracion_providers.dart';
 import 'catalogo_providers.dart';
 
 /// Diálogo para crear o editar un producto con sus presentaciones.
@@ -67,6 +69,10 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
 
   String? _categoriaId;
   bool _activo = true;
+
+  /// Qué hacer con la foto al guardar.
+  CambioImagen _foto = const MantenerImagen();
+  String? _errorFoto;
   bool _guardando = false;
   String? _error;
 
@@ -136,6 +142,32 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
     }
   }
 
+  Future<void> _elegirFoto() async {
+    try {
+      final imagen = await ref.read(selectorImagenProvider).elegir();
+      if (imagen == null || !mounted) return;
+      final motivo = validarImagen(imagen.bytes, que: 'La foto');
+      setState(() {
+        _errorFoto = motivo;
+        if (motivo == null) _foto = NuevaImagen(imagen.bytes);
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _errorFoto = 'No pudimos abrir el archivo. Inténtalo de nuevo.',
+        );
+      }
+    }
+  }
+
+  void _quitarFoto() => setState(() {
+    _errorFoto = null;
+    // Quitar una foto recién elegida vuelve a la guardada.
+    _foto = _foto is NuevaImagen && widget.producto?.imagenUrl == null
+        ? const MantenerImagen()
+        : const QuitarImagen();
+  });
+
   Future<void> _guardar() async {
     if (_guardando) return;
     if (!_revisar) setState(() => _revisar = true);
@@ -170,6 +202,7 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
                 ),
             ],
             disponibilidadInicial: parsearEntero(_disponibilidad.text) ?? 0,
+            foto: _foto,
           );
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
@@ -234,6 +267,32 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      _Foto(
+                        foto: switch (_foto) {
+                          NuevaImagen(:final bytes) => Image.memory(
+                            bytes,
+                            fit: BoxFit.cover,
+                          ),
+                          QuitarImagen() => null,
+                          MantenerImagen() =>
+                            switch (widget.producto?.imagenUrl) {
+                              final url? => Image.network(
+                                url,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const Icon(
+                                  Icons.broken_image_outlined,
+                                  color: ColoresPanel.neutro500,
+                                ),
+                              ),
+                              null => null,
+                            },
+                        },
+                        deshabilitado: _guardando,
+                        error: _errorFoto,
+                        alElegir: _elegirFoto,
+                        alQuitar: _quitarFoto,
+                      ),
+                      const SizedBox(height: 16),
                       TextFormField(
                         controller: _nombre,
                         enabled: !_guardando,
@@ -585,6 +644,106 @@ class _DialogoCategoriaState extends State<_DialogoCategoria> {
           child: const Text('Cancelar'),
         ),
         FilledButton(onPressed: _aceptar, child: const Text('Crear categoría')),
+      ],
+    );
+  }
+}
+
+/// Foto del producto: vista previa y botones para subirla, cambiarla o
+/// quitarla. Es la que ven los clientes en el catálogo de la app.
+class _Foto extends StatelessWidget {
+  const _Foto({
+    required this.foto,
+    required this.deshabilitado,
+    required this.error,
+    required this.alElegir,
+    required this.alQuitar,
+  });
+
+  final Widget? foto;
+  final bool deshabilitado;
+  final String? error;
+  final VoidCallback alElegir;
+  final VoidCallback alQuitar;
+
+  @override
+  Widget build(BuildContext context) {
+    final foto = this.foto;
+    final error = this.error;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          label: foto == null ? 'Sin foto' : 'Foto del producto',
+          child: Container(
+            width: 88,
+            height: 88,
+            decoration: BoxDecoration(
+              color: ColoresPanel.neutro50,
+              border: Border.all(color: ColoresPanel.neutro200),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child:
+                foto ??
+                const Icon(
+                  Icons.add_photo_alternate_outlined,
+                  size: 32,
+                  color: ColoresPanel.neutro300,
+                ),
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Foto (opcional)',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: ColoresPanel.neutro900,
+                ),
+              ),
+              const SizedBox(height: 2),
+              const Text(
+                'La ven tus clientes en la app. PNG, JPG o WebP de hasta '
+                '2 MB.',
+                style: TextStyle(fontSize: 12, color: ColoresPanel.neutro500),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: deshabilitado ? null : alElegir,
+                    icon: const Icon(Icons.upload_rounded, size: 18),
+                    label: Text(foto == null ? 'Subir foto' : 'Cambiar foto'),
+                  ),
+                  if (foto != null)
+                    TextButton(
+                      onPressed: deshabilitado ? null : alQuitar,
+                      child: const Text('Quitar foto'),
+                    ),
+                ],
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 8),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    error,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: ColoresPanel.peligro500,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }

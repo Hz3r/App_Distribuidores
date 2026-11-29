@@ -11,6 +11,7 @@ import '../../disponibilidad/domain/disponibilidad.dart';
 import '../../sesion/presentation/control_acceso.dart';
 import '../domain/filtro_productos.dart';
 import 'catalogo_providers.dart';
+import 'categorias_dialogo.dart';
 import 'producto_formulario.dart';
 
 /// Catálogo del distribuidor: lo que sus clientes ven en la app.
@@ -105,6 +106,12 @@ class _ProductosScreenState extends ConsumerState<ProductosScreen> {
           : '${productos.length} en tu catálogo · lo que ven tus clientes en '
                 'la app.',
       acciones: [
+        if (esAdmin && productos != null)
+          OutlinedButton.icon(
+            onPressed: () => CategoriasDialogo.mostrar(context),
+            icon: const Icon(Icons.low_priority_rounded, size: 18),
+            label: const Text('Categorías'),
+          ),
         if (esAdmin && productos != null && productos.isNotEmpty)
           FilledButton.icon(
             onPressed: _abrirFormulario,
@@ -245,19 +252,31 @@ class _CeldaProducto extends StatelessWidget {
       if (producto.sku case final sku?) 'SKU $sku',
     ].join(' · ');
 
+    const icono = Icon(
+      Icons.inventory_2_outlined,
+      size: 18,
+      color: ColoresPanel.primario500,
+    );
+    final foto = producto.imagenUrl;
     return Row(
       children: [
         Container(
+          width: 36,
+          height: 36,
           decoration: BoxDecoration(
             color: ColoresPanel.primario50,
             borderRadius: BorderRadius.circular(10),
           ),
-          padding: const EdgeInsets.all(8),
-          child: const Icon(
-            Icons.inventory_2_outlined,
-            size: 18,
-            color: ColoresPanel.primario500,
-          ),
+          clipBehavior: Clip.antiAlias,
+          child: foto == null
+              ? const Center(child: icono)
+              : Image.network(
+                  foto,
+                  fit: BoxFit.cover,
+                  semanticLabel: 'Foto de ${producto.nombre}',
+                  // Si no carga, el ícono de siempre.
+                  errorBuilder: (_, _, _) => const Center(child: icono),
+                ),
         ),
         const SizedBox(width: 10),
         Expanded(

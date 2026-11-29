@@ -107,9 +107,9 @@ void main() {
 
     test('pesa como máximo 2 MB', () {
       expect(validarLogo(pngDePrueba), isNull);
-      final pesado = bytes(pngDePrueba, largo: pesoMaximoLogo + 1);
+      final pesado = bytes(pngDePrueba, largo: pesoMaximoImagen + 1);
       expect(validarLogo(pesado), contains('2 MB'));
-      expect(validarLogo(bytes(pngDePrueba, largo: pesoMaximoLogo)), isNull);
+      expect(validarLogo(bytes(pngDePrueba, largo: pesoMaximoImagen)), isNull);
     });
 
     test('rutaDeLogo solo devuelve logos del distribuidor subidos por el '

@@ -9,7 +9,7 @@ class SelectorImagenNavegador implements SelectorImagen {
   @override
   Future<ImagenElegida?> elegir() async {
     final archivo = await FilePicker.pickFile(
-      dialogTitle: 'Elige el logo',
+      dialogTitle: 'Elige una imagen',
       type: FileType.custom,
       allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
     );

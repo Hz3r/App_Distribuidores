@@ -27,6 +27,7 @@ Future<ConfiguracionDoble> montar(
   ConfigTema tema = const ConfigTema(),
   List<PlanVigente>? planes,
   SelectorImagenDoble? selector,
+  AjustadorDoble? ajustador,
   String? fallarEn,
   Size tamano = const Size(1440, 1000),
 }) async {
@@ -40,6 +41,7 @@ Future<ConfiguracionDoble> montar(
     const ConfiguracionScreen(),
     configuracion: repositorio,
     selector: selector,
+    ajustador: ajustador,
     distribuidor: distribuidor,
     tamano: tamano,
   );
@@ -197,12 +199,18 @@ void main() {
       final selector = SelectorImagenDoble(
         siguiente: ImagenElegida(nombre: 'logo.png', bytes: pngDePrueba),
       );
-      final repositorio = await montar(tester, selector: selector);
+      final ajustador = AjustadorDoble();
+      final repositorio = await montar(
+        tester,
+        selector: selector,
+        ajustador: ajustador,
+      );
       await irA(tester, 'Marca');
       expect(find.text('Subir logo'), findsOneWidget);
       expect(find.text('Quitar logo'), findsNothing);
 
       await tocar(tester, find.text('Subir logo'));
+      expect(ajustador.titulos, ['Ajusta el logo']);
       expect(find.text('Cambiar logo'), findsOneWidget);
       expect(find.text('Quitar logo'), findsOneWidget);
       await tester.enterText(campo('Código del color principal'), '#0f766e');

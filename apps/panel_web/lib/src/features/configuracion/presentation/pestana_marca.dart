@@ -84,15 +84,25 @@ class _PestanaMarcaState extends ConsumerState<PestanaMarca>
     try {
       final imagen = await ref.read(selectorImagenProvider).elegir();
       if (imagen == null || !mounted) return;
-      final motivo = validarLogo(imagen.bytes);
+      if (validarOriginal(imagen.bytes, que: 'El logo') case final motivo?) {
+        setState(() => _errorLogo = motivo);
+        return;
+      }
+      final ajustado = await ref
+          .read(ajustadorImagenProvider)
+          .ajustar(context, imagen.bytes, titulo: 'Ajusta el logo');
+      if (ajustado == null || !mounted) return;
+      final motivo = validarLogo(ajustado);
       setState(() {
         _errorLogo = motivo;
-        if (motivo == null) _logo = NuevaImagen(imagen.bytes);
+        if (motivo == null) _logo = NuevaImagen(ajustado);
       });
     } catch (_) {
       if (mounted) {
         setState(
-          () => _errorLogo = 'No pudimos abrir el archivo. Inténtalo de nuevo.',
+          () => _errorLogo =
+              'No pudimos leer la imagen. Prueba con otra o inténtalo de '
+              'nuevo.',
         );
       }
     }
@@ -205,8 +215,8 @@ class _PestanaMarcaState extends ConsumerState<PestanaMarca>
           TarjetaSeccion(
             titulo: 'Logo',
             descripcion:
-                'PNG, JPG o WebP de hasta 2 MB. Se ve mejor si es cuadrado '
-                'y con fondo transparente o blanco.',
+                'PNG, JPG o WebP. Luego lo ajustas al cuadro; se ve mejor '
+                'con fondo blanco.',
             child: _Logo(
               logo: logo,
               deshabilitado: _guardando,

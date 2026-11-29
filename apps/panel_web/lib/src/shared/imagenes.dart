@@ -5,6 +5,22 @@ import 'dart:typed_data';
 /// descarga cada imagen en el celular: se pide algo más liviano.
 const pesoMaximoImagen = 2 * 1024 * 1024;
 
+/// Peso máximo del archivo que se elige. Se acepta más que
+/// [pesoMaximoImagen] porque antes de subirlo se ajusta a un cuadrado de
+/// 800 px, que pesa mucho menos (una foto de celular suele pasar de 2 MB).
+const pesoMaximoOriginal = 15 * 1024 * 1024;
+
+/// Null si [bytes] sirve para ajustarse y subirse; si no, el motivo.
+String? validarOriginal(Uint8List bytes, {String que = 'La imagen'}) {
+  if (tipoDeImagen(bytes) == null) {
+    return '$que debe ser una imagen PNG, JPG o WebP.';
+  }
+  if (bytes.length > pesoMaximoOriginal) {
+    return '$que pesa más de 15 MB. Usa una imagen más liviana.';
+  }
+  return null;
+}
+
 /// Tipos de imagen que acepta el bucket `catalogo`.
 enum TipoImagen {
   png('image/png', 'png'),

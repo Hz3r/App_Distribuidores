@@ -146,15 +146,27 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
     try {
       final imagen = await ref.read(selectorImagenProvider).elegir();
       if (imagen == null || !mounted) return;
-      final motivo = validarImagen(imagen.bytes, que: 'La foto');
+      if (validarOriginal(imagen.bytes, que: 'La foto') case final motivo?) {
+        setState(() => _errorFoto = motivo);
+        return;
+      }
+      // Se encuadra en un cuadrado antes de subirla: así se ve igual en el
+      // panel y en la app.
+      final ajustada = await ref
+          .read(ajustadorImagenProvider)
+          .ajustar(context, imagen.bytes, titulo: 'Ajusta la foto');
+      if (ajustada == null || !mounted) return;
+      final motivo = validarImagen(ajustada, que: 'La foto');
       setState(() {
         _errorFoto = motivo;
-        if (motivo == null) _foto = NuevaImagen(imagen.bytes);
+        if (motivo == null) _foto = NuevaImagen(ajustada);
       });
     } catch (_) {
       if (mounted) {
         setState(
-          () => _errorFoto = 'No pudimos abrir el archivo. Inténtalo de nuevo.',
+          () => _errorFoto =
+              'No pudimos leer la imagen. Prueba con otra o inténtalo de '
+              'nuevo.',
         );
       }
     }
@@ -707,8 +719,8 @@ class _Foto extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               const Text(
-                'La ven tus clientes en la app. PNG, JPG o WebP de hasta '
-                '2 MB.',
+                'La ven tus clientes en la app. PNG, JPG o WebP; luego la '
+                'ajustas al cuadro.',
                 style: TextStyle(fontSize: 12, color: ColoresPanel.neutro500),
               ),
               const SizedBox(height: 8),

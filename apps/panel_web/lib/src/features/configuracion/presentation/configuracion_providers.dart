@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:core/core.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../shared/widgets/ajustar_imagen_dialogo.dart';
 import '../../sesion/presentation/control_acceso.dart';
 import '../data/configuracion_repositorio_supabase.dart';
 import '../data/selector_imagen_navegador.dart';
@@ -21,6 +22,10 @@ ConfiguracionRepositorio configuracionRepositorio(Ref ref) =>
 
 @Riverpod(keepAlive: true)
 SelectorImagen selectorImagen(Ref ref) => const SelectorImagenNavegador();
+
+/// Paso de encuadre antes de subir una imagen (logo, foto de producto).
+@Riverpod(keepAlive: true)
+AjustadorImagen ajustadorImagen(Ref ref) => const AjustadorConDialogo();
 
 /// Plan del distribuidor activo, o null si no tiene suscripción.
 @riverpod

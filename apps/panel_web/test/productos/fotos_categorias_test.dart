@@ -15,6 +15,27 @@ import '../soporte/dobles.dart';
 import '../soporte/dobles_configuracion.dart';
 import '../soporte/montar.dart';
 
+/// Ajustador que, como la ventana real, devuelve una imagen chica.
+class _AjustadorQueAchica implements AjustadorDoble {
+  final recibidos = <int>[];
+
+  @override
+  bool cancelar = false;
+
+  @override
+  final titulos = <String>[];
+
+  @override
+  Future<Uint8List?> ajustar(
+    BuildContext context,
+    Uint8List bytes, {
+    String titulo = 'Ajusta la foto',
+  }) async {
+    recibidos.add(bytes.length);
+    return pngDePrueba;
+  }
+}
+
 const fotoGuardada =
     'https://demo.supabase.co/storage/v1/object/public/catalogo/d1/productos/foto-vieja.png';
 
@@ -196,6 +217,69 @@ void main() {
         ),
       );
       expect(find.text('Producto creado.'), findsOneWidget);
+    });
+
+    testWidgets('la foto pasa por la ventana de ajuste; cancelarla no cambia '
+        'nada', (tester) async {
+      final ajustador = AjustadorDoble()..cancelar = true;
+      await montarSeccion(
+        tester,
+        const ProductosScreen(),
+        catalogo: catalogoDemo(),
+        selector: SelectorImagenDoble(
+          siguiente: ImagenElegida(nombre: 'lager.png', bytes: pngDePrueba),
+        ),
+        ajustador: ajustador,
+      );
+      await tocar(tester, find.text('Nuevo producto'));
+      await tocar(tester, find.text('Subir foto'));
+
+      expect(ajustador.titulos, ['Ajusta la foto']);
+      expect(find.text('Subir foto'), findsOneWidget);
+      expect(find.text('Quitar foto'), findsNothing);
+    });
+
+    testWidgets('una foto de celular de más de 2 MB se acepta para ajustarla', (
+      tester,
+    ) async {
+      final grande = Uint8List(5 * 1024 * 1024)..setAll(0, pngDePrueba);
+      final ajustador = _AjustadorQueAchica();
+      await montarSeccion(
+        tester,
+        const ProductosScreen(),
+        catalogo: catalogoDemo(),
+        selector: SelectorImagenDoble(
+          siguiente: ImagenElegida(nombre: 'celular.png', bytes: grande),
+        ),
+        ajustador: ajustador,
+      );
+      await tocar(tester, find.text('Nuevo producto'));
+      await tocar(tester, find.text('Subir foto'));
+
+      expect(ajustador.recibidos, [grande.length]);
+      expect(find.text('Cambiar foto'), findsOneWidget);
+    });
+
+    testWidgets('una foto de más de 15 MB ni se abre', (tester) async {
+      final enorme = Uint8List(16 * 1024 * 1024)..setAll(0, pngDePrueba);
+      final ajustador = AjustadorDoble();
+      await montarSeccion(
+        tester,
+        const ProductosScreen(),
+        catalogo: catalogoDemo(),
+        selector: SelectorImagenDoble(
+          siguiente: ImagenElegida(nombre: 'enorme.png', bytes: enorme),
+        ),
+        ajustador: ajustador,
+      );
+      await tocar(tester, find.text('Nuevo producto'));
+      await tocar(tester, find.text('Subir foto'));
+
+      expect(
+        find.text('La foto pesa más de 15 MB. Usa una imagen más liviana.'),
+        findsOneWidget,
+      );
+      expect(ajustador.titulos, isEmpty);
     });
 
     testWidgets('una foto que no es imagen se rechaza en el formulario', (

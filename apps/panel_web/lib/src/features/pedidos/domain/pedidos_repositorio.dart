@@ -1,5 +1,7 @@
 import 'package:core/core.dart';
 
+import 'flujo_pedido.dart';
+
 /// Una línea de un pedido nuevo.
 class LineaPedido {
   const LineaPedido({required this.presentacionId, required this.cantidad});
@@ -76,11 +78,46 @@ class ErrorPedidos implements Exception {
   String toString() => 'ErrorPedidos(${motivo.name})';
 }
 
+/// Qué buscar en los pedidos: un número exacto o los clientes cuyo nombre
+/// coincide (los dos se combinan con "o").
+class BusquedaPedidos {
+  const BusquedaPedidos({this.numero, this.clienteIds = const []});
+
+  final int? numero;
+  final List<String> clienteIds;
+
+  /// Nada puede coincidir: no hace falta preguntarle a la base de datos.
+  bool get sinCoincidencias => numero == null && clienteIds.isEmpty;
+}
+
+/// Una tanda de pedidos y si quedan más después de ella.
+class PaginaPedidos {
+  const PaginaPedidos(this.pedidos, {required this.hayMas});
+
+  final List<Pedido> pedidos;
+  final bool hayMas;
+}
+
 /// Pedidos y pagos de un distribuidor. Todo se escribe con las funciones
 /// del contrato. Las operaciones que fallan lanzan [ErrorPedidos].
 abstract interface class PedidosRepositorio {
-  /// Los pedidos más recientes (hasta [limite]) con sus líneas y eventos.
-  Future<List<Pedido>> listarPedidos(String distribuidorId, {int limite = 300});
+  /// Cuántos pedidos hay en cada etapa (los cuenta la base de datos).
+  Future<Map<GrupoPedidos, int>> contarPorGrupo(String distribuidorId);
+
+  /// Pedidos de la etapa [grupo] con sus líneas y eventos, del más nuevo al
+  /// más antiguo: [cantidad] a partir de la posición [desde]. Con
+  /// [busqueda], solo los que coinciden (en todo el historial, no solo en
+  /// lo ya cargado).
+  Future<PaginaPedidos> listarPagina(
+    String distribuidorId, {
+    required GrupoPedidos grupo,
+    required int desde,
+    required int cantidad,
+    BusquedaPedidos? busqueda,
+  });
+
+  /// Un pedido con sus líneas y eventos, o null si no existe o no se ve.
+  Future<Pedido?> leerPedido(String pedidoId);
 
   /// Todos los pedidos creados desde [desde], del más nuevo al más antiguo,
   /// **sin** líneas ni eventos (para resúmenes). Tope: 1000 pedidos.

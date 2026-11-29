@@ -926,7 +926,7 @@ identidad; la RLS ya deja al cliente leer los pedidos y pagos de su bodega):
    lista "Pedidos por pagar" (vencidos primero, luego por `vence_en` y por fecha de creación).
 2. **Pagos recibidos:** `pagos` con `distribuidor_id` y `cliente_id`, orden `creado_en desc,
    id desc`, de 30 en 30, con el número de pedido embebido (`pedido:pedidos(numero)`).
-3. **Pagos de un pedido:** `pagos` con `pedido_id` y `distribuidor_id`, orden `creado_en asc`
+3. **Pagos de un pedido:** `pagos` con `pedido_id` y `distribuidor_id`, orden `creado_en asc, id asc`
    (los anulados incluidos). Alimenta la sección "Pagos" del detalle, que no se muestra si no
    hay pagos o si la lectura falla.
 

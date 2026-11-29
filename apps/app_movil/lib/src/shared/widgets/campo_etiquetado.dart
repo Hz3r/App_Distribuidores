@@ -19,6 +19,7 @@ class CampoEtiquetado extends StatelessWidget {
     this.accion = TextInputAction.next,
     this.autocompletar,
     this.mayusculas = TextCapitalization.none,
+    this.largoMaximo,
     this.onSubmitted,
     super.key,
   });
@@ -43,6 +44,9 @@ class CampoEtiquetado extends StatelessWidget {
   final TextInputAction accion;
   final Iterable<String>? autocompletar;
   final TextCapitalization mayusculas;
+
+  /// Largo máximo del texto: no deja escribir más, sin mostrar contador.
+  final int? largoMaximo;
   final ValueChanged<String>? onSubmitted;
 
   @override
@@ -72,9 +76,11 @@ class CampoEtiquetado extends StatelessWidget {
             keyboardType: teclado,
             textInputAction: accion,
             textCapitalization: mayusculas,
+            maxLength: largoMaximo,
             autofillHints: soloLectura ? null : autocompletar,
             onFieldSubmitted: onSubmitted,
             decoration: InputDecoration(
+              counterText: '',
               hintText: pista,
               hintStyle: const TextStyle(color: ColoresApp.textoSuave),
               filled: true,

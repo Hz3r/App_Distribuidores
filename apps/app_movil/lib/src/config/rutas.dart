@@ -48,6 +48,10 @@ abstract final class AppRutas {
   static const String plantillaPedidoEnviado = '$pedidos/enviado/:id';
   static const String perfil = '/perfil';
 
+  /// "Datos del negocio": subruta de la pestaña Perfil, con la barra
+  /// inferior. No es accesible para el repartidor.
+  static const String datosNegocio = '$perfil/datos';
+
   /// Zona exclusiva del rol repartidor.
   static const String repartidor = '/repartidor';
 }

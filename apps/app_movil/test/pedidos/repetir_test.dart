@@ -198,7 +198,7 @@ void main() {
       expect(
         mensajeRepetir(r(3, 2, 1)),
         'Se agregaron 5 productos. 2 se ajustaron por stock. '
-        '1 ya no están disponibles.',
+        '1 ya no está disponible.',
       );
       expect(
         mensajeRepetir(r(2, 0, 4)),
@@ -206,14 +206,27 @@ void main() {
       );
       expect(
         mensajeRepetir(r(2, 1, 0)),
-        'Se agregaron 3 productos. 1 se ajustaron por stock.',
+        'Se agregaron 3 productos. 1 se ajustó por stock.',
+      );
+    });
+
+    test('en plural, ajustados y no disponibles concuerdan', () {
+      expect(
+        mensajeRepetir(r(1, 3, 2)),
+        'Se agregaron 4 productos. 3 se ajustaron por stock. '
+        '2 ya no están disponibles.',
+      );
+      expect(
+        mensajeRepetir(r(1, 1, 1)),
+        'Se agregaron 2 productos. 1 se ajustó por stock. '
+        '1 ya no está disponible.',
       );
     });
 
     test('solo ajustados también es agregar', () {
       expect(
         mensajeRepetir(r(0, 1, 0)),
-        'Se agregó 1 producto. 1 se ajustaron por stock.',
+        'Se agregó 1 producto. 1 se ajustó por stock.',
       );
     });
 

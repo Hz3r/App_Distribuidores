@@ -62,7 +62,8 @@ class _DetallePedidoScreenState extends ConsumerState<DetallePedidoScreen> {
       context: context,
       builder: (_) => _DialogoCancelar(numero: pedido.numero),
     );
-    if (motivo == null) return;
+    // La pantalla pudo cerrarse mientras el diálogo estaba abierto.
+    if (motivo == null || !mounted) return;
     final aviso = await ref
         .read(cancelacionPedidoProvider.notifier)
         .cancelar(pedidoId: pedido.id, motivo: motivo);

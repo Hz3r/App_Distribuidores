@@ -244,7 +244,7 @@ class _Detalle extends ConsumerWidget {
           alCambiar: ref.read(opcionesPedidoActualesProvider.notifier).fijar,
           habilitado: !bloqueado,
           direccion: bodega?.direccion,
-          alCambiarDireccion: () => context.go(AppRutas.perfil),
+          alCambiarDireccion: () => context.go(AppRutas.datosNegocio),
           creditoHabilitado: bodega?.creditoHabilitado ?? false,
           creditoDisponible: vista.creditoDisponible,
           consultandoCredito: vista.consultandoCredito,

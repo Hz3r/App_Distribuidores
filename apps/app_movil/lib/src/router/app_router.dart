@@ -7,6 +7,7 @@ import '../features/auth/presentation/ingreso_screen.dart';
 import '../features/carrito/presentation/carrito_screen.dart';
 import '../features/catalogo/presentation/catalogo_screen.dart';
 import '../features/catalogo/presentation/detalle_producto_screen.dart';
+import '../features/perfil/presentation/datos_negocio_screen.dart';
 import '../features/perfil/presentation/perfil_screen.dart';
 import '../features/registro/domain/argumentos_registro.dart';
 import '../features/registro/domain/codigo_por_canjear.dart';
@@ -175,6 +176,12 @@ GoRouter appRouter(Ref ref) {
               GoRoute(
                 path: AppRutas.perfil,
                 builder: (_, _) => const PerfilScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'datos',
+                    builder: (_, _) => const DatosNegocioScreen(),
+                  ),
+                ],
               ),
             ],
           ),

@@ -386,7 +386,7 @@ void main() {
     expect(botonConfirmar(tester).onPressed, isNotNull);
   });
 
-  testWidgets('"Cambiar" lleva a Perfil', (tester) async {
+  testWidgets('"Cambiar" lleva a Datos del negocio', (tester) async {
     final montado = await montarCliente(
       tester,
       repositorio: CatalogoRepositorioFijo(catalogoDelCarrito()),
@@ -401,7 +401,7 @@ void main() {
 
     await tocar(tester, find.text('Cambiar'));
 
-    expect(montado.router.state.matchedLocation, AppRutas.perfil);
+    expect(montado.router.state.matchedLocation, AppRutas.datosNegocio);
   });
 
   testWidgets('el método de pago y la nota quedan en las opciones', (

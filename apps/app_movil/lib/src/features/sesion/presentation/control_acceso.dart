@@ -126,6 +126,38 @@ class ControlAcceso extends _$ControlAcceso {
     await _cargar();
   }
 
+  /// Vuelve a leer las membresías **sin pasar por [Cargando]**: reemplaza
+  /// `membresias` y `activa` en su sitio. La activa es la del mismo
+  /// distribuidor que la actual (con el mismo `id`, así que el carrito y el
+  /// envío no se reinician); si ya no existe, se elige con [elegirActiva].
+  ///
+  /// No hace nada sin sesión o si el estado no es [ConAcceso]. Si la lectura
+  /// falla conserva el estado y relanza el error. Si la sesión cambia o
+  /// empieza una carga completa mientras lee, descarta el resultado.
+  Future<void> refrescarMembresias() async {
+    if (_estadoSesion(ref.read(haySesionProvider)) != true) return;
+    if (state is! ConAcceso) return;
+    final generacion = _generacionSesion;
+    final carga = _carga;
+    final repositorio = ref.read(membresiasRepositorioProvider);
+
+    final todas = await repositorio.listarMias();
+
+    if (!_mismaSesion(generacion) || carga != _carga) return;
+    // Se vuelve a leer el estado: la persona pudo elegir otro distribuidor
+    // mientras tanto, y esa elección es la que se conserva.
+    final actual = state;
+    if (actual is! ConAcceso) return;
+    final utiles = membresiasUtiles(todas);
+    final distribuidorActivo = actual.activa?.distribuidorId;
+    final activa =
+        utiles
+            .where((m) => m.distribuidorId == distribuidorActivo)
+            .firstOrNull ??
+        elegirActiva(utiles, repositorio.distribuidorPreferido());
+    state = ConAcceso(membresias: utiles, activa: activa, aviso: actual.aviso);
+  }
+
   /// Guarda la preferencia y actualiza `activa`. Si [distribuidorId] no está
   /// entre las membresías útiles, no cambia nada.
   Future<void> elegirDistribuidor(String distribuidorId) async {

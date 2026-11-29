@@ -73,7 +73,13 @@ String mensajeRepetir(ResultadoRepetir r) {
     entraron == 1
         ? 'Se agregó 1 producto.'
         : 'Se agregaron $entraron productos.',
-    if (r.ajustados > 0) '${r.ajustados} se ajustaron por stock.',
-    if (r.noDisponibles > 0) '${r.noDisponibles} ya no están disponibles.',
+    if (r.ajustados == 1)
+      '1 se ajustó por stock.'
+    else if (r.ajustados > 1)
+      '${r.ajustados} se ajustaron por stock.',
+    if (r.noDisponibles == 1)
+      '1 ya no está disponible.'
+    else if (r.noDisponibles > 1)
+      '${r.noDisponibles} ya no están disponibles.',
   ].join(' ');
 }

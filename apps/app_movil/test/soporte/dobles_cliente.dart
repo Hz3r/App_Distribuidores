@@ -5,6 +5,7 @@ import 'package:app_movil/src/features/catalogo/domain/catalogo.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo_repositorio.dart';
 import 'package:app_movil/src/features/inicio/domain/pedidos_resumen_repositorio.dart';
 import 'package:app_movil/src/features/pedidos/domain/pedidos_repositorio.dart';
+import 'package:app_movil/src/features/perfil/domain/perfil_repositorio.dart';
 import 'package:core/core.dart';
 
 /// Dobles de los repositorios de la zona de la bodega (catálogo y pedidos
@@ -275,6 +276,102 @@ class PedidosRepositorioFijo implements PedidosRepositorio {
     llamadasCancelar.add((pedidoId: pedidoId, motivo: motivo));
     await respuestaCancelar?.future;
     final fallo = errorCancelar;
+    if (fallo != null) throw fallo;
+  }
+}
+
+/// Lo que recibió `completarDatos` en una llamada.
+typedef LlamadaCompletarDatos = ({
+  String distribuidorId,
+  String? documento,
+  String? direccion,
+  String? referencia,
+  String? telefono,
+});
+
+/// Doble de [PerfilRepositorio]. `cifrasDesde` devuelve [pedidos] y
+/// [compradoCentimos], o lanza [errorCifras]; si [respuestaCifras] no es
+/// null, queda pendiente hasta que la prueba lo complete. `miPerfil`
+/// devuelve [perfil] o lanza [errorPerfil]. `guardarNombre` y
+/// `completarDatos` lanzan [errorGuardarNombre] y [errorCompletar] si no son
+/// null; si [respuestaGuardar] no es null, `completarDatos` espera a que la
+/// prueba lo complete. Anota cada llamada, y el orden entre las de escritura
+/// en [bitacora].
+class PerfilRepositorioFijo implements PerfilRepositorio {
+  PerfilRepositorioFijo({
+    this.pedidos = 0,
+    this.compradoCentimos = 0,
+    this.perfil,
+  });
+
+  int pedidos;
+  int compradoCentimos;
+  Perfil? perfil;
+  Object? errorCifras;
+  Object? errorPerfil;
+  Object? errorGuardarNombre;
+  Object? errorCompletar;
+  Completer<void>? respuestaCifras;
+  Completer<void>? respuestaGuardar;
+
+  final lecturasCifras =
+      <({String distribuidorId, String clienteId, DateTime desde})>[];
+  int lecturasPerfil = 0;
+  final nombresGuardados = <String>[];
+  final llamadasCompletar = <LlamadaCompletarDatos>[];
+  final bitacora = <String>[];
+
+  @override
+  Future<({int pedidos, int compradoCentimos})> cifrasDesde({
+    required String distribuidorId,
+    required String clienteId,
+    required DateTime desde,
+  }) async {
+    lecturasCifras.add((
+      distribuidorId: distribuidorId,
+      clienteId: clienteId,
+      desde: desde,
+    ));
+    await respuestaCifras?.future;
+    final fallo = errorCifras;
+    if (fallo != null) throw fallo;
+    return (pedidos: pedidos, compradoCentimos: compradoCentimos);
+  }
+
+  @override
+  Future<Perfil?> miPerfil() async {
+    lecturasPerfil++;
+    final fallo = errorPerfil;
+    if (fallo != null) throw fallo;
+    return perfil;
+  }
+
+  @override
+  Future<void> guardarNombre(String nombre) async {
+    bitacora.add('guardarNombre');
+    nombresGuardados.add(nombre);
+    final fallo = errorGuardarNombre;
+    if (fallo != null) throw fallo;
+  }
+
+  @override
+  Future<void> completarDatos({
+    required String distribuidorId,
+    String? documento,
+    String? direccion,
+    String? referencia,
+    String? telefono,
+  }) async {
+    bitacora.add('completarDatos');
+    llamadasCompletar.add((
+      distribuidorId: distribuidorId,
+      documento: documento,
+      direccion: direccion,
+      referencia: referencia,
+      telefono: telefono,
+    ));
+    await respuestaGuardar?.future;
+    final fallo = errorCompletar;
     if (fallo != null) throw fallo;
   }
 }

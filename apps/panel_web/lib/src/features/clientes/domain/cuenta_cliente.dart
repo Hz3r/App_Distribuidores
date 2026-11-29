@@ -1,6 +1,7 @@
 import 'package:core/core.dart';
 
 import '../../pedidos/domain/flujo_pedido.dart';
+import '../../../shared/zona_horaria.dart';
 
 /// Lo que un cliente debe: sus pedidos no cancelados con saldo.
 class DeudaCliente {
@@ -112,15 +113,15 @@ class CuentaCliente {
 }
 
 /// Cuenta de [cliente] a partir de todos sus [pedidos], en el momento
-/// [ahora] (hora del dispositivo). "Compra" es un pedido no cancelado,
+/// [ahora]; el mes es el del distribuidor. "Compra" es un pedido no cancelado,
 /// igual que en el Dashboard y en Reportes.
 CuentaCliente cuentaDe(
   ClienteNegocio cliente,
   List<Pedido> pedidos,
   DateTime ahora,
 ) {
-  final local = ahora.toLocal();
-  final inicioMes = DateTime(local.year, local.month);
+  final pared = horaDistribuidor(ahora);
+  final inicioMes = instanteDistribuidor(pared.year, pared.month);
   var mes = 0;
   var pedidosMes = 0;
   var total = 0;
@@ -129,7 +130,7 @@ CuentaCliente cuentaDe(
   DateTime? ultimo;
   for (final p in pedidos) {
     if (p.estado == EstadoPedido.cancelado) continue;
-    final creado = p.creadoEn.toLocal();
+    final creado = p.creadoEn;
     cuantos++;
     total += p.totalCentimos;
     if (!creado.isBefore(inicioMes)) {

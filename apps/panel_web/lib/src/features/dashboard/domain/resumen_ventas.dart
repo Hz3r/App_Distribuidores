@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:core/core.dart';
 
+import '../../../shared/zona_horaria.dart';
+
 /// Ventas de un día (hora del dispositivo).
 class VentaDia {
   const VentaDia({
@@ -71,23 +73,24 @@ class ResumenVentas {
 }
 
 /// Desde cuándo hay que leer pedidos para armar el resumen en [ahora]: el
-/// día 1 del mes anterior.
+/// momento en que empezó el día 1 del mes anterior, en el distribuidor.
 DateTime inicioDelResumen(DateTime ahora) {
-  final local = ahora.toLocal();
-  return DateTime(local.year, local.month - 1);
+  final pared = horaDistribuidor(ahora);
+  return instanteDistribuidor(pared.year, pared.month - 1);
 }
 
 /// Arma los indicadores a partir de los pedidos del periodo.
 ResumenVentas resumirVentas(List<Pedido> pedidos, DateTime momento) {
-  // Todo en la hora del dispositivo, igual que las fechas de los pedidos.
-  final ahora = momento.toLocal();
-  final hoy = DateTime(ahora.year, ahora.month, ahora.day);
-  final inicioMes = DateTime(ahora.year, ahora.month);
-  final inicioMesAnterior = inicioDelResumen(ahora);
+  // Todo en la hora del distribuidor ("de pared", en UTC solo como campos):
+  // los pedidos también se pasan a esa hora antes de comparar.
+  final ahora = horaDistribuidor(momento);
+  final hoy = DateTime.utc(ahora.year, ahora.month, ahora.day);
+  final inicioMes = DateTime.utc(ahora.year, ahora.month);
+  final inicioMesAnterior = DateTime.utc(ahora.year, ahora.month - 1);
   // Mismo día y hora del mes anterior; si ese mes es más corto (31 → 30),
   // su último día.
-  final ultimoDiaAnterior = DateTime(ahora.year, ahora.month, 0).day;
-  final corteMesAnterior = DateTime(
+  final ultimoDiaAnterior = DateTime.utc(ahora.year, ahora.month, 0).day;
+  final corteMesAnterior = DateTime.utc(
     inicioMesAnterior.year,
     inicioMesAnterior.month,
     min(ahora.day, ultimoDiaAnterior),
@@ -106,7 +109,7 @@ ResumenVentas resumirVentas(List<Pedido> pedidos, DateTime momento) {
   final porCliente = <String, (int, int)>{};
 
   for (final pedido in pedidos) {
-    final creado = pedido.creadoEn.toLocal();
+    final creado = horaDistribuidor(pedido.creadoEn);
     if (pedido.estado == EstadoPedido.recibido) {
       porConfirmar++;
       if (!creado.isBefore(hoy)) llegaronHoy++;
@@ -124,7 +127,7 @@ ResumenVentas resumirVentas(List<Pedido> pedidos, DateTime momento) {
       ventasMesAnterior += total;
     }
     if (!creado.isBefore(inicioSemana)) {
-      final dia = DateTime(creado.year, creado.month, creado.day);
+      final dia = DateTime.utc(creado.year, creado.month, creado.day);
       final (suma, cuenta) = porDia[dia] ?? (0, 0);
       porDia[dia] = (suma + total, cuenta + 1);
     }
@@ -149,9 +152,8 @@ ResumenVentas resumirVentas(List<Pedido> pedidos, DateTime momento) {
     ultimosDias: [
       for (var i = 0; i < 7; i++)
         () {
-          // Con `DateTime(año, mes, día + i)` y no sumando 24 h: así un
-          // cambio de hora no descuadra los días.
-          final dia = DateTime(
+          // Con `DateTime.utc(año, mes, día + i)`: días de calendario.
+          final dia = DateTime.utc(
             inicioSemana.year,
             inicioSemana.month,
             inicioSemana.day + i,

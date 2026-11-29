@@ -20,7 +20,7 @@ y este documento se corrige.
 | Montos | `bigint` en **céntimos**, con sufijo `_centimos`. Nunca `double` ni `numeric`. |
 | Nombres en BD | `snake_case`, en español. |
 | Nombres en Dart | `camelCase`. El mapeo a `snake_case` es automático (`build.yaml` de `core`). |
-| Fechas | `timestamptz` en UTC. Las fechas de calendario (`vence_en`, periodos) son `date`, calculadas en la zona horaria del distribuidor. |
+| Fechas | `timestamptz` en UTC. Las fechas de calendario (`vence_en`, periodos) son `date`, calculadas en la zona horaria del distribuidor. Las apps cuentan "hoy", días y meses, y muestran horas, en la zona del distribuidor, no en la del dispositivo: por ahora **America/Lima, UTC−5 fijo** para cualquier `zona_horaria` (`app_movil`: `desfaseZonaDistribuidor`; `panel_web`: `shared/zona_horaria.dart`). Las fechas `date` se usan tal cual, sin convertir. Con un distribuidor fuera de Perú, las dos apps pasan juntas a la zona exacta. |
 | IDs | `uuid`, generados con `gen_random_uuid()`. |
 | Marcas de tiempo | Toda tabla tiene `creado_en`. Las editables tienen `actualizado_en`, mantenido por el trigger `privado.tg_actualizado_en()`. |
 | Esquemas | `public`: tablas y funciones que la app llama (Data API). `privado`: funciones auxiliares, **no** expuesto; `authenticated` solo tiene `usage`, `anon` nada. |

@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 
 import '../../../shared/formato.dart';
 import 'pedidos_repositorio.dart';
+import '../../../shared/zona_horaria.dart';
 
 /// Pestañas de la pantalla Pedidos, en el orden en que se trabaja un pedido.
 enum GrupoPedidos {
@@ -65,8 +66,9 @@ bool creditoVencido(Pedido pedido, DateTime ahora) {
   final vence = pedido.venceEn;
   if (vence == null || pedido.saldoPendienteCentimos <= 0) return false;
   if (pedido.estado == EstadoPedido.cancelado) return false;
-  final hoy = DateTime(ahora.year, ahora.month, ahora.day);
-  return DateTime(vence.year, vence.month, vence.day).isBefore(hoy);
+  // `vence_en` es una fecha de calendario del distribuidor: se compara
+  // con su "hoy", no con el de la computadora.
+  return diaCalendario(vence).isBefore(diaDistribuidor(ahora));
 }
 
 /// Convierte lo escrito en el buscador en una [BusquedaPedidos]: un número

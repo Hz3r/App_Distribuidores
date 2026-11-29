@@ -25,7 +25,7 @@ Future<List<Pedido>> pedidosDelPeriodo(Ref ref, Periodo periodo) async {
       .watch(pedidosRepositorioProvider)
       .listarPedidosEntre(
         membresia.distribuidorId,
-        periodo.desde,
-        periodo.hasta,
+        periodo.desdeInstante,
+        periodo.hastaInstante,
       );
 }

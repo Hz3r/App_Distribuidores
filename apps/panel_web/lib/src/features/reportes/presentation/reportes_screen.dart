@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
+import '../../../shared/zona_horaria.dart';
 import '../../../shared/widgets/estados.dart';
 import '../../../shared/widgets/pagina_panel.dart';
 import '../../../shared/widgets/tabla_panel.dart';
@@ -35,14 +36,16 @@ class _ReportesScreenState extends ConsumerState<ReportesScreen> {
   bool _exportando = false;
 
   Future<void> _elegirFechas(Periodo actual, DateTime ahora) async {
-    final hoy = ahora.toLocal();
+    // El calendario trabaja con días: se le dan los del distribuidor.
+    final hoy = diaDistribuidor(ahora);
+    DateTime dia(DateTime d) => DateTime(d.year, d.month, d.day);
     final elegido = await showDateRangePicker(
       context: context,
       firstDate: DateTime(hoy.year - 3),
-      lastDate: DateTime(hoy.year, hoy.month, hoy.day),
+      lastDate: dia(hoy),
       initialDateRange: DateTimeRange(
-        start: actual.desde,
-        end: actual.ultimoDia,
+        start: dia(actual.desde),
+        end: dia(actual.ultimoDia),
       ),
       helpText: 'Elige el periodo del reporte',
       saveText: 'Aplicar',

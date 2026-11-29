@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:excel/excel.dart';
 
 import '../../../shared/textos.dart';
+import '../../../shared/zona_horaria.dart';
 
 /// Nombre de la hoja con un pedido por fila.
 const hojaPedidos = 'Pedidos';
@@ -144,9 +145,10 @@ void _anchos(Sheet hoja, List<double> anchos) {
 
 CellValue _soles(int centimos) => DoubleCellValue(centimos / 100);
 
-/// `2026-11-25 10:24`, en la hora del dispositivo: se ordena bien como texto.
+/// `2026-11-25 10:24`, en la hora del distribuidor: se ordena bien como
+/// texto.
 String _fecha(DateTime fecha) {
-  final l = fecha.toLocal();
+  final l = horaDistribuidor(fecha);
   String dos(int n) => '$n'.padLeft(2, '0');
   return '${l.year}-${dos(l.month)}-${dos(l.day)} '
       '${dos(l.hour)}:${dos(l.minute)}';

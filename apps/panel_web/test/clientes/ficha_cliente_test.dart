@@ -10,6 +10,7 @@ import 'package:panel_web/src/features/pedidos/presentation/pedidos_providers.da
 import '../soporte/dobles_clientes.dart';
 import '../soporte/dobles_pedidos.dart';
 import '../soporte/montar.dart';
+import '../soporte/hora_lima.dart';
 
 /// ahoraDePrueba es el 25 nov 2026: el 23 ya pasó, el 5 dic no.
 final vencido = DateTime(2026, 11, 23);
@@ -52,7 +53,7 @@ PedidosDoble pedidosDemo() => PedidosDoble(
       total: 16000,
       saldo: 12000,
       venceEn: vencido,
-      creadoEn: DateTime(2026, 11, 2, 9),
+      creadoEn: enLima(2026, 11, 2, 9),
     ),
     pedido(
       'c',
@@ -60,7 +61,7 @@ PedidosDoble pedidosDemo() => PedidosDoble(
       clienteId: 'c1',
       estado: EstadoPedido.cancelado,
       total: 9900,
-      creadoEn: DateTime(2026, 10, 20, 9),
+      creadoEn: enLima(2026, 10, 20, 9),
     ),
     // La Esquina: debe S/ 50 al contado.
     pedido('d', numero: 1046, clienteId: 'c2', total: 5000),

@@ -36,6 +36,11 @@ class EstadoEnvio {
   final String? aviso;
 }
 
+/// Un pedido que existe: su [id] y si [eraPendiente], es decir, si es el de
+/// un intento anterior que se descubrió al confirmar un carrito ya editado
+/// (los cambios hechos después no se incluyeron).
+typedef PedidoCreado = ({String id, bool eraPendiente});
+
 const _avisoProductos = 'Algunos productos cambiaron. Revisa tu carrito.';
 const _avisoSinComprobar = 'No pudimos comprobar si tu pedido se envió.';
 const _avisoTardo =
@@ -116,9 +121,9 @@ class EnvioPedido extends _$EnvioPedido {
   }
 
   /// Confirma el carrito. [totalMostrado] es el total que la persona vio al
-  /// tocar. Devuelve el id del pedido si se creó; `null` si no (el motivo
-  /// queda en [EstadoEnvio.aviso]) o si no hizo nada.
-  Future<String?> confirmar({required int totalMostrado}) async {
+  /// tocar. Devuelve el pedido si existe; `null` si no (el motivo queda en
+  /// [EstadoEnvio.aviso]) o si no hizo nada.
+  Future<PedidoCreado?> confirmar({required int totalMostrado}) async {
     if (state.enviando || state.porComprobar) return null;
     final membresia = ref.read(membresiaActivaProvider);
     final idMembresia = membresia?.id;
@@ -207,7 +212,7 @@ class EnvioPedido extends _$EnvioPedido {
           return null;
         }
         if (!vigente()) return null;
-        if (existente != null) return _exito(existente);
+        if (existente != null) return _exito(existente, eraPendiente: true);
         _clavePendiente = null;
       }
       _clave = nuevaClaveIdempotencia();
@@ -258,8 +263,8 @@ class EnvioPedido extends _$EnvioPedido {
   }
 
   /// Repite solo la búsqueda del pedido por su clave, cuando una anterior no
-  /// pudo hacerse. Devuelve el id si el pedido existía.
-  Future<String?> comprobar() async {
+  /// pudo hacerse. Devuelve el pedido si existía.
+  Future<PedidoCreado?> comprobar() async {
     final clave = _clavePendiente;
     if (!state.porComprobar || state.enviando || clave == null) return null;
     final membresia = ref.read(membresiaActivaProvider);
@@ -284,7 +289,7 @@ class EnvioPedido extends _$EnvioPedido {
   /// petición pudo seguir en camino) y se desbloquea el carrito, salvo si
   /// [tardo] (la petición de crear no respondió a tiempo): entonces sigue por
   /// comprobar hasta que la persona lo pida otra vez.
-  Future<String?> _buscarPorClave({
+  Future<PedidoCreado?> _buscarPorClave({
     required String idMembresia,
     required int generacion,
     required String distribuidorId,
@@ -322,7 +327,7 @@ class EnvioPedido extends _$EnvioPedido {
 
   /// No se creó nada: deja el [aviso], desbloquea el carrito y conserva la
   /// clave para un reintento.
-  String? _noEnviado(String aviso) {
+  PedidoCreado? _noEnviado(String aviso) {
     state = EstadoEnvio(aviso: aviso);
     ref.read(carritoBloqueadoProvider.notifier).fijar(false);
     return null;
@@ -330,7 +335,7 @@ class EnvioPedido extends _$EnvioPedido {
 
   /// El pedido [id] existe: desbloquea primero (un carrito bloqueado ignora
   /// los cambios) y después vacía el carrito y reinicia las opciones.
-  String _exito(String id) {
+  PedidoCreado _exito(String id, {bool eraPendiente = false}) {
     _clave = null;
     _huella = null;
     _clavePendiente = null;
@@ -341,6 +346,6 @@ class EnvioPedido extends _$EnvioPedido {
         .read(opcionesPedidoActualesProvider.notifier)
         .fijar(const OpcionesPedido());
     invalidarTrasPedido(ref);
-    return id;
+    return (id: id, eraPendiente: eraPendiente);
   }
 }

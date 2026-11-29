@@ -108,16 +108,13 @@ class _Contenido extends ConsumerWidget {
   const _Contenido();
 
   /// Vuelve a pedir la lista desde el principio para el deslizar hacia
-  /// abajo. Si falla, se sigue mostrando lo que había.
-  Future<void> _recargar(BuildContext context, WidgetRef ref) async {
+  /// abajo. Si falla, se sigue mostrando lo que había y [build] lo avisa.
+  Future<void> _recargar(WidgetRef ref) async {
     ref.invalidate(listaPedidosProvider);
     try {
       await ref.read(listaPedidosProvider.future);
     } catch (_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No pudimos actualizar tus pedidos.')),
-      );
+      // El aviso lo da el oyente de [build].
     }
   }
 
@@ -125,6 +122,20 @@ class _Contenido extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final (:lectura, :pagina) = observarPedidos(ref);
     final filtro = ref.watch(filtroPedidosActualProvider);
+
+    // Cualquier refresco que falle con pedidos ya cargados (deslizar, tocar
+    // la pestaña, tras cancelar) conserva la lista y lo avisa.
+    ref.listen(listaPedidosProvider, (_, lectura) {
+      if (pagina == null || lectura.isLoading) return;
+      if (!lectura.hasError || !lectura.hasValue) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('No se pudieron actualizar tus pedidos.'),
+          ),
+        );
+    });
 
     if (pagina == null) {
       return !lectura.mostrarError
@@ -160,7 +171,8 @@ class _Contenido extends ConsumerWidget {
         itemBuilder: (context, i) {
           if (i == pagina.pedidos.length) {
             return _CargarMas(
-              cargando: pagina.cargandoMas,
+              // Si un refresco falló, la página vieja puede traer el giro encendido.
+              cargando: pagina.cargandoMas && !lectura.hasError,
               alCargar: () async {
                 final ok = await ref
                     .read(listaPedidosProvider.notifier)
@@ -185,10 +197,7 @@ class _Contenido extends ConsumerWidget {
         },
       );
     }
-    return RefreshIndicator(
-      onRefresh: () => _recargar(context, ref),
-      child: cuerpo,
-    );
+    return RefreshIndicator(onRefresh: () => _recargar(ref), child: cuerpo);
   }
 }
 

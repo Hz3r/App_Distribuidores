@@ -179,6 +179,29 @@ void main() {
     await dejarPasarAviso(tester);
   });
 
+  testWidgets('"+" con el carrito bloqueado no agrega y avisa el motivo', (
+    tester,
+  ) async {
+    final (:router, :container) = await montarCliente(
+      tester,
+      repositorio: repositorio,
+    );
+    container.read(carritoBloqueadoProvider.notifier).fijar(true);
+
+    await tester.tap(masDe('Cerveza Rubia 630 ml'));
+    await tester.pump();
+
+    expect(container.read(carritoActualProvider).lineas, 0);
+    expect(find.text('Agregado al carrito'), findsNothing);
+    expect(
+      find.text(
+        'Termina de comprobar tu pedido anterior antes de agregar productos.',
+      ),
+      findsOneWidget,
+    );
+    await dejarPasarAviso(tester);
+  });
+
   testWidgets('"+" del agotado no hace nada', (tester) async {
     final (:router, :container) = await montarCliente(
       tester,

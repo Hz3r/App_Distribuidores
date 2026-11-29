@@ -410,6 +410,67 @@ void main() {
     expect(pedidos.llamadasListar, hasLength(2));
   });
 
+  testWidgets('si falla refrescar con pedidos ya cargados, avisa y conserva '
+      'la lista', (tester) async {
+    final (:pedidos, router: _, container: _) = await montar(
+      tester,
+      pedidos: [pedido1043()],
+    );
+    pedidos.errorListar = Exception('sin red');
+
+    await tester.fling(find.text('Pedido #1043'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.text('No se pudieron actualizar tus pedidos.'), findsOneWidget);
+    expect(find.text('Pedido #1043'), findsOneWidget);
+    expect(find.text('No pudimos cargar tus pedidos.'), findsNothing);
+    await dejarPasarAviso(tester);
+  });
+
+  testWidgets('si un refresco falla mientras carga más, no queda girando y '
+      'se puede volver a intentar', (tester) async {
+    final (:pedidos, router: _, :container) = await montar(
+      tester,
+      pedidos: muchos(35),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Cargar más'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.ensureVisible(find.text('Cargar más'));
+    await tester.pumpAndSettle();
+    final espera = pedidos.respuestaListar = Completer<void>();
+    await tester.tap(find.text('Cargar más'));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    pedidos.errorListar = Exception('sin red');
+    container.invalidate(listaPedidosProvider);
+    await tester.pump();
+    espera.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('No se pudieron actualizar tus pedidos.'), findsOneWidget);
+    expect(
+      container.read(listaPedidosProvider).requireValue.pedidos,
+      hasLength(30),
+    );
+
+    // Sin el error, "Cargar más" vuelve a funcionar.
+    await dejarPasarAviso(tester);
+    pedidos
+      ..respuestaListar = null
+      ..errorListar = null;
+    await tester.ensureVisible(find.text('Cargar más'));
+    await tester.pumpAndSettle();
+    final antes = pedidos.llamadasListar.length;
+    await tester.tap(find.text('Cargar más'));
+    await tester.pumpAndSettle();
+    expect(pedidos.llamadasListar.length, antes + 1);
+  });
+
   testWidgets('tocar la pestaña Pedidos refresca la lista', (tester) async {
     final (:pedidos, :router, container: _) = await montar(
       tester,

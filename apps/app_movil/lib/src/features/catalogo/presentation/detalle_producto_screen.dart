@@ -185,11 +185,11 @@ class _DetalleProductoScreenState extends ConsumerState<DetalleProductoScreen> {
   }
 
   void _agregar(_Vista vista) {
-    ref
+    final agregado = ref
         .read(carritoActualProvider.notifier)
         .agregar(vista.elegida.id, vista.cantidad, disponible: vista.tope);
-    avisarAgregadoAlCarrito(context);
-    setState(() => _cantidad = 1);
+    avisarAgregadoAlCarrito(context, agregado: agregado);
+    if (agregado) setState(() => _cantidad = 1);
   }
 }
 

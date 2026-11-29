@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/perfil_repositorio.dart';
@@ -79,13 +80,13 @@ class PerfilRepositorioSupabase implements PerfilRepositorio {
   }) async {
     await _cliente.rpc<void>(
       'completar_datos_negocio',
-      params: {
-        'p_distribuidor_id': distribuidorId,
-        'p_documento': ?documento,
-        'p_direccion': ?direccion,
-        'p_referencia': ?referencia,
-        'p_telefono': ?telefono,
-      },
+      params: parametrosCompletarDatosNegocio(
+        distribuidorId: distribuidorId,
+        documento: documento,
+        direccion: direccion,
+        referencia: referencia,
+        telefono: telefono,
+      ),
     );
   }
 
@@ -95,3 +96,20 @@ class PerfilRepositorioSupabase implements PerfilRepositorio {
     return usuario.id;
   }
 }
+
+/// Parámetros de `completar_datos_negocio`. Solo van los datos que cambian:
+/// la función deja intacto el que no se envía.
+@visibleForTesting
+Map<String, dynamic> parametrosCompletarDatosNegocio({
+  required String distribuidorId,
+  String? documento,
+  String? direccion,
+  String? referencia,
+  String? telefono,
+}) => {
+  'p_distribuidor_id': distribuidorId,
+  'p_documento': ?documento,
+  'p_direccion': ?direccion,
+  'p_referencia': ?referencia,
+  'p_telefono': ?telefono,
+};

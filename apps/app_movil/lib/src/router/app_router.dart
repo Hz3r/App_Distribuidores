@@ -103,8 +103,11 @@ GoRouter appRouter(Ref ref) {
       // la zona con pestañas para que ningún `/pedidos/:id` la capture.
       GoRoute(
         path: AppRutas.plantillaPedidoEnviado,
-        builder: (_, state) =>
-            PedidoEnviadoScreen(pedidoId: state.pathParameters['id']!),
+        builder: (_, state) => PedidoEnviadoScreen(
+          pedidoId: state.pathParameters['id']!,
+          eraPedidoAnterior:
+              state.uri.queryParameters[AppRutas.parametroAnterior] == '1',
+        ),
       ),
       // Zona de la bodega con la barra inferior: una rama por pestaña, cada
       // una con su propia pila.
@@ -179,7 +182,11 @@ GoRouter appRouter(Ref ref) {
                 routes: [
                   GoRoute(
                     path: 'datos',
-                    builder: (_, _) => const DatosNegocioScreen(),
+                    builder: (_, state) => DatosNegocioScreen(
+                      volverAlCarrito:
+                          state.uri.queryParameters['volver'] ==
+                          DatosNegocioScreen.valorVolverAlCarrito,
+                    ),
                   ),
                 ],
               ),

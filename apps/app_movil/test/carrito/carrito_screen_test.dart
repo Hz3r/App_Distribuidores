@@ -402,6 +402,7 @@ void main() {
     await tocar(tester, find.text('Cambiar'));
 
     expect(montado.router.state.matchedLocation, AppRutas.datosNegocio);
+    expect(montado.router.state.uri.queryParameters['volver'], 'carrito');
   });
 
   testWidgets('el método de pago y la nota quedan en las opciones', (
@@ -619,6 +620,40 @@ void main() {
       expect(router.state.matchedLocation, AppRutas.pedidoEnviado('ped-9'));
       expect(container.read(carritoActualProvider).lineas, 0);
       expect(pedidos.llamadasCrear, hasLength(1));
+    });
+
+    testWidgets('si el pedido anterior sí se había enviado y el carrito se '
+        'editó, la confirmación avisa que los cambios no se incluyeron', (
+      tester,
+    ) async {
+      final pedidos = PedidosRepositorioFijo()
+        ..errorCrear = Exception('socket');
+      await montar(tester, lineas: {'p2-caja': 1}, pedidos: pedidos);
+      await tester.tap(find.text('Confirmar pedido'));
+      await tester.pumpAndSettle();
+      expect(container.read(carritoBloqueadoProvider), isFalse);
+
+      await tester.tap(enLinea('p2-caja', find.byTooltip('Sumar uno')));
+      await tester.pumpAndSettle();
+      pedidos.idExistente = 'ped-9';
+      await tester.tap(find.text('Confirmar pedido'));
+      await tester.pumpAndSettle();
+
+      expect(router.state.matchedLocation, AppRutas.pedidoEnviado('ped-9'));
+      expect(router.state.uri.queryParameters['anterior'], '1');
+    });
+
+    testWidgets('un pedido normal no lleva el aviso del pedido anterior', (
+      tester,
+    ) async {
+      final pedidos = PedidosRepositorioFijo();
+      await montar(tester, lineas: {'p2-caja': 1}, pedidos: pedidos);
+
+      await tester.tap(find.text('Confirmar pedido'));
+      await tester.pumpAndSettle();
+
+      expect(router.state.matchedLocation, AppRutas.pedidoEnviado('ped-1'));
+      expect(router.state.uri.queryParameters, isEmpty);
     });
 
     testWidgets('"Comprobar de nuevo" se deshabilita mientras comprueba', (

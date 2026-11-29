@@ -89,6 +89,7 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
     }
     final filas = await consulta
         .order('creado_en', ascending: false)
+        .order('id', ascending: false)
         .range(desde, desde + cantidad - 1);
     return filas.map(Pedido.fromJson).toList();
   }

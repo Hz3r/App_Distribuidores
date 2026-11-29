@@ -69,6 +69,11 @@ class FiltroPedidosActual extends _$FiltroPedidosActual {
 /// bodega activa falla con [StateError]. Sin reintentos automáticos.
 @Riverpod(retry: sinReintentos)
 class ListaPedidos extends _$ListaPedidos {
+  /// Hay una llamada de [cargarMas] en curso. Aparte de
+  /// [PaginaPedidos.cargandoMas], que un refresco fallido puede dejar
+  /// encendido en la página anterior: así "Cargar más" no queda bloqueado.
+  bool _enCurso = false;
+
   @override
   Future<PaginaPedidos> build() async {
     final (:distribuidorId, :clienteId) = ref.watch(
@@ -105,8 +110,9 @@ class ListaPedidos extends _$ListaPedidos {
   Future<bool> cargarMas() async {
     final actual = state.value;
     if (state.isLoading || actual == null) return true;
-    if (!actual.hayMas || actual.cargandoMas) return true;
+    if (!actual.hayMas || _enCurso) return true;
     final cargando = actual.copyWith(cargandoMas: true);
+    _enCurso = true;
     state = AsyncData(cargando);
     try {
       final traidos = await ref
@@ -138,11 +144,18 @@ class ListaPedidos extends _$ListaPedidos {
         state = AsyncData(actual.copyWith(cargandoMas: false));
       }
       return false;
+    } finally {
+      _enCurso = false;
     }
   }
 
+  /// La lista sigue siendo la que empezó a cargar: ni se está refrescando,
+  /// ni un refresco falló (ese error no se borra con una página vieja).
   bool _sigueSiendo(PaginaPedidos cargando) =>
-      ref.mounted && !state.isLoading && identical(state.value, cargando);
+      ref.mounted &&
+      !state.isLoading &&
+      !state.hasError &&
+      identical(state.value, cargando);
 }
 
 /// La lista como la leen las pantallas: la [lectura] de

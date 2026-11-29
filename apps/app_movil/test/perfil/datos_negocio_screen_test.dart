@@ -34,6 +34,7 @@ void main() {
   Future<({dynamic router, dynamic container})> montar(
     WidgetTester tester, {
     Membresia? membresia,
+    String ubicacion = AppRutas.datosNegocio,
   }) {
     final activa = membresia ?? bodega(documento: '20601234567');
     control = ControlAccesoFijo(
@@ -44,7 +45,7 @@ void main() {
       repositorio: CatalogoRepositorioVacio(),
       perfil: perfil,
       control: control,
-      ubicacion: AppRutas.datosNegocio,
+      ubicacion: ubicacion,
     );
   }
 
@@ -129,6 +130,38 @@ void main() {
         findsOneWidget,
       );
       expect(perfil.llamadasCompletar, isEmpty);
+    });
+
+    testWidgets('un teléfono que no es un celular no se guarda', (
+      tester,
+    ) async {
+      await montar(tester);
+
+      await escribir(tester, 'Teléfono', '12345');
+      await guardar(tester);
+
+      expect(find.text('Escribe un celular de 9 dígitos.'), findsOneWidget);
+      expect(perfil.llamadasCompletar, isEmpty);
+    });
+
+    testWidgets('un teléfono que no cambió no se valida', (tester) async {
+      // Un dato antiguo que no cumple el formato no bloquea otros cambios.
+      await montar(
+        tester,
+        membresia: bodegaConDatos(
+          telefono: '12345',
+          direccion: 'Av. Los Olivos 123',
+          referencia: 'Frente al parque',
+          documento: '20601234567',
+        ),
+      );
+
+      await escribir(tester, 'Dirección de entrega', 'Jr. Lima 456');
+      await guardar(tester);
+
+      expect(find.text('Escribe un celular de 9 dígitos.'), findsNothing);
+      expect(perfil.llamadasCompletar.single.direccion, 'Jr. Lima 456');
+      await dejarPasarAviso(tester);
     });
 
     testWidgets('los campos tienen su largo máximo', (tester) async {
@@ -307,6 +340,22 @@ void main() {
       await dejarPasarAviso(tester);
     });
 
+    testWidgets('si los datos se guardaron y falla guardar el nombre, igual '
+        'refresca el acceso y avisa el error', (tester) async {
+      perfil.errorGuardarNombre = Exception('sin permiso');
+      final montado = await montar(tester);
+
+      await escribir(tester, 'Dirección de entrega', 'Jr. Lima 456');
+      await escribir(tester, 'Tu nombre', 'Pepe');
+      await guardar(tester);
+
+      expect(perfil.llamadasCompletar, hasLength(1));
+      expect(control.refrescos, 1);
+      expect(find.text(_mensajeError), findsOneWidget);
+      expect(montado.router.state.matchedLocation, AppRutas.datosNegocio);
+      await dejarPasarAviso(tester);
+    });
+
     testWidgets('si los datos se guardaron pero no se pudo refrescar el '
         'acceso, igual vuelve con el aviso', (tester) async {
       control = ControlAccesoFijo(
@@ -352,6 +401,62 @@ void main() {
       await tester.pumpAndSettle();
       expect(perfil.llamadasCompletar, hasLength(1));
       await dejarPasarAviso(tester);
+    });
+  });
+
+  group('volver al carrito', () {
+    final desdeCarrito = '${AppRutas.datosNegocio}?volver=carrito';
+
+    testWidgets('al guardar con éxito vuelve al carrito', (tester) async {
+      final montado = await montar(tester, ubicacion: desdeCarrito);
+
+      await escribir(tester, 'Dirección de entrega', 'Jr. Lima 456');
+      await guardar(tester);
+
+      expect(montado.router.state.matchedLocation, AppRutas.carrito);
+      await dejarPasarAviso(tester);
+    });
+
+    testWidgets('sin cambios también vuelve al carrito', (tester) async {
+      final montado = await montar(tester, ubicacion: desdeCarrito);
+
+      await guardar(tester);
+
+      expect(montado.router.state.matchedLocation, AppRutas.carrito);
+    });
+
+    testWidgets('el botón atrás vuelve al carrito', (tester) async {
+      final montado = await montar(tester, ubicacion: desdeCarrito);
+
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+
+      expect(montado.router.state.matchedLocation, AppRutas.carrito);
+    });
+
+    testWidgets('cualquier otro valor se ignora y vuelve al perfil', (
+      tester,
+    ) async {
+      final montado = await montar(
+        tester,
+        ubicacion: '${AppRutas.datosNegocio}?volver=inicio',
+      );
+
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+
+      expect(montado.router.state.matchedLocation, AppRutas.perfil);
+    });
+
+    testWidgets('sin el parámetro, atrás y guardar van al perfil', (
+      tester,
+    ) async {
+      final montado = await montar(tester);
+
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+
+      expect(montado.router.state.matchedLocation, AppRutas.perfil);
     });
   });
 }

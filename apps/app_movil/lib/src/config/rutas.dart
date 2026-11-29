@@ -41,8 +41,18 @@ abstract final class AppRutas {
 
   /// "Pedido enviado": la confirmación tras crear el pedido [id]. Fuera de
   /// la barra inferior, y declarada antes que `/pedidos/:id`.
-  static String pedidoEnviado(String id) =>
-      plantillaPedidoEnviado.replaceFirst(':id', id);
+  ///
+  /// Con [anterior], la confirmación avisa que era el pedido de un intento
+  /// anterior y que los cambios hechos después no se incluyeron
+  /// (`?anterior=1`).
+  static String pedidoEnviado(String id, {bool anterior = false}) {
+    final ruta = plantillaPedidoEnviado.replaceFirst(':id', id);
+    return anterior ? '$ruta?$parametroAnterior=1' : ruta;
+  }
+
+  /// Parámetro de consulta de [pedidoEnviado] con el aviso del pedido
+  /// anterior.
+  static const String parametroAnterior = 'anterior';
 
   /// Patrón de [pedidoEnviado] para go_router.
   static const String plantillaPedidoEnviado = '$pedidos/enviado/:id';
@@ -51,6 +61,10 @@ abstract final class AppRutas {
   /// "Datos del negocio": subruta de la pestaña Perfil, con la barra
   /// inferior. No es accesible para el repartidor.
   static const String datosNegocio = '$perfil/datos';
+
+  /// [datosNegocio] abierto desde "Cambiar" en el carrito: al guardar vuelve
+  /// al carrito.
+  static const String datosNegocioDesdeCarrito = '$datosNegocio?volver=carrito';
 
   /// Zona exclusiva del rol repartidor.
   static const String repartidor = '/repartidor';

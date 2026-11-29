@@ -138,9 +138,9 @@ void main() {
       pedidos.idCreado = 'ped-77';
 
       // 2 × 62.90 + 45.00 = 170.80
-      final id = await envio().confirmar(totalMostrado: 17080);
+      final resultado = await envio().confirmar(totalMostrado: 17080);
 
-      expect(id, 'ped-77');
+      expect(resultado, (id: 'ped-77', eraPendiente: false));
       expect(pedidos.llamadasCrear, hasLength(1));
       final llamada = pedidos.llamadasCrear.single;
       expect(llamada.distribuidorId, 'd1');
@@ -186,7 +186,7 @@ void main() {
     expect(estado().enviando, isTrue);
     expect(bloqueado(), isTrue);
     pedidos.respuestaCrear!.complete('ped-1');
-    expect(await primero, 'ped-1');
+    expect((await primero)?.id, 'ped-1');
     expect(pedidos.llamadasCrear, hasLength(1));
   });
 
@@ -220,7 +220,7 @@ void main() {
     expect(carrito(), {'p2-caja': 1});
 
     pedidos.errorCrear = null;
-    expect(await envio().confirmar(totalMostrado: 4500), 'ped-1');
+    expect((await envio().confirmar(totalMostrado: 4500))?.id, 'ped-1');
 
     expect(pedidos.llamadasCrear, hasLength(2));
     expect(pedidos.llamadasCrear[1].clave, pedidos.llamadasCrear[0].clave);
@@ -349,7 +349,7 @@ void main() {
         .read(opcionesPedidoActualesProvider.notifier)
         .fijar(const OpcionesPedido(condicion: CondicionPago.credito));
 
-    expect(await envio().confirmar(totalMostrado: 4500), 'ped-1');
+    expect((await envio().confirmar(totalMostrado: 4500))?.id, 'ped-1');
 
     expect(pedidos.llamadasCrear.single.condicion, CondicionPago.credito);
   });
@@ -381,7 +381,7 @@ void main() {
     expect(bloqueado(), isFalse);
     expect(carrito(), {'p1-caja': 2});
 
-    expect(await envio().confirmar(totalMostrado: 14000), 'ped-1');
+    expect((await envio().confirmar(totalMostrado: 14000))?.id, 'ped-1');
     expect(pedidos.llamadasCrear, hasLength(1));
   });
 
@@ -463,7 +463,7 @@ void main() {
     test('con el pedido existente por su clave, es un éxito', () async {
       pedidos.idExistente = 'ped-9';
 
-      expect(await envio().confirmar(totalMostrado: 4500), 'ped-9');
+      expect((await envio().confirmar(totalMostrado: 4500))?.id, 'ped-9');
 
       expect(pedidos.llamadasIdPorClave, hasLength(1));
       expect(pedidos.llamadasIdPorClave.single.distribuidorId, 'd1');
@@ -493,6 +493,28 @@ void main() {
       expect(carrito(), {'p2-caja': 2});
     });
 
+    test('con el pedido existente y el mismo carrito, no era una edición '
+        'posterior', () async {
+      pedidos.idExistente = 'ped-9';
+
+      final resultado = await envio().confirmar(totalMostrado: 4500);
+
+      expect(resultado, (id: 'ped-9', eraPendiente: false));
+    });
+
+    test('con el carrito editado y el pedido anterior sí creado, avisa que '
+        'era el pendiente', () async {
+      await envio().confirmar(totalMostrado: 4500);
+      agregar('p2-caja', 1);
+      pedidos.errorCrear = null;
+      pedidos.idExistente = 'ped-9';
+
+      final resultado = await envio().confirmar(totalMostrado: 9000);
+
+      expect(resultado, (id: 'ped-9', eraPendiente: true));
+      expect(carrito(), isEmpty);
+    });
+
     test('sin pedido, el reintento usa la misma clave', () async {
       await envio().confirmar(totalMostrado: 4500);
       pedidos.errorCrear = null;
@@ -518,7 +540,7 @@ void main() {
         // Carrito editado: primero la clave vieja, después otra clave.
         agregar('p2-caja', 1);
         pedidos.errorCrear = null;
-        expect(await envio().confirmar(totalMostrado: 9000), 'ped-1');
+        expect((await envio().confirmar(totalMostrado: 9000))?.id, 'ped-1');
 
         expect(pedidos.llamadasIdPorClave, hasLength(3));
         expect(
@@ -571,7 +593,7 @@ void main() {
       pedidos.errorIdPorClave = null;
       pedidos.idExistente = 'ped-9';
 
-      expect(await envio().comprobar(), 'ped-9');
+      expect((await envio().comprobar())?.id, 'ped-9');
 
       expect(estado().porComprobar, isFalse);
       expect(bloqueado(), isFalse);
@@ -702,7 +724,7 @@ void main() {
       await envio().confirmar(totalMostrado: 4500);
       agregar('p2-caja', 1);
       pedidos.errorCrear = null;
-      expect(await envio().confirmar(totalMostrado: 9000), 'ped-1');
+      expect((await envio().confirmar(totalMostrado: 9000))?.id, 'ped-1');
 
       expect(pedidos.llamadasIdPorClave, hasLength(1));
     });
@@ -823,7 +845,7 @@ void main() {
         pedidos.respuestaCrear = Completer<String>();
         pedidos.idExistente = 'ped-9';
 
-        expect(await envio().confirmar(totalMostrado: 4500), 'ped-9');
+        expect((await envio().confirmar(totalMostrado: 4500))?.id, 'ped-9');
 
         expect(pedidos.llamadasIdPorClave, hasLength(1));
       },
@@ -878,7 +900,7 @@ void main() {
       agregar('p2-caja', 1);
       pedidos.idExistente = 'ped-viejo';
 
-      expect(await envio().confirmar(totalMostrado: 9000), 'ped-viejo');
+      expect((await envio().confirmar(totalMostrado: 9000))?.id, 'ped-viejo');
 
       expect(pedidos.llamadasCrear, hasLength(1));
       expect(
@@ -897,7 +919,7 @@ void main() {
       agregar('p2-caja', 1);
       pedidos.respuestaCrear = null;
 
-      expect(await envio().confirmar(totalMostrado: 9000), 'ped-1');
+      expect((await envio().confirmar(totalMostrado: 9000))?.id, 'ped-1');
 
       expect(pedidos.llamadasCrear, hasLength(2));
       expect(
@@ -928,7 +950,7 @@ void main() {
       pedidos
         ..errorIdPorClave = null
         ..idExistente = 'ped-viejo';
-      expect(await envio().comprobar(), 'ped-viejo');
+      expect((await envio().comprobar())?.id, 'ped-viejo');
       expect(
         pedidos.llamadasIdPorClave.last.clave,
         pedidos.llamadasCrear.single.clave,
@@ -943,7 +965,7 @@ void main() {
       final busquedas = pedidos.llamadasIdPorClave.length;
       pedidos.respuestaCrear = null;
 
-      expect(await envio().confirmar(totalMostrado: 4500), 'ped-1');
+      expect((await envio().confirmar(totalMostrado: 4500))?.id, 'ped-1');
 
       expect(pedidos.llamadasIdPorClave, hasLength(busquedas));
       expect(pedidos.llamadasCrear[1].clave, pedidos.llamadasCrear[0].clave);

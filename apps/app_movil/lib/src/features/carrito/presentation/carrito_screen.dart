@@ -244,7 +244,8 @@ class _Detalle extends ConsumerWidget {
           alCambiar: ref.read(opcionesPedidoActualesProvider.notifier).fijar,
           habilitado: !bloqueado,
           direccion: bodega?.direccion,
-          alCambiarDireccion: () => context.go(AppRutas.datosNegocio),
+          alCambiarDireccion: () =>
+              context.go(AppRutas.datosNegocioDesdeCarrito),
           creditoHabilitado: bodega?.creditoHabilitado ?? false,
           creditoDisponible: vista.creditoDisponible,
           consultandoCredito: vista.consultandoCredito,
@@ -380,12 +381,16 @@ class BotonConfirmarPedido extends ConsumerWidget {
     final aviso = envio.aviso;
     final motivo = motivoBloqueo;
 
-    Future<void> ir(Future<String?> Function() accion) async {
+    Future<void> ir(Future<PedidoCreado?> Function() accion) async {
       // Antes del `await`: aunque la pantalla ya no esté, el pedido existe y
       // hay que llevar a su confirmación.
       final router = GoRouter.of(context);
-      final id = await accion();
-      if (id != null) router.go(AppRutas.pedidoEnviado(id));
+      final pedido = await accion();
+      if (pedido != null) {
+        router.go(
+          AppRutas.pedidoEnviado(pedido.id, anterior: pedido.eraPendiente),
+        );
+      }
     }
 
     return Column(

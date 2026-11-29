@@ -74,7 +74,7 @@ class CancelacionPedido extends _$CancelacionPedido {
   ///
   /// Al cancelar, vuelve a leer el detalle y la lista y lo que cambia con un
   /// pedido ([invalidarTrasPedido]). Si la base dice que ya no se puede
-  /// (`P0006`), vuelve a leer el detalle y la lista, que ya cambiaron.
+  /// (`P0006`, `42501` o `P0002`), vuelve a leer el detalle y la lista, que ya cambiaron.
   Future<String?> cancelar({
     required String pedidoId,
     required String motivo,

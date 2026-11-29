@@ -108,7 +108,7 @@ final class ListaPedidosProvider
   ListaPedidos create() => ListaPedidos();
 }
 
-String _$listaPedidosHash() => r'5b22616bc8d71710a46b74ffcc2cd3e59ad3e785';
+String _$listaPedidosHash() => r'e68660a908bcddeb632e29222d60a5b475dfb016';
 
 /// Los pedidos de la bodega activa con el filtro actual, de a
 /// [tamanoPaginaPedidos]. Se vuelve a pedir desde cero al cambiar de

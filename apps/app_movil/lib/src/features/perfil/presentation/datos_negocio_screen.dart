@@ -23,7 +23,15 @@ const _mensajeErrorGuardar =
 /// nombre del negocio lo cambia el distribuidor. Un dato que ya tenía valor
 /// no se puede dejar vacío (la base lo rechaza igual).
 class DatosNegocioScreen extends ConsumerWidget {
-  const DatosNegocioScreen({super.key});
+  const DatosNegocioScreen({this.volverAlCarrito = false, super.key});
+
+  /// Se llegó desde "Cambiar" en el carrito: al guardar, y con "atrás", se
+  /// vuelve al carrito y no al perfil.
+  final bool volverAlCarrito;
+
+  /// Valor de `?volver=` que lleva de vuelta al carrito. Cualquier otro se
+  /// ignora.
+  static const valorVolverAlCarrito = 'carrito';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,6 +50,7 @@ class DatosNegocioScreen extends ConsumerWidget {
         distribuidorId: membresia.distribuidorId,
         negocio: negocio,
         nombreInicial: perfil.nombre,
+        volverAlCarrito: volverAlCarrito,
       );
     } else if (lectura.hasError || lectura.hasValue) {
       cuerpo = MensajeEstado(
@@ -61,7 +70,7 @@ class DatosNegocioScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _Encabezado(),
+            _Encabezado(volverAlCarrito: volverAlCarrito),
             Expanded(child: cuerpo),
           ],
         ),
@@ -71,7 +80,9 @@ class DatosNegocioScreen extends ConsumerWidget {
 }
 
 class _Encabezado extends StatelessWidget {
-  const _Encabezado();
+  const _Encabezado({required this.volverAlCarrito});
+
+  final bool volverAlCarrito;
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +92,7 @@ class _Encabezado extends StatelessWidget {
         children: [
           IconButton(
             tooltip: 'Volver',
-            onPressed: () => _volver(context),
+            onPressed: () => _volver(context, volverAlCarrito),
             icon: const Icon(Icons.arrow_back),
           ),
           Expanded(
@@ -97,10 +108,15 @@ class _Encabezado extends StatelessWidget {
   }
 }
 
-/// Atrás, o al perfil si se llegó directo (por ejemplo, desde el carrito).
-void _volver(BuildContext context) {
-  final router = GoRouter.of(context);
-  if (router.canPop()) {
+/// Atrás: al carrito si se llegó desde él; si no, atrás, o al perfil si se
+/// llegó directo.
+void _volver(BuildContext context, bool volverAlCarrito) =>
+    _irAtras(GoRouter.of(context), volverAlCarrito);
+
+void _irAtras(GoRouter router, bool volverAlCarrito) {
+  if (volverAlCarrito) {
+    router.go(AppRutas.carrito);
+  } else if (router.canPop()) {
     router.pop();
   } else {
     router.go(AppRutas.perfil);
@@ -112,12 +128,14 @@ class _Formulario extends ConsumerStatefulWidget {
     required this.distribuidorId,
     required this.negocio,
     required this.nombreInicial,
+    required this.volverAlCarrito,
     super.key,
   });
 
   final String distribuidorId;
   final ClienteNegocio negocio;
   final String nombreInicial;
+  final bool volverAlCarrito;
 
   @override
   ConsumerState<_Formulario> createState() => _FormularioState();
@@ -177,6 +195,14 @@ class _FormularioState extends ConsumerState<_Formulario> {
   String? _noVacio(String inicial, String? valor) =>
       inicial.isNotEmpty && (valor ?? '').trim().isEmpty ? _mensajeVacio : null;
 
+  /// Un teléfono nuevo debe ser un celular válido, como en el registro; uno
+  /// que no cambió (o vacío) no se valida.
+  String? _validarTelefono(String? valor) {
+    final actual = (valor ?? '').trim();
+    if (actual.isEmpty || actual == _telefonoInicial) return null;
+    return validarTelefono(actual);
+  }
+
   /// El texto de [controlador] si cambió respecto de [inicial]; si no,
   /// `null` (no se envía).
   String? _cambio(TextEditingController controlador, String inicial) {
@@ -208,11 +234,12 @@ class _FormularioState extends ConsumerState<_Formulario> {
     final control = ref.read(controlAccesoProvider.notifier);
 
     if (!hayDatos && nombre == null) {
-      _volver(context);
+      _irAtras(router, widget.volverAlCarrito);
       return;
     }
 
     setState(() => _guardando = true);
+    var datosGuardados = false;
     try {
       if (hayDatos) {
         await repositorio.completarDatos(
@@ -222,6 +249,7 @@ class _FormularioState extends ConsumerState<_Formulario> {
           referencia: referencia,
           telefono: telefono,
         );
+        datosGuardados = true;
       }
       if (nombre != null) await repositorio.guardarNombre(nombre);
     } catch (e, st) {
@@ -231,6 +259,9 @@ class _FormularioState extends ConsumerState<_Formulario> {
         error: e,
         stackTrace: st,
       );
+      // Las dos escrituras no son atómicas: si los datos ya quedaron
+      // guardados, el acceso se refresca igual para que se vean.
+      if (datosGuardados) await _refrescarAcceso(control);
       if (mounted) setState(() => _guardando = false);
       avisos
         ..hideCurrentSnackBar()
@@ -238,8 +269,18 @@ class _FormularioState extends ConsumerState<_Formulario> {
       return;
     }
 
-    // Ya está guardado: que no se pueda refrescar el acceso no lo deshace
-    // (se verá al volver a entrar), así que no se muestra como un fallo.
+    await _refrescarAcceso(control);
+    contenedor.invalidate(miPerfilProvider);
+    avisos
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Datos guardados')));
+    if (!mounted) return;
+    _irAtras(router, widget.volverAlCarrito);
+  }
+
+  /// Ya está guardado: que no se pueda refrescar el acceso no lo deshace
+  /// (se verá al volver a entrar), así que no se muestra como un fallo.
+  Future<void> _refrescarAcceso(ControlAcceso control) async {
     try {
       await control.refrescarMembresias();
     } catch (e, st) {
@@ -249,16 +290,6 @@ class _FormularioState extends ConsumerState<_Formulario> {
         error: e,
         stackTrace: st,
       );
-    }
-    contenedor.invalidate(miPerfilProvider);
-    avisos
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Datos guardados')));
-    if (!mounted) return;
-    if (router.canPop()) {
-      router.pop();
-    } else {
-      router.go(AppRutas.perfil);
     }
   }
 
@@ -324,7 +355,8 @@ class _FormularioState extends ConsumerState<_Formulario> {
                   teclado: TextInputType.phone,
                   autocompletar: const [AutofillHints.telephoneNumber],
                   largoMaximo: 20,
-                  validator: (v) => _noVacio(_telefonoInicial, v),
+                  validator: (v) =>
+                      _noVacio(_telefonoInicial, v) ?? _validarTelefono(v),
                 ),
                 const SizedBox(height: 16),
                 CampoEtiquetado(

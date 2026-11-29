@@ -17,9 +17,17 @@ import 'widgets/linea_tiempo_pedido.dart';
 /// sus datos y su línea de tiempo. El pedido ya existe: si no se puede leer,
 /// se muestra igual el éxito y los dos botones, nunca un error.
 class PedidoEnviadoScreen extends ConsumerWidget {
-  const PedidoEnviadoScreen({required this.pedidoId, super.key});
+  const PedidoEnviadoScreen({
+    required this.pedidoId,
+    this.eraPedidoAnterior = false,
+    super.key,
+  });
 
   final String pedidoId;
+
+  /// El pedido es el de un intento anterior: los cambios que se hicieron al
+  /// carrito después no se incluyeron, y se avisa.
+  final bool eraPedidoAnterior;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -76,6 +84,15 @@ class PedidoEnviadoScreen extends ConsumerWidget {
                 textAlign: TextAlign.center,
                 style: textos.bodyLarge?.copyWith(color: ColoresApp.textoSuave),
               ),
+              if (eraPedidoAnterior) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Tu pedido anterior sí se había enviado. Los cambios que '
+                  'hiciste después no se incluyeron.',
+                  textAlign: TextAlign.center,
+                  style: textos.bodyMedium?.copyWith(color: ColoresApp.error),
+                ),
+              ],
               const SizedBox(height: 24),
               if (pedido != null)
                 _Detalle(pedido: pedido, ahora: ref.watch(relojProvider)())

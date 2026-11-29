@@ -27,14 +27,20 @@ class CarritoActual extends _$CarritoActual {
 
   bool get _bloqueado => ref.read(carritoBloqueadoProvider);
 
-  void agregar(String presentacionId, int cantidad, {required int disponible}) {
-    if (_bloqueado) return;
+  /// Suma [cantidad] a la presentación. Devuelve `false` si no hizo nada
+  /// porque el carrito está bloqueado.
+  bool agregar(String presentacionId, int cantidad, {required int disponible}) {
+    if (_bloqueado) return false;
     state = state.agregar(presentacionId, cantidad, disponible: disponible);
+    return true;
   }
 
-  void fijar(String presentacionId, int cantidad, {required int disponible}) {
-    if (_bloqueado) return;
+  /// Fija la cantidad de la presentación. Devuelve `false` si no hizo nada
+  /// porque el carrito está bloqueado.
+  bool fijar(String presentacionId, int cantidad, {required int disponible}) {
+    if (_bloqueado) return false;
     state = state.fijar(presentacionId, cantidad, disponible: disponible);
+    return true;
   }
 
   /// Fija el carrito entero (por ejemplo, el resultado de repetir un

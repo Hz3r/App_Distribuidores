@@ -298,28 +298,30 @@ void main() {
       await dejarPasarAviso(tester);
     });
 
-    testWidgets('P0006 avisa que ya no se puede cancelar y recarga', (
-      tester,
-    ) async {
-      final (:pedidos, router: _, container: _) = await montar(tester);
-      pedidos.errorCancelar = const PostgrestException(
-        message: 'transición no válida',
-        code: 'P0006',
-      );
-      final lecturas = pedidos.llamadasPorId.length;
-      await abrirCancelar(tester);
-      await tester.enterText(find.byType(TextField), 'Me equivoqué');
-      await tester.pump();
-      pedidos.pedido = pedidoRecibido(estado: EstadoPedido.confirmado);
+    for (final codigo in ['P0006', '42501', 'P0002']) {
+      testWidgets('$codigo avisa que ya no se puede cancelar y recarga', (
+        tester,
+      ) async {
+        final (:pedidos, router: _, container: _) = await montar(tester);
+        pedidos.errorCancelar = PostgrestException(
+          message: 'transición no válida',
+          code: codigo,
+        );
+        final lecturas = pedidos.llamadasPorId.length;
+        await abrirCancelar(tester);
+        await tester.enterText(find.byType(TextField), 'Me equivoqué');
+        await tester.pump();
+        pedidos.pedido = pedidoRecibido(estado: EstadoPedido.confirmado);
 
-      await tester.tap(find.text('Confirmar cancelación'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Confirmar cancelación'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('El pedido ya no se puede cancelar.'), findsOneWidget);
-      expect(pedidos.llamadasPorId.length, lecturas + 1);
-      expect(find.text('Cancelar pedido'), findsNothing);
-      await dejarPasarAviso(tester);
-    });
+        expect(find.text('El pedido ya no se puede cancelar.'), findsOneWidget);
+        expect(pedidos.llamadasPorId.length, lecturas + 1);
+        expect(find.text('Cancelar pedido'), findsNothing);
+        await dejarPasarAviso(tester);
+      });
+    }
 
     testWidgets('otro error avisa y deja intentar de nuevo', (tester) async {
       final (:pedidos, router: _, container: _) = await montar(tester);

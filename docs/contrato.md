@@ -832,8 +832,9 @@ Estado de cada app:
     actualizan al entrar a la pantalla y al deslizar hacia abajo; no hay Realtime.
   - **Cómo cancela.** Solo desde `recibido`: `cambiar_estado_pedido(p_pedido_id, 'cancelado',
     p_nota)` con el motivo (obligatorio, hasta 200 caracteres, sin espacios sobrantes) como nota.
-    `P0006` (el pedido ya cambió de estado) se avisa y se vuelve a leer el detalle y la lista;
-    cualquier otro error pide reintentar. Al cancelar se vuelven a leer el detalle, la lista, el
+    `P0006` (transición no válida), `42501` (el distribuidor ya lo confirmó: un cliente solo
+    cancela desde `recibido`) y `P0002` (el pedido ya no es visible) se avisan como "ya no se puede
+    cancelar" y se vuelve a leer el detalle y la lista; cualquier otro error pide reintentar. Al cancelar se vuelven a leer el detalle, la lista, el
     catálogo (el stock se liberó), el resumen del inicio, la deuda a crédito y las cifras del
     perfil.
   - **Cómo repite.** "Repetir" no llama a la base: suma al carrito, desde el catálogo vigente,
@@ -859,7 +860,11 @@ Estado de cada app:
     no permitido no da error, la app comprueba que se haya cambiado una fila). El nombre del
     negocio (`nombre_negocio`) lo cambia el distribuidor, nunca la app. Si falla cualquiera de las
     dos escrituras la pantalla se queda abierta con el aviso; si ambas funcionan se relee el
-    acceso y se vuelve al perfil.
+    acceso y se vuelve al perfil (o al carrito, si se llegó con `?volver=carrito` desde
+    "Cambiar"; cualquier otro valor se ignora). Las dos escrituras no son atómicas: si los datos
+    ya se guardaron y falla el nombre, igual se relee el acceso antes de avisar el error, y un
+    refresco fallido tras guardar igual muestra "Datos guardados". El teléfono nuevo se valida
+    como en el registro (celular de 9 dígitos); uno que no cambió no se valida.
   - **Releer las membresías sin vaciar el carrito.** Tras guardar, `ControlAcceso.
     refrescarMembresias()` vuelve a leer `membresias` (misma consulta que al entrar) y reemplaza
     en su sitio la lista y la activa **sin pasar por `Cargando`**, para que el carrito vea la

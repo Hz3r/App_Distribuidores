@@ -29,6 +29,7 @@ void main() {
     WidgetTester tester, {
     PedidosRepositorioFijo? pedidos,
     String id = 'ped-1',
+    bool anterior = false,
   }) async {
     final repositorio =
         pedidos ?? PedidosRepositorioFijo(pedido: pedidoDePrueba());
@@ -36,7 +37,7 @@ void main() {
       tester,
       repositorio: CatalogoRepositorioFijo(catalogoDePrueba()),
       pedidosCreados: repositorio,
-      ubicacion: AppRutas.pedidoEnviado(id),
+      ubicacion: AppRutas.pedidoEnviado(id, anterior: anterior),
     );
     return (pedidos: repositorio, router: montado.router);
   }
@@ -60,6 +61,28 @@ void main() {
     expect(pedidos.llamadasPorId, [
       (distribuidorId: 'd1', clienteId: 'cn-d1', id: 'ped-1'),
     ]);
+  });
+
+  testWidgets('sin el parámetro, no avisa de un pedido anterior', (
+    tester,
+  ) async {
+    await montar(tester);
+
+    expect(find.textContaining('Tu pedido anterior'), findsNothing);
+  });
+
+  testWidgets('si era el pedido anterior, avisa que los cambios no se '
+      'incluyeron', (tester) async {
+    await montar(tester, anterior: true);
+
+    expect(
+      find.text(
+        'Tu pedido anterior sí se había enviado. Los cambios que hiciste '
+        'después no se incluyeron.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('¡Pedido enviado!'), findsOneWidget);
   });
 
   testWidgets('muestra la línea de tiempo del pedido', (tester) async {

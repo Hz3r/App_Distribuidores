@@ -338,7 +338,7 @@ void main() {
       final contenedor = ProviderScope.containerOf(
         tester.element(find.byType(PanelShell)),
       );
-      expect(contenedor.read(pedidoPorAbrirProvider), 'n');
+      expect(contenedor.read(pedidoPorAbrirProvider)?.id, 'n');
     });
 
     testWidgets('el pedido que registró uno mismo no se avisa', (tester) async {

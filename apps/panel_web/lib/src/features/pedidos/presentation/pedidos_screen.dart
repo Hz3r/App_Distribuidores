@@ -57,8 +57,8 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
     // Si se llegó desde el aviso de un pedido nuevo, se abre ese pedido.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final id = ref.read(pedidoPorAbrirProvider.notifier).tomar();
-      if (id != null) _mostrarNuevo(id);
+      final pedido = ref.read(pedidoPorAbrirProvider.notifier).tomar();
+      if (pedido != null) _mostrar(pedido.id, pedido.grupo);
     });
   }
 
@@ -83,13 +83,16 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
     setState(() => _buscado = '');
   }
 
-  /// Lleva a "Por confirmar", sin búsqueda, con [pedidoId] abierto.
-  void _mostrarNuevo(String pedidoId) {
+  /// Lleva a la etapa [grupo], sin búsqueda, con [pedidoId] abierto.
+  void _mostrar(
+    String pedidoId, [
+    GrupoPedidos grupo = GrupoPedidos.porConfirmar,
+  ]) {
     _temporizador?.cancel();
     _busqueda.clear();
     setState(() {
       _buscado = '';
-      _grupo = GrupoPedidos.porConfirmar;
+      _grupo = grupo;
       _seleccionadoId = pedidoId;
       _panelAbierto = true;
     });
@@ -99,7 +102,7 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
     final avisos = ScaffoldMessenger.maybeOf(context);
     final id = await NuevoPedidoDialogo.mostrar(context);
     if (id == null || !mounted) return;
-    _mostrarNuevo(id);
+    _mostrar(id);
     avisos?.showSnackBar(const SnackBar(content: Text('Pedido registrado.')));
   }
 
@@ -134,10 +137,10 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
   @override
   Widget build(BuildContext context) {
     // Pedido abierto desde el aviso mientras ya se estaba en esta pantalla.
-    ref.listen(pedidoPorAbrirProvider, (_, id) {
-      if (id == null) return;
+    ref.listen(pedidoPorAbrirProvider, (_, pedido) {
+      if (pedido == null) return;
       ref.read(pedidoPorAbrirProvider.notifier).tomar();
-      _mostrarNuevo(id);
+      _mostrar(pedido.id, pedido.grupo);
     });
 
     final conteo = ref.watch(conteoPedidosProvider);

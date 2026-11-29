@@ -1,14 +1,18 @@
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../config/rutas.dart';
 import '../../../config/tema_panel.dart';
 import '../../../shared/widgets/estados.dart';
 import '../../../shared/widgets/etiqueta.dart';
 import '../../../shared/widgets/pagina_panel.dart';
 import '../../../shared/widgets/tabla_panel.dart';
 import '../domain/acceso_cliente.dart';
+import '../../pedidos/presentation/pedidos_providers.dart';
 import '../domain/clientes_repositorio.dart';
+import '../domain/cuenta_cliente.dart';
 import 'cliente_formulario.dart';
 import 'clientes_providers.dart';
 import 'invitar_dialogo.dart';
@@ -27,6 +31,9 @@ class _ClientesScreenState extends ConsumerState<ClientesScreen> {
 
   /// Null = todos.
   AccesoCliente? _acceso;
+
+  /// Solo los que tienen pagos a crédito vencidos.
+  bool _soloVencidos = false;
 
   @override
   void dispose() {
@@ -63,6 +70,9 @@ class _ClientesScreenState extends ConsumerState<ClientesScreen> {
     final invitaciones =
         ref.watch(invitacionesProvider).value ?? const <Invitacion>[];
     final ahora = ref.watch(relojProvider)();
+    final deudas =
+        ref.watch(deudasClientesProvider).value ??
+        const <String, DeudaCliente>{};
     final clientes = consulta.value;
 
     final Widget cuerpo;
@@ -86,7 +96,7 @@ class _ClientesScreenState extends ConsumerState<ClientesScreen> {
         ),
       );
     } else {
-      cuerpo = _lista(clientes, personas, invitaciones, ahora);
+      cuerpo = _lista(clientes, personas, invitaciones, deudas, ahora);
     }
 
     return PaginaPanel(
@@ -112,6 +122,7 @@ class _ClientesScreenState extends ConsumerState<ClientesScreen> {
     List<ClienteNegocio> clientes,
     List<PersonaCliente> personas,
     List<Invitacion> invitaciones,
+    Map<String, DeudaCliente> deudas,
     DateTime ahora,
   ) {
     final accesos = {
@@ -127,9 +138,12 @@ class _ClientesScreenState extends ConsumerState<ClientesScreen> {
         accesos.values.where((a) => a == acceso).length;
 
     final acceso = _acceso;
+    final vencidos = deudas.values.where((d) => d.tieneVencido).length;
     final filtrados = [
       for (final c in filtrarClientes(clientes, _busqueda.text))
-        if (acceso == null || accesos[c.id] == acceso) c,
+        if ((acceso == null || accesos[c.id] == acceso) &&
+            (!_soloVencidos || (deudas[c.id]?.tieneVencido ?? false)))
+          c,
     ];
 
     return Column(
@@ -163,6 +177,18 @@ class _ClientesScreenState extends ConsumerState<ClientesScreen> {
                 selected: acceso == opcion,
                 onSelected: (_) => setState(() => _acceso = opcion),
               ),
+            // Se combina con los de arriba: por ejemplo, invitados que
+            // además deben.
+            FilterChip(
+              avatar: const Icon(
+                Icons.warning_amber_rounded,
+                size: 18,
+                color: ColoresPanel.peligro500,
+              ),
+              label: Text('Con deuda vencida ($vencidos)'),
+              selected: _soloVencidos,
+              onSelected: (valor) => setState(() => _soloVencidos = valor),
+            ),
           ],
         ),
         const SizedBox(height: 16),
@@ -176,6 +202,7 @@ class _ClientesScreenState extends ConsumerState<ClientesScreen> {
                     onPressed: () => setState(() {
                       _busqueda.clear();
                       _acceso = null;
+                      _soloVencidos = false;
                     }),
                     child: const Text('Quitar filtros'),
                   ),
@@ -185,6 +212,7 @@ class _ClientesScreenState extends ConsumerState<ClientesScreen> {
                     filtrados,
                     accesos,
                     personas,
+                    deudas,
                     amplia: limites.maxWidth >= 860,
                   ),
                 ),
@@ -196,7 +224,8 @@ class _ClientesScreenState extends ConsumerState<ClientesScreen> {
   Widget _tabla(
     List<ClienteNegocio> clientes,
     Map<String, AccesoCliente> accesos,
-    List<PersonaCliente> personas, {
+    List<PersonaCliente> personas,
+    Map<String, DeudaCliente> deudas, {
     required bool amplia,
   }) {
     return TablaPanel(
@@ -204,10 +233,15 @@ class _ClientesScreenState extends ConsumerState<ClientesScreen> {
         const ColumnaTabla('Negocio', flex: 3),
         if (amplia) const ColumnaTabla('Contacto', flex: 3),
         if (amplia) const ColumnaTabla('Pago', ancho: 150),
+        const ColumnaTabla('Debe', ancho: 150, aLaDerecha: true),
         const ColumnaTabla('En la app', ancho: 110),
         const ColumnaTabla('', ancho: 160, aLaDerecha: true),
       ],
       cantidadFilas: clientes.length,
+      // Tocar un cliente abre su ficha: pedidos, pagos y deuda.
+      alTocarFila: (indice) =>
+          GoRouter.maybeOf(context)
+              ?.go('${AppRutas.clientes}/${clientes[indice].id}'),
       celdasDeFila: (context, indice) {
         final cliente = clientes[indice];
         final acceso = accesos[cliente.id] ?? AccesoCliente.sinAcceso;
@@ -234,6 +268,7 @@ class _ClientesScreenState extends ConsumerState<ClientesScreen> {
               cliente.direccion,
             ),
           if (amplia) _CeldaPago(cliente),
+          _CeldaDeuda(deudas[cliente.id] ?? DeudaCliente.ninguna),
           Etiqueta(_singular(acceso), tono: _tono(acceso)),
           // Si no cabe (letra grande), se encoge en vez de salirse.
           FittedBox(
@@ -343,6 +378,46 @@ class _CeldaPago extends StatelessWidget {
     return _DosLineas(
       'Crédito ${limite.formatoSoles}',
       plazo == 1 ? 'Paga en 1 día' : 'Paga en $plazo días',
+    );
+  }
+}
+
+/// Lo que falta cobrarle y, si algo ya venció, cuánto.
+class _CeldaDeuda extends StatelessWidget {
+  const _CeldaDeuda(this.deuda);
+
+  final DeudaCliente deuda;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!deuda.tieneDeuda) {
+      return const Text(
+        '—',
+        textAlign: TextAlign.right,
+        style: TextStyle(color: ColoresPanel.neutro500),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          deuda.porCobrarCentimos.formatoSoles,
+          maxLines: 1,
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            color: ColoresPanel.neutro900,
+          ),
+        ),
+        if (deuda.tieneVencido)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Etiqueta(
+              'Vencido ${deuda.vencidoCentimos.formatoSoles}',
+              tono: TonoEtiqueta.peligro,
+            ),
+          ),
+      ],
     );
   }
 }

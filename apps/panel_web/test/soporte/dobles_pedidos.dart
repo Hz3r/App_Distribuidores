@@ -197,6 +197,39 @@ class PedidosDoble implements PedidosRepositorio {
       pagos[pedidoId] ?? const [];
 
   @override
+  Future<List<Pedido>> listarConSaldo(String distribuidorId) async {
+    if (fallarEn == 'listarConSaldo') throw ErrorPedidos(motivo);
+    return [
+      for (final p in pedidos)
+        if (p.estado != EstadoPedido.cancelado && p.saldoPendienteCentimos > 0)
+          p,
+    ];
+  }
+
+  @override
+  Future<List<Pedido>> listarPedidosDeCliente(String clienteId) async {
+    if (fallarEn == 'listarPedidosDeCliente') throw ErrorPedidos(motivo);
+    return [
+      for (final p in pedidos)
+        if (p.clienteId == clienteId) p,
+    ];
+  }
+
+  @override
+  Future<List<Pago>> listarPagosDeCliente(
+    String clienteId, {
+    int limite = 100,
+  }) async {
+    if (fallarEn == 'listarPagosDeCliente') throw ErrorPedidos(motivo);
+    final suyos = [
+      for (final lista in pagos.values)
+        for (final pago in lista)
+          if (pago.clienteId == clienteId) pago,
+    ]..sort((a, b) => b.creadoEn.compareTo(a.creadoEn));
+    return suyos.take(limite).toList();
+  }
+
+  @override
   Future<String> crearPedido(String distribuidorId, NuevoPedido nuevo) async {
     _anotar(
       'crearPedido',

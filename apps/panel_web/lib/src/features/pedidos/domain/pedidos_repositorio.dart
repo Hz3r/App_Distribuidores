@@ -138,6 +138,19 @@ abstract interface class PedidosRepositorio {
   /// Pagos de un pedido, anulados incluidos, del más antiguo al más nuevo.
   Future<List<Pago>> listarPagos(String pedidoId);
 
+  /// Pedidos no cancelados que tienen saldo por cobrar, **sin** líneas ni
+  /// eventos: de aquí sale lo que debe cada cliente.
+  Future<List<Pedido>> listarConSaldo(String distribuidorId);
+
+  /// Todos los pedidos de un cliente, cancelados incluidos, del más nuevo
+  /// al más antiguo y **sin** líneas ni eventos (para su ficha). Tope:
+  /// 10 000.
+  Future<List<Pedido>> listarPedidosDeCliente(String clienteId);
+
+  /// Los pagos más recientes de un cliente (hasta [limite]), anulados
+  /// incluidos, del más nuevo al más antiguo.
+  Future<List<Pago>> listarPagosDeCliente(String clienteId, {int limite = 100});
+
   /// `crear_pedido` a nombre del cliente. Devuelve el id del pedido.
   Future<String> crearPedido(String distribuidorId, NuevoPedido pedido);
 

@@ -154,6 +154,69 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
   }
 
   @override
+  Future<List<Pedido>> listarConSaldo(String distribuidorId) {
+    return _intentar(
+      () => _porPaginas(
+        (inicio, fin) => _cliente
+            .from('pedidos')
+            .select()
+            .eq('distribuidor_id', distribuidorId)
+            .neq('estado', 'cancelado')
+            .gt('saldo_pendiente_centimos', 0)
+            .order('creado_en', ascending: false)
+            .order('id', ascending: false)
+            .range(inicio, fin),
+      ),
+    );
+  }
+
+  @override
+  Future<List<Pedido>> listarPedidosDeCliente(String clienteId) {
+    return _intentar(
+      () => _porPaginas(
+        (inicio, fin) => _cliente
+            .from('pedidos')
+            .select()
+            .eq('cliente_id', clienteId)
+            .order('creado_en', ascending: false)
+            .order('id', ascending: false)
+            .range(inicio, fin),
+      ),
+    );
+  }
+
+  @override
+  Future<List<Pago>> listarPagosDeCliente(
+    String clienteId, {
+    int limite = 100,
+  }) {
+    return _intentar(() async {
+      final filas = await _cliente
+          .from('pagos')
+          .select()
+          .eq('cliente_id', clienteId)
+          .order('creado_en', ascending: false)
+          .limit(limite);
+      return filas.map(Pago.fromJson).toList();
+    });
+  }
+
+  /// Junta [consulta] por páginas de [_pagina] filas, hasta [_maximoPaginas]:
+  /// la API corta cada respuesta en 1000 filas.
+  Future<List<Pedido>> _porPaginas(
+    Future<List<Map<String, dynamic>>> Function(int inicio, int fin) consulta,
+  ) async {
+    final pedidos = <Pedido>[];
+    for (var pagina = 0; pagina < _maximoPaginas; pagina++) {
+      final inicio = pagina * _pagina;
+      final filas = await consulta(inicio, inicio + _pagina - 1);
+      pedidos.addAll(filas.map(Pedido.fromJson));
+      if (filas.length < _pagina) break;
+    }
+    return pedidos;
+  }
+
+  @override
   Future<String> crearPedido(String distribuidorId, NuevoPedido pedido) {
     return _intentar(() async {
       final id = await _cliente.rpc<String>(

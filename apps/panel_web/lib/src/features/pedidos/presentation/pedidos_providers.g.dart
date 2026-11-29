@@ -347,17 +347,17 @@ final class DetallePedidoFamily extends $Family
 }
 
 /// Pedido que hay que abrir al llegar a la pantalla Pedidos (por ejemplo,
-/// desde el aviso de un pedido nuevo).
+/// desde el aviso de un pedido nuevo o desde la ficha de un cliente).
 
 @ProviderFor(PedidoPorAbrir)
 final pedidoPorAbrirProvider = PedidoPorAbrirProvider._();
 
 /// Pedido que hay que abrir al llegar a la pantalla Pedidos (por ejemplo,
-/// desde el aviso de un pedido nuevo).
+/// desde el aviso de un pedido nuevo o desde la ficha de un cliente).
 final class PedidoPorAbrirProvider
-    extends $NotifierProvider<PedidoPorAbrir, String?> {
+    extends $NotifierProvider<PedidoPorAbrir, PedidoParaAbrir?> {
   /// Pedido que hay que abrir al llegar a la pantalla Pedidos (por ejemplo,
-  /// desde el aviso de un pedido nuevo).
+  /// desde el aviso de un pedido nuevo o desde la ficha de un cliente).
   PedidoPorAbrirProvider._()
     : super(
         from: null,
@@ -377,35 +377,248 @@ final class PedidoPorAbrirProvider
   PedidoPorAbrir create() => PedidoPorAbrir();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(String? value) {
+  Override overrideWithValue(PedidoParaAbrir? value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<String?>(value),
+      providerOverride: $SyncValueProvider<PedidoParaAbrir?>(value),
     );
   }
 }
 
-String _$pedidoPorAbrirHash() => r'819a8ddc96e3536a0c0af471326e17c8d6fc5edd';
+String _$pedidoPorAbrirHash() => r'd135e6a7243edd8c11055c1870120c3dda7f4b36';
 
 /// Pedido que hay que abrir al llegar a la pantalla Pedidos (por ejemplo,
-/// desde el aviso de un pedido nuevo).
+/// desde el aviso de un pedido nuevo o desde la ficha de un cliente).
 
-abstract class _$PedidoPorAbrir extends $Notifier<String?> {
-  String? build();
+abstract class _$PedidoPorAbrir extends $Notifier<PedidoParaAbrir?> {
+  PedidoParaAbrir? build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<String?, String?>;
+    final ref = this.ref as $Ref<PedidoParaAbrir?, PedidoParaAbrir?>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<String?, String?>,
-              String?,
+              AnyNotifier<PedidoParaAbrir?, PedidoParaAbrir?>,
+              PedidoParaAbrir?,
               Object?,
               Object?
             >;
     return element.handleCreate(ref, build);
   }
+}
+
+/// Lo que debe cada cliente del distribuidor activo (solo los que deben).
+
+@ProviderFor(deudasClientes)
+final deudasClientesProvider = DeudasClientesProvider._();
+
+/// Lo que debe cada cliente del distribuidor activo (solo los que deben).
+
+final class DeudasClientesProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<Map<String, DeudaCliente>>,
+          Map<String, DeudaCliente>,
+          FutureOr<Map<String, DeudaCliente>>
+        >
+    with
+        $FutureModifier<Map<String, DeudaCliente>>,
+        $FutureProvider<Map<String, DeudaCliente>> {
+  /// Lo que debe cada cliente del distribuidor activo (solo los que deben).
+  DeudasClientesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'deudasClientesProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$deudasClientesHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<Map<String, DeudaCliente>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<Map<String, DeudaCliente>> create(Ref ref) {
+    return deudasClientes(ref);
+  }
+}
+
+String _$deudasClientesHash() => r'f182c02c9911392b948af69511e6a1fdd3e358d8';
+
+/// Todos los pedidos de un cliente, para su ficha.
+
+@ProviderFor(pedidosDeCliente)
+final pedidosDeClienteProvider = PedidosDeClienteFamily._();
+
+/// Todos los pedidos de un cliente, para su ficha.
+
+final class PedidosDeClienteProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<Pedido>>,
+          List<Pedido>,
+          FutureOr<List<Pedido>>
+        >
+    with $FutureModifier<List<Pedido>>, $FutureProvider<List<Pedido>> {
+  /// Todos los pedidos de un cliente, para su ficha.
+  PedidosDeClienteProvider._({
+    required PedidosDeClienteFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'pedidosDeClienteProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$pedidosDeClienteHash();
+
+  @override
+  String toString() {
+    return r'pedidosDeClienteProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<List<Pedido>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<Pedido>> create(Ref ref) {
+    final argument = this.argument as String;
+    return pedidosDeCliente(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is PedidosDeClienteProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$pedidosDeClienteHash() => r'e3f4a6f7fdfe0e97a53b10f419171d458b1ab884';
+
+/// Todos los pedidos de un cliente, para su ficha.
+
+final class PedidosDeClienteFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<List<Pedido>>, String> {
+  PedidosDeClienteFamily._()
+    : super(
+        retry: null,
+        name: r'pedidosDeClienteProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Todos los pedidos de un cliente, para su ficha.
+
+  PedidosDeClienteProvider call(String clienteId) =>
+      PedidosDeClienteProvider._(argument: clienteId, from: this);
+
+  @override
+  String toString() => r'pedidosDeClienteProvider';
+}
+
+/// Los pagos más recientes de un cliente, para su ficha.
+
+@ProviderFor(pagosDeCliente)
+final pagosDeClienteProvider = PagosDeClienteFamily._();
+
+/// Los pagos más recientes de un cliente, para su ficha.
+
+final class PagosDeClienteProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<Pago>>,
+          List<Pago>,
+          FutureOr<List<Pago>>
+        >
+    with $FutureModifier<List<Pago>>, $FutureProvider<List<Pago>> {
+  /// Los pagos más recientes de un cliente, para su ficha.
+  PagosDeClienteProvider._({
+    required PagosDeClienteFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'pagosDeClienteProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$pagosDeClienteHash();
+
+  @override
+  String toString() {
+    return r'pagosDeClienteProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<List<Pago>> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<Pago>> create(Ref ref) {
+    final argument = this.argument as String;
+    return pagosDeCliente(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is PagosDeClienteProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$pagosDeClienteHash() => r'7bdb85004134ea8d826ca41305de0595dfd1418c';
+
+/// Los pagos más recientes de un cliente, para su ficha.
+
+final class PagosDeClienteFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<List<Pago>>, String> {
+  PagosDeClienteFamily._()
+    : super(
+        retry: null,
+        name: r'pagosDeClienteProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Los pagos más recientes de un cliente, para su ficha.
+
+  PagosDeClienteProvider call(String clienteId) =>
+      PagosDeClienteProvider._(argument: clienteId, from: this);
+
+  @override
+  String toString() => r'pagosDeClienteProvider';
 }
 
 /// Escucha en vivo los pedidos del distribuidor activo mientras haya
@@ -450,7 +663,7 @@ final class PedidosEnVivoProvider
   }
 }
 
-String _$pedidosEnVivoHash() => r'03a4a9b046a74c12f4e7413a071bf5985c0c68d6';
+String _$pedidosEnVivoHash() => r'985592630bceaa2d23acf331f229ffacb24c4f85';
 
 /// Escucha en vivo los pedidos del distribuidor activo mientras haya
 /// sesión: refresca lo que cambió y guarda el último pedido nuevo que llegó

@@ -223,12 +223,22 @@ class _LineaCredito extends StatelessWidget {
     final estilo = Theme.of(context).textTheme.bodyMedium;
     final disponible = this.disponible;
     if (disponible != null) {
-      return Text(
-        'Disponible ${disponible.formatoSoles}',
-        style: estilo?.copyWith(
-          color: insuficiente ? ColoresApp.error : ColoresApp.textoSuave,
-          fontWeight: FontWeight.w600,
-        ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Disponible ${disponible.formatoSoles}',
+            style: estilo?.copyWith(
+              color: insuficiente ? ColoresApp.error : ColoresApp.textoSuave,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (insuficiente)
+            Text(
+              'El total supera tu crédito disponible.',
+              style: estilo?.copyWith(color: ColoresApp.error),
+            ),
+        ],
       );
     }
     if (fallo) {

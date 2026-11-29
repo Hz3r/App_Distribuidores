@@ -33,8 +33,11 @@ abstract final class AppRutas {
   static String carritoDesdeDetalle(String id) =>
       '${detalleProducto(id)}/carrito';
   static const String carrito = '/carrito';
-  static const String checkout = '/checkout';
   static const String pedidos = '/pedidos';
+
+  /// "Pedido enviado": la confirmación tras crear el pedido [id]. Fuera de
+  /// la barra inferior, y declarada antes que `/pedidos/:id`.
+  static String pedidoEnviado(String id) => '$pedidos/enviado/$id';
   static const String perfil = '/perfil';
 
   /// Zona exclusiva del rol repartidor.

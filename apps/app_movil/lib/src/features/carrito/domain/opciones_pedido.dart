@@ -86,3 +86,16 @@ String? motivoBloqueo({
   }
   return null;
 }
+
+/// Las [opciones] tal como se envían y se muestran: si la bodega ya no tiene
+/// crédito habilitado, se pide al contado. La vista y el envío usan esta
+/// misma función para no discrepar.
+OpcionesPedido normalizarOpciones(
+  OpcionesPedido opciones, {
+  required bool creditoHabilitado,
+}) {
+  if (!creditoHabilitado && opciones.condicion == CondicionPago.credito) {
+    return opciones.copyWith(condicion: CondicionPago.contado);
+  }
+  return opciones;
+}

@@ -231,4 +231,33 @@ void main() {
       expect(motivo(credito: null), isNull);
     });
   });
+
+  group('normalizarOpciones', () {
+    const aCredito = OpcionesPedido(
+      condicion: CondicionPago.credito,
+      metodo: MetodoPago.transferencia,
+      nota: 'hola',
+    );
+
+    test('sin crédito habilitado pasa a contado y conserva el resto', () {
+      final normalizadas = normalizarOpciones(
+        aCredito,
+        creditoHabilitado: false,
+      );
+
+      expect(normalizadas.condicion, CondicionPago.contado);
+      expect(normalizadas.metodo, MetodoPago.transferencia);
+      expect(normalizadas.nota, 'hola');
+    });
+
+    test('con crédito habilitado no cambia nada', () {
+      expect(normalizarOpciones(aCredito, creditoHabilitado: true), aCredito);
+    });
+
+    test('al contado no cambia nada, haya o no crédito', () {
+      const contado = OpcionesPedido();
+      expect(normalizarOpciones(contado, creditoHabilitado: false), contado);
+      expect(normalizarOpciones(contado, creditoHabilitado: true), contado);
+    });
+  });
 }

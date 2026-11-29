@@ -48,7 +48,7 @@ final todasLasRutas = [
   detalle,
   carritoDelDetalle,
   AppRutas.carrito,
-  AppRutas.checkout,
+  AppRutas.pedidoEnviado('p1'),
   AppRutas.pedidos,
   AppRutas.perfil,
   AppRutas.repartidor,

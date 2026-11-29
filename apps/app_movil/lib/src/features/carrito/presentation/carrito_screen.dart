@@ -8,6 +8,7 @@ import '../../../shared/lectura_vigente.dart';
 import '../../../shared/tema_app.dart';
 import '../../catalogo/presentation/catalogo_providers.dart';
 import '../../catalogo/presentation/widgets/mensaje_estado.dart';
+import '../../pedidos/presentation/envio_pedido.dart';
 import '../../sesion/presentation/sesion_activa.dart';
 import '../domain/lineas_carrito.dart';
 import '../domain/opciones_pedido.dart';
@@ -62,7 +63,7 @@ class CarritoScreen extends ConsumerWidget {
         ],
       ),
     );
-    if (confirmado == true) {
+    if (confirmado == true && context.mounted) {
       ref.read(carritoActualProvider.notifier).vaciar();
     }
   }
@@ -122,8 +123,10 @@ class _Vista {
     required this.falloCredito,
   });
 
-  /// `null` mientras no hay un catálogo vigente.
+  /// El carrito cruzado con el catálogo vigente.
   final ResumenCarrito resumen;
+
+  /// Las opciones tal como se envían (ver [normalizarOpciones]).
   final OpcionesPedido opciones;
   final ClienteNegocio? bodega;
   final String? distribuidorId;
@@ -150,11 +153,11 @@ _Vista? _armarVista(WidgetRef ref) {
   final membresia = ref.watch(membresiaActivaProvider);
   final bodega = membresia?.clienteNegocio;
   final creditoHabilitado = bodega?.creditoHabilitado ?? false;
-  var opciones = ref.watch(opcionesPedidoActualesProvider);
-  // Si la bodega perdió el crédito, se pide al contado.
-  if (!creditoHabilitado && opciones.condicion == CondicionPago.credito) {
-    opciones = opciones.copyWith(condicion: CondicionPago.contado);
-  }
+  // Las mismas opciones que usa el envío: sin crédito, se pide al contado.
+  final opciones = normalizarOpciones(
+    ref.watch(opcionesPedidoActualesProvider),
+    creditoHabilitado: creditoHabilitado,
+  );
 
   final distribuidorId = membresia?.distribuidorId;
   final clienteId = membresia?.clienteNegocioId;
@@ -301,7 +304,9 @@ class _BarraConfirmar extends ConsumerWidget {
                 const SizedBox(height: 10),
               ],
               BotonConfirmarPedido(
-                motivoBloqueo: vista == null ? 'Cargando…' : vista.motivo,
+                motivoBloqueo: vista?.motivo,
+                cargando: vista == null,
+                totalCentimos: total,
               ),
             ],
           ),
@@ -333,37 +338,136 @@ class _FilaMonto extends StatelessWidget {
   }
 }
 
-/// "Confirmar pedido": habilitado solo sin [motivoBloqueo]; si lo hay, se
-/// muestra encima del botón.
+/// "Confirmar pedido": habilitado solo sin [motivoBloqueo], sin un envío en
+/// curso y con el carrito sin bloquear. Si hay motivo, se muestra encima del
+/// botón; también el aviso del último intento y, si no se pudo saber si el
+/// pedido se creó, "Comprobar de nuevo" en lugar de confirmar.
 ///
-/// Todavía no envía nada: conectar `crear_pedido` es la tarea siguiente.
-class BotonConfirmarPedido extends StatelessWidget {
-  const BotonConfirmarPedido({required this.motivoBloqueo, super.key});
+/// Al crearse el pedido navega a "Pedido enviado" (con `go`, para que atrás
+/// no vuelva al carrito).
+class BotonConfirmarPedido extends ConsumerWidget {
+  const BotonConfirmarPedido({
+    required this.motivoBloqueo,
+    required this.cargando,
+    required this.totalCentimos,
+    super.key,
+  });
 
   /// Por qué no se puede confirmar; `null` si se puede.
   final String? motivoBloqueo;
 
+  /// Todavía no hay un catálogo vigente: no hay nada que confirmar.
+  final bool cargando;
+
+  /// El total que la persona está viendo; el envío lo compara con el que
+  /// resulta de releer el catálogo.
+  final int totalCentimos;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final envio = ref.watch(envioPedidoProvider);
+    final bloqueado = ref.watch(carritoBloqueadoProvider);
+    final notifier = ref.read(envioPedidoProvider.notifier);
+    // Un aviso viejo no vale para un carrito distinto.
+    ref
+      ..listen(carritoActualProvider, (_, _) => notifier.descartarAviso())
+      ..listen(
+        opcionesPedidoActualesProvider,
+        (_, _) => notifier.descartarAviso(),
+      );
+
+    final textos = Theme.of(context).textTheme;
+    final aviso = envio.aviso;
     final motivo = motivoBloqueo;
+
+    Future<void> ir(Future<String?> Function() accion) async {
+      // Antes del `await`: aunque la pantalla ya no esté, el pedido existe y
+      // hay que llevar a su confirmación.
+      final router = GoRouter.of(context);
+      final id = await accion();
+      if (id != null) router.go(AppRutas.pedidoEnviado(id));
+    }
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (motivo != null) ...[
-          Text(
-            motivo,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: ColoresApp.error),
+        if (aviso != null) ...[
+          _Aviso(
+            texto: aviso,
+            alCerrar: envio.porComprobar ? null : notifier.descartarAviso,
           ),
           const SizedBox(height: 8),
         ],
-        FilledButton(
-          onPressed: motivo == null ? () {} : null,
-          child: const Text('Confirmar pedido'),
-        ),
+        if (cargando)
+          Text(
+            'Cargando…',
+            textAlign: TextAlign.center,
+            style: textos.bodyMedium?.copyWith(color: ColoresApp.textoSuave),
+          )
+        else if (motivo != null) ...[
+          Text(
+            motivo,
+            textAlign: TextAlign.center,
+            style: textos.bodyMedium?.copyWith(color: ColoresApp.error),
+          ),
+        ],
+        const SizedBox(height: 8),
+        if (envio.porComprobar)
+          FilledButton(
+            onPressed: envio.enviando ? null : () => ir(notifier.comprobar),
+            child: Text(envio.enviando ? 'Comprobando…' : 'Comprobar de nuevo'),
+          )
+        else
+          FilledButton(
+            onPressed: cargando || motivo != null || envio.enviando || bloqueado
+                ? null
+                : () => ir(
+                    () => notifier.confirmar(totalMostrado: totalCentimos),
+                  ),
+            child: Text(envio.enviando ? 'Enviando…' : 'Confirmar pedido'),
+          ),
       ],
+    );
+  }
+}
+
+/// El resultado del último intento de envío, con "cerrar" si se puede.
+class _Aviso extends StatelessWidget {
+  const _Aviso({required this.texto, required this.alCerrar});
+
+  final String texto;
+  final VoidCallback? alCerrar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+      decoration: BoxDecoration(
+        color: ColoresApp.fondoError,
+        borderRadius: BorderRadius.circular(radioApp),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                texto,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: ColoresApp.error),
+              ),
+            ),
+          ),
+          if (alCerrar != null)
+            IconButton(
+              tooltip: 'Cerrar aviso',
+              onPressed: alCerrar,
+              icon: const Icon(Icons.close, size: 20),
+              color: ColoresApp.error,
+            ),
+        ],
+      ),
     );
   }
 }

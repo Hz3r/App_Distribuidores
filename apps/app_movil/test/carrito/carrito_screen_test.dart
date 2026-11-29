@@ -1,12 +1,19 @@
+import 'dart:async';
+
 import 'package:app_movil/src/config/rutas.dart';
 import 'package:app_movil/src/features/carrito/presentation/carrito_providers.dart';
 import 'package:app_movil/src/features/carrito/presentation/carrito_screen.dart';
+import 'package:app_movil/src/features/carrito/presentation/widgets/tarjeta_entrega_pago.dart';
+import 'package:app_movil/src/shared/tema_app.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo.dart';
+import 'package:app_movil/src/features/pedidos/presentation/envio_pedido.dart';
 import 'package:app_movil/src/features/sesion/domain/acceso.dart';
 import 'package:core/core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../catalogo/fabricas.dart';
 import '../catalogo/montar_cliente.dart';
@@ -82,6 +89,7 @@ ControlAccesoFalso accesoDe({
 
 void main() {
   late ProviderContainer container;
+  late GoRouter router;
 
   /// Monta el carrito con [lineas] (presentación → cantidad) ya dentro.
   Future<void> montar(
@@ -89,13 +97,16 @@ void main() {
     Map<String, int> lineas = const {},
     ControlAccesoFalso? control,
     CreditoRepositorioFijo? credito,
+    PedidosRepositorioFijo? pedidos,
+    CatalogoRepositorioFijo? catalogos,
     String ubicacion = AppRutas.carrito,
   }) async {
     final montado = await montarCliente(
       tester,
-      repositorio: CatalogoRepositorioFijo(catalogoDelCarrito()),
+      repositorio: catalogos ?? CatalogoRepositorioFijo(catalogoDelCarrito()),
       control: control ?? accesoDe(),
       credito: credito,
+      pedidosCreados: pedidos,
       ubicacion: AppRutas.catalogo,
     );
     container = montado.container;
@@ -104,6 +115,7 @@ void main() {
           .read(carritoActualProvider.notifier)
           .agregar(id, n, disponible: 1000);
     });
+    router = montado.router;
     montado.router.go(ubicacion);
     await tester.pumpAndSettle();
   }
@@ -293,7 +305,18 @@ void main() {
 
     await tocar(tester, find.text('Crédito'));
 
-    expect(find.text('El total supera tu crédito disponible.'), findsOne);
+    // Bajo el selector y como motivo del botón.
+    expect(
+      find.text('El total supera tu crédito disponible.'),
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(TarjetaEntregaPago),
+        matching: find.text('El total supera tu crédito disponible.'),
+      ),
+      findsOneWidget,
+    );
     expect(botonConfirmar(tester).onPressed, isNull);
 
     await tocar(tester, find.text('Contado'));
@@ -435,7 +458,189 @@ void main() {
           .onPressed,
       isNull,
     );
+  });
+
+  testWidgets('con el carrito bloqueado, "Confirmar pedido" se deshabilita '
+      'aunque el carrito sea válido', (tester) async {
+    await montar(tester, lineas: {'p2-caja': 2});
+    expect(botonConfirmar(tester).onPressed, isNotNull);
+
+    container.read(carritoBloqueadoProvider.notifier).fijar(true);
+    await tester.pumpAndSettle();
+
     expect(botonConfirmar(tester).onPressed, isNull);
+  });
+
+  testWidgets('mientras carga el catálogo, "Cargando…" no se pinta como '
+      'error y el botón está deshabilitado', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: temaApp(),
+          home: const Scaffold(
+            body: BotonConfirmarPedido(
+              motivoBloqueo: null,
+              cargando: true,
+              totalCentimos: 0,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final texto = tester.widget<Text>(find.text('Cargando…'));
+    expect(texto.style?.color, isNot(ColoresApp.error));
+    expect(botonConfirmar(tester).onPressed, isNull);
+  });
+
+  group('confirmar pedido', () {
+    testWidgets('al tocar muestra "Enviando…" y deshabilita; al crear, '
+        'navega a "Pedido enviado" con el carrito vacío', (tester) async {
+      final pedidos = PedidosRepositorioFijo()
+        ..respuestaCrear = Completer<String>();
+      await montar(tester, lineas: {'p2-caja': 2}, pedidos: pedidos);
+
+      await tester.tap(find.text('Confirmar pedido'));
+      await tester.pump();
+
+      expect(find.text('Enviando…'), findsOneWidget);
+      expect(find.text('Confirmar pedido'), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Enviando…'),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      pedidos.respuestaCrear!.complete('ped-1');
+      await tester.pumpAndSettle();
+
+      expect(router.state.matchedLocation, AppRutas.pedidoEnviado('ped-1'));
+      expect(find.text('¡Pedido enviado!'), findsOneWidget);
+      expect(container.read(carritoActualProvider).lineas, 0);
+      expect(pedidos.llamadasCrear, hasLength(1));
+      expect(pedidos.llamadasCrear.single.items, [
+        (presentacionId: 'p2-caja', cantidad: 2),
+      ]);
+    });
+
+    testWidgets('un doble toque envía una sola vez', (tester) async {
+      final pedidos = PedidosRepositorioFijo()
+        ..respuestaCrear = Completer<String>();
+      await montar(tester, lineas: {'p2-caja': 1}, pedidos: pedidos);
+
+      await tester.tap(find.text('Confirmar pedido'));
+      await tester.pump();
+      await tester.tap(find.text('Enviando…'), warnIfMissed: false);
+      await tester.pump();
+      pedidos.respuestaCrear!.complete('ped-1');
+      await tester.pumpAndSettle();
+
+      expect(pedidos.llamadasCrear, hasLength(1));
+    });
+
+    testWidgets('un rechazo deja un aviso en la pantalla y el carrito '
+        'intacto; el aviso se puede cerrar', (tester) async {
+      final pedidos = PedidosRepositorioFijo()
+        ..errorCrear = PostgrestException(
+          message: 'Stock insuficiente de Cerveza Negra 330 ml.',
+          code: 'P0001',
+        );
+      await montar(tester, lineas: {'p2-caja': 2}, pedidos: pedidos);
+
+      await tester.tap(find.text('Confirmar pedido'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Stock insuficiente de Cerveza Negra 330 ml. Ajusta la cantidad.',
+        ),
+        findsOneWidget,
+      );
+      expect(router.state.matchedLocation, AppRutas.carrito);
+      expect(cantidadDe('p2-caja'), 2);
+      expect(botonConfirmar(tester).onPressed, isNotNull);
+
+      await tester.tap(find.byTooltip('Cerrar aviso'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Stock insuficiente'), findsNothing);
+    });
+
+    testWidgets('el aviso se quita al cambiar el carrito', (tester) async {
+      final pedidos = PedidosRepositorioFijo()..errorCrear = Exception('x');
+      await montar(tester, lineas: {'p2-caja': 2}, pedidos: pedidos);
+      await tester.tap(find.text('Confirmar pedido'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'No se pudo enviar el pedido. Revisa tu conexión e inténtalo de nuevo.',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(enLinea('p2-caja', find.byTooltip('Sumar uno')));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Revisa tu conexión'), findsNothing);
+    });
+
+    testWidgets('si no se puede comprobar el pedido: carrito bloqueado y '
+        '"Comprobar de nuevo"', (tester) async {
+      final pedidos = PedidosRepositorioFijo()
+        ..errorCrear = Exception('socket')
+        ..errorIdPorClave = Exception('sin red');
+      await montar(tester, lineas: {'p2-caja': 2}, pedidos: pedidos);
+
+      await tester.tap(find.text('Confirmar pedido'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('No pudimos comprobar si tu pedido se envió.'),
+        findsOneWidget,
+      );
+      expect(find.text('Comprobar de nuevo'), findsOneWidget);
+      expect(find.text('Confirmar pedido'), findsNothing);
+      expect(container.read(carritoBloqueadoProvider), isTrue);
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Vaciar'))
+            .onPressed,
+        isNull,
+      );
+
+      pedidos
+        ..errorIdPorClave = null
+        ..idExistente = 'ped-9';
+      await tester.tap(find.text('Comprobar de nuevo'));
+      await tester.pumpAndSettle();
+
+      expect(router.state.matchedLocation, AppRutas.pedidoEnviado('ped-9'));
+      expect(container.read(carritoActualProvider).lineas, 0);
+      expect(pedidos.llamadasCrear, hasLength(1));
+    });
+
+    testWidgets('"Comprobar de nuevo" se deshabilita mientras comprueba', (
+      tester,
+    ) async {
+      final pedidos = PedidosRepositorioFijo()
+        ..errorCrear = Exception('socket')
+        ..errorIdPorClave = Exception('sin red');
+      await montar(tester, lineas: {'p2-caja': 1}, pedidos: pedidos);
+      await tester.tap(find.text('Confirmar pedido'));
+      await tester.pumpAndSettle();
+
+      expect(container.read(envioPedidoProvider).porComprobar, isTrue);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Comprobar de nuevo'),
+            )
+            .onPressed,
+        isNotNull,
+      );
+    });
   });
 
   testWidgets('el carrito abierto desde el detalle usa la misma pantalla', (

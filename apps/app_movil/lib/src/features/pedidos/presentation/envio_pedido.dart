@@ -1,0 +1,252 @@
+import 'package:core/core.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../carrito/domain/lineas_carrito.dart';
+import '../../carrito/domain/opciones_pedido.dart';
+import '../../carrito/presentation/carrito_providers.dart';
+import '../../catalogo/domain/catalogo.dart';
+import '../../catalogo/presentation/catalogo_providers.dart';
+import '../../sesion/presentation/sesion_activa.dart';
+import '../domain/clave_idempotencia.dart';
+import '../domain/fallo_envio.dart';
+import 'pedidos_providers.dart';
+
+part 'envio_pedido.g.dart';
+
+/// En qué va el envío del pedido.
+class EstadoEnvio {
+  const EstadoEnvio({
+    this.enviando = false,
+    this.porComprobar = false,
+    this.aviso,
+  });
+
+  /// Hay una llamada en curso: no se puede confirmar otra vez.
+  final bool enviando;
+
+  /// No se pudo saber si el pedido se creó: el carrito sigue bloqueado hasta
+  /// poder comprobarlo.
+  final bool porComprobar;
+
+  /// Qué pasó con el último intento, para decírselo a la persona; `null` si
+  /// no hay nada que decir.
+  final String? aviso;
+}
+
+const _avisoProductos = 'Algunos productos cambiaron. Revisa tu carrito.';
+const _avisoSinComprobar = 'No pudimos comprobar si tu pedido se envió.';
+
+/// Envía el carrito como pedido con `crear_pedido`, sin crear nunca dos:
+/// ignora una confirmación mientras hay otra en curso, reutiliza la clave de
+/// idempotencia en los reintentos y, si no sabe si el pedido llegó, lo busca
+/// por su clave antes de dejar editar el carrito.
+///
+/// Se reinicia al cambiar la membresía activa. Todo lo que ocurre después de
+/// un `await` comprueba que la membresía siga siendo la misma; si cambió, no
+/// toca el estado ni el carrito (ya son de otra bodega).
+@Riverpod(keepAlive: true)
+class EnvioPedido extends _$EnvioPedido {
+  /// Clave del intento de compra en curso y la huella del contenido con que
+  /// se creó. `null` hasta el primer envío y tras un éxito.
+  String? _clave;
+  String? _huella;
+
+  @override
+  EstadoEnvio build() {
+    ref.watch(membresiaActivaProvider.select((m) => m?.id));
+    _clave = null;
+    _huella = null;
+    return const EstadoEnvio();
+  }
+
+  /// Quita el aviso de la pantalla.
+  void descartarAviso() {
+    if (state.aviso == null) return;
+    state = EstadoEnvio(
+      enviando: state.enviando,
+      porComprobar: state.porComprobar,
+    );
+  }
+
+  /// Confirma el carrito. [totalMostrado] es el total que la persona vio al
+  /// tocar. Devuelve el id del pedido si se creó; `null` si no (el motivo
+  /// queda en [EstadoEnvio.aviso]) o si no hizo nada.
+  Future<String?> confirmar({required int totalMostrado}) async {
+    if (state.enviando || state.porComprobar) return null;
+    final membresia = ref.read(membresiaActivaProvider);
+    final idMembresia = membresia?.id;
+    final distribuidorId = membresia?.distribuidorId;
+    final bodega = membresia?.clienteNegocio;
+    if (idMembresia == null || distribuidorId == null || bodega == null) {
+      return null;
+    }
+    bool vigente() => ref.read(membresiaActivaProvider)?.id == idMembresia;
+
+    state = const EstadoEnvio(enviando: true);
+    ref.read(carritoBloqueadoProvider.notifier).fijar(true);
+
+    final carrito = ref.read(carritoActualProvider);
+    final opciones = normalizarOpciones(
+      ref.read(opcionesPedidoActualesProvider),
+      creditoHabilitado: bodega.creditoHabilitado,
+    );
+
+    // Con los precios y el stock de ahora, no con los de cuando se abrió el
+    // carrito.
+    final Catalogo catalogo;
+    try {
+      catalogo = await ref.refresh(catalogoProvider.future);
+    } catch (_) {
+      if (!vigente()) return null;
+      return _noEnviado(mensajeSinConexion);
+    }
+    if (!vigente()) return null;
+
+    final resumen = resumirCarrito(catalogo, carrito);
+    if (resumen.tieneProblemas) return _noEnviado(_avisoProductos);
+
+    int? disponible;
+    if (opciones.condicion == CondicionPago.credito &&
+        bodega.creditoHabilitado) {
+      try {
+        final deuda = await ref.read(
+          deudaCreditoProvider(distribuidorId, bodega.id).future,
+        );
+        disponible = creditoDisponible(bodega: bodega, deudaCentimos: deuda);
+      } catch (_) {
+        disponible = null;
+      }
+      if (!vigente()) return null;
+    }
+    final motivo = motivoBloqueo(
+      resumen: resumen,
+      opciones: opciones,
+      bodega: bodega,
+      creditoDisponible: disponible,
+    );
+    if (motivo != null) return _noEnviado(motivo);
+
+    if (resumen.totalCentimos != totalMostrado) {
+      return _noEnviado(
+        'Los precios cambiaron. El total ahora es '
+        '${resumen.totalCentimos.formatoSoles}. Confirma de nuevo.',
+      );
+    }
+
+    final huella = huellaIntento(carrito, opciones);
+    if (_clave == null || _huella != huella) {
+      _clave = nuevaClaveIdempotencia();
+      _huella = huella;
+    }
+    final clave = _clave!;
+
+    final String id;
+    try {
+      id = await ref
+          .read(pedidosRepositorioProvider)
+          .crear(
+            distribuidorId: distribuidorId,
+            items: [
+              for (final MapEntry(key: presentacionId, value: cantidad)
+                  in carrito.cantidades.entries)
+                (presentacionId: presentacionId, cantidad: cantidad),
+            ],
+            claveIdempotencia: clave,
+            despacho: opciones.despacho,
+            condicion: opciones.condicion,
+            metodo: opciones.metodo,
+            nota: opciones.nota.trim().isEmpty ? null : opciones.nota.trim(),
+          );
+    } catch (e) {
+      if (!vigente()) return null;
+      final fallo = clasificarFallo(e);
+      if (fallo.tipo == TipoFallo.ambiguo) {
+        return _buscarPorClave(
+          idMembresia: idMembresia,
+          distribuidorId: distribuidorId,
+          clienteId: bodega.id,
+          clave: clave,
+        );
+      }
+      if (fallo.tipo case TipoFallo.stock || TipoFallo.noDisponible) {
+        ref.invalidate(catalogoProvider);
+      }
+      return _noEnviado(fallo.mensaje);
+    }
+    if (!vigente()) return null;
+    return _exito(id);
+  }
+
+  /// Repite solo la búsqueda del pedido por su clave, cuando una anterior no
+  /// pudo hacerse. Devuelve el id si el pedido existía.
+  Future<String?> comprobar() async {
+    final clave = _clave;
+    if (!state.porComprobar || state.enviando || clave == null) return null;
+    final membresia = ref.read(membresiaActivaProvider);
+    final idMembresia = membresia?.id;
+    final distribuidorId = membresia?.distribuidorId;
+    final clienteId = membresia?.clienteNegocioId;
+    if (idMembresia == null || distribuidorId == null || clienteId == null) {
+      return null;
+    }
+    state = EstadoEnvio(enviando: true, porComprobar: true, aviso: state.aviso);
+    return _buscarPorClave(
+      idMembresia: idMembresia,
+      distribuidorId: distribuidorId,
+      clienteId: clienteId,
+      clave: clave,
+    );
+  }
+
+  /// Busca el pedido con [clave]. Con id, es un éxito; sin pedido, nada se
+  /// envió; si la búsqueda falla, queda por comprobar.
+  Future<String?> _buscarPorClave({
+    required String idMembresia,
+    required String distribuidorId,
+    required String clienteId,
+    required String clave,
+  }) async {
+    bool vigente() => ref.read(membresiaActivaProvider)?.id == idMembresia;
+    final String? id;
+    try {
+      id = await ref
+          .read(pedidosRepositorioProvider)
+          .idPorClave(
+            distribuidorId: distribuidorId,
+            clienteId: clienteId,
+            claveIdempotencia: clave,
+          );
+    } catch (_) {
+      if (!vigente()) return null;
+      state = const EstadoEnvio(porComprobar: true, aviso: _avisoSinComprobar);
+      return null;
+    }
+    if (!vigente()) return null;
+    if (id != null) return _exito(id);
+    return _noEnviado(mensajeSinConexion);
+  }
+
+  /// No se creó nada: deja el [aviso], desbloquea el carrito y conserva la
+  /// clave para un reintento.
+  String? _noEnviado(String aviso) {
+    state = EstadoEnvio(aviso: aviso);
+    ref.read(carritoBloqueadoProvider.notifier).fijar(false);
+    return null;
+  }
+
+  /// El pedido [id] existe: desbloquea primero (un carrito bloqueado ignora
+  /// los cambios) y después vacía el carrito y reinicia las opciones.
+  String _exito(String id) {
+    _clave = null;
+    _huella = null;
+    state = const EstadoEnvio();
+    ref.read(carritoBloqueadoProvider.notifier).fijar(false);
+    ref.read(carritoActualProvider.notifier).vaciar();
+    ref
+        .read(opcionesPedidoActualesProvider.notifier)
+        .fijar(const OpcionesPedido());
+    invalidarTrasPedido(ref);
+    return id;
+  }
+}

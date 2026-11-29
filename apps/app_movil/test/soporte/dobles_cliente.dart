@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:app_movil/src/features/carrito/domain/credito_repositorio.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo_repositorio.dart';
 import 'package:app_movil/src/features/inicio/domain/pedidos_resumen_repositorio.dart';
+import 'package:app_movil/src/features/pedidos/domain/pedidos_repositorio.dart';
 import 'package:core/core.dart';
 
 /// Dobles de los repositorios de la zona de la bodega (catálogo y pedidos
@@ -111,5 +114,97 @@ class CreditoRepositorioFijo implements CreditoRepositorio {
     final fallo = error;
     if (fallo != null) throw fallo;
     return deudaCentimos;
+  }
+}
+
+/// Lo que recibió `crear` en una llamada.
+typedef LlamadaCrear = ({
+  String distribuidorId,
+  List<ItemPedido> items,
+  String clave,
+  DespachoPedido despacho,
+  CondicionPago condicion,
+  MetodoPago metodo,
+  String? nota,
+});
+
+/// Doble de [PedidosRepositorio]. `crear` devuelve [idCreado]; si [errorCrear]
+/// no es null lo lanza; si [respuestaCrear] no es null, queda pendiente hasta
+/// que la prueba lo complete. `idPorClave` devuelve [idExistente] o lanza
+/// [errorIdPorClave]. `porId` devuelve [pedido] o lanza [errorPorId]. Anota
+/// cada llamada.
+class PedidosRepositorioFijo implements PedidosRepositorio {
+  PedidosRepositorioFijo({this.pedido});
+
+  String idCreado = 'ped-1';
+  Object? errorCrear;
+  Completer<String>? respuestaCrear;
+  String? idExistente;
+  Object? errorIdPorClave;
+  Pedido? pedido;
+  Object? errorPorId;
+
+  final llamadasCrear = <LlamadaCrear>[];
+  final llamadasIdPorClave =
+      <({String distribuidorId, String clienteId, String clave})>[];
+  final llamadasPorId =
+      <({String distribuidorId, String clienteId, String id})>[];
+
+  @override
+  Future<String> crear({
+    required String distribuidorId,
+    required List<ItemPedido> items,
+    required String claveIdempotencia,
+    required DespachoPedido despacho,
+    required CondicionPago condicion,
+    required MetodoPago metodo,
+    String? nota,
+  }) {
+    llamadasCrear.add((
+      distribuidorId: distribuidorId,
+      items: items,
+      clave: claveIdempotencia,
+      despacho: despacho,
+      condicion: condicion,
+      metodo: metodo,
+      nota: nota,
+    ));
+    final pendiente = respuestaCrear;
+    if (pendiente != null) return pendiente.future;
+    final fallo = errorCrear;
+    if (fallo != null) return Future.error(fallo);
+    return Future.value(idCreado);
+  }
+
+  @override
+  Future<String?> idPorClave({
+    required String distribuidorId,
+    required String clienteId,
+    required String claveIdempotencia,
+  }) async {
+    llamadasIdPorClave.add((
+      distribuidorId: distribuidorId,
+      clienteId: clienteId,
+      clave: claveIdempotencia,
+    ));
+    final fallo = errorIdPorClave;
+    if (fallo != null) throw fallo;
+    return idExistente;
+  }
+
+  @override
+  Future<Pedido?> porId({
+    required String distribuidorId,
+    required String clienteId,
+    required String id,
+  }) async {
+    llamadasPorId.add((
+      distribuidorId: distribuidorId,
+      clienteId: clienteId,
+      id: id,
+    ));
+    final fallo = errorPorId;
+    if (fallo != null) throw fallo;
+    return pedido;
   }
 }

@@ -59,6 +59,12 @@ String _$tiempoEsperaEnvioHash() => r'eb04cd2f5dbf57a27a28e5498a0586d6a37c195f';
 /// idempotencia en los reintentos y, si no sabe si el pedido llegó, lo busca
 /// por su clave antes de dejar editar el carrito.
 ///
+/// Límite conocido: `.timeout` no cancela la petición. Si `crear_pedido`
+/// llega a la base después de la última búsqueda por clave, la app no puede
+/// detectarlo; cerrar esa ventana exige un cambio en la base de datos. Se
+/// acepta: la ventana es pequeña y el carrito queda bloqueado mientras no se
+/// sabe (ver [_clavePendiente]).
+///
 /// Se reinicia al cambiar la membresía activa. Todo lo que ocurre después de
 /// un `await` comprueba que no haya habido un reinicio (la [_generacion]
 /// sigue siendo la misma, aunque se haya vuelto a la misma membresía) y que
@@ -72,6 +78,12 @@ final envioPedidoProvider = EnvioPedidoProvider._();
 /// idempotencia en los reintentos y, si no sabe si el pedido llegó, lo busca
 /// por su clave antes de dejar editar el carrito.
 ///
+/// Límite conocido: `.timeout` no cancela la petición. Si `crear_pedido`
+/// llega a la base después de la última búsqueda por clave, la app no puede
+/// detectarlo; cerrar esa ventana exige un cambio en la base de datos. Se
+/// acepta: la ventana es pequeña y el carrito queda bloqueado mientras no se
+/// sabe (ver [_clavePendiente]).
+///
 /// Se reinicia al cambiar la membresía activa. Todo lo que ocurre después de
 /// un `await` comprueba que no haya habido un reinicio (la [_generacion]
 /// sigue siendo la misma, aunque se haya vuelto a la misma membresía) y que
@@ -82,6 +94,12 @@ final class EnvioPedidoProvider
   /// ignora una confirmación mientras hay otra en curso, reutiliza la clave de
   /// idempotencia en los reintentos y, si no sabe si el pedido llegó, lo busca
   /// por su clave antes de dejar editar el carrito.
+  ///
+  /// Límite conocido: `.timeout` no cancela la petición. Si `crear_pedido`
+  /// llega a la base después de la última búsqueda por clave, la app no puede
+  /// detectarlo; cerrar esa ventana exige un cambio en la base de datos. Se
+  /// acepta: la ventana es pequeña y el carrito queda bloqueado mientras no se
+  /// sabe (ver [_clavePendiente]).
   ///
   /// Se reinicia al cambiar la membresía activa. Todo lo que ocurre después de
   /// un `await` comprueba que no haya habido un reinicio (la [_generacion]
@@ -114,12 +132,18 @@ final class EnvioPedidoProvider
   }
 }
 
-String _$envioPedidoHash() => r'f98752f465f687008dc01835dd5476a859ae8083';
+String _$envioPedidoHash() => r'c7f8e4d29f3bb1a4137cb0d41551982496acbf2e';
 
 /// Envía el carrito como pedido con `crear_pedido`, sin crear nunca dos:
 /// ignora una confirmación mientras hay otra en curso, reutiliza la clave de
 /// idempotencia en los reintentos y, si no sabe si el pedido llegó, lo busca
 /// por su clave antes de dejar editar el carrito.
+///
+/// Límite conocido: `.timeout` no cancela la petición. Si `crear_pedido`
+/// llega a la base después de la última búsqueda por clave, la app no puede
+/// detectarlo; cerrar esa ventana exige un cambio en la base de datos. Se
+/// acepta: la ventana es pequeña y el carrito queda bloqueado mientras no se
+/// sabe (ver [_clavePendiente]).
 ///
 /// Se reinicia al cambiar la membresía activa. Todo lo que ocurre después de
 /// un `await` comprueba que no haya habido un reinicio (la [_generacion]

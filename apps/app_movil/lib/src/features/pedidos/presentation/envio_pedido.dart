@@ -38,6 +38,9 @@ class EstadoEnvio {
 
 const _avisoProductos = 'Algunos productos cambiaron. Revisa tu carrito.';
 const _avisoSinComprobar = 'No pudimos comprobar si tu pedido se envió.';
+const _avisoTardo =
+    'Tu pedido tardó demasiado en responder. Comprueba de nuevo en unos '
+    'segundos.';
 
 /// Cuánto espera el envío a la relectura del catálogo, a `crear_pedido` y a
 /// la búsqueda por clave antes de darlas por perdidas.
@@ -52,6 +55,12 @@ Duration tiempoEsperaEnvio(Ref ref) => tiempoEsperaEnvioPorDefecto;
 /// idempotencia en los reintentos y, si no sabe si el pedido llegó, lo busca
 /// por su clave antes de dejar editar el carrito.
 ///
+/// Límite conocido: `.timeout` no cancela la petición. Si `crear_pedido`
+/// llega a la base después de la última búsqueda por clave, la app no puede
+/// detectarlo; cerrar esa ventana exige un cambio en la base de datos. Se
+/// acepta: la ventana es pequeña y el carrito queda bloqueado mientras no se
+/// sabe (ver [_clavePendiente]).
+///
 /// Se reinicia al cambiar la membresía activa. Todo lo que ocurre después de
 /// un `await` comprueba que no haya habido un reinicio (la [_generacion]
 /// sigue siendo la misma, aunque se haya vuelto a la misma membresía) y que
@@ -62,6 +71,13 @@ class EnvioPedido extends _$EnvioPedido {
   /// se creó. `null` hasta el primer envío y tras un éxito.
   String? _clave;
   String? _huella;
+
+  /// Clave de un envío cuyo resultado no se pudo descartar: la búsqueda por
+  /// clave no lo encontró (la petición pudo seguir en camino) o no se pudo
+  /// hacer. Antes de usar otra clave se vuelve a buscar. Se limpia en el
+  /// éxito, ante un rechazo definitivo de la base para esa clave y al
+  /// reiniciar.
+  String? _clavePendiente;
 
   /// Cuenta los reinicios de [build]: una continuación de antes de un
   /// reinicio no vale aunque la membresía haya vuelto a ser la misma.
@@ -79,6 +95,7 @@ class EnvioPedido extends _$EnvioPedido {
     );
     _clave = null;
     _huella = null;
+    _clavePendiente = null;
     return const EstadoEnvio();
   }
 
@@ -167,6 +184,32 @@ class EnvioPedido extends _$EnvioPedido {
 
     final huella = huellaIntento(carrito, opciones);
     if (_clave == null || _huella != huella) {
+      // Otra clave: antes hay que saber que el intento anterior, cuyo
+      // resultado no se descartó, no llegó a crearse.
+      final pendiente = _clavePendiente;
+      if (pendiente != null) {
+        final String? existente;
+        try {
+          existente = await ref
+              .read(pedidosRepositorioProvider)
+              .idPorClave(
+                distribuidorId: distribuidorId,
+                clienteId: bodega.id,
+                claveIdempotencia: pendiente,
+              )
+              .timeout(espera);
+        } catch (_) {
+          if (!vigente()) return null;
+          state = const EstadoEnvio(
+            porComprobar: true,
+            aviso: _avisoSinComprobar,
+          );
+          return null;
+        }
+        if (!vigente()) return null;
+        if (existente != null) return _exito(existente);
+        _clavePendiente = null;
+      }
       _clave = nuevaClaveIdempotencia();
       _huella = huella;
     }
@@ -200,8 +243,11 @@ class EnvioPedido extends _$EnvioPedido {
           distribuidorId: distribuidorId,
           clienteId: bodega.id,
           clave: clave,
+          tardo: e is TimeoutException,
         );
       }
+      // La base respondió: ese pedido no existe.
+      if (_clavePendiente == clave) _clavePendiente = null;
       if (fallo.tipo case TipoFallo.stock || TipoFallo.noDisponible) {
         ref.invalidate(catalogoProvider);
       }
@@ -214,7 +260,7 @@ class EnvioPedido extends _$EnvioPedido {
   /// Repite solo la búsqueda del pedido por su clave, cuando una anterior no
   /// pudo hacerse. Devuelve el id si el pedido existía.
   Future<String?> comprobar() async {
-    final clave = _clave;
+    final clave = _clavePendiente;
     if (!state.porComprobar || state.enviando || clave == null) return null;
     final membresia = ref.read(membresiaActivaProvider);
     final idMembresia = membresia?.id;
@@ -233,14 +279,18 @@ class EnvioPedido extends _$EnvioPedido {
     );
   }
 
-  /// Busca el pedido con [clave]. Con id, es un éxito; sin pedido, nada se
-  /// envió; si la búsqueda falla, queda por comprobar.
+  /// Busca el pedido con [clave]. Con id, es un éxito; si la búsqueda falla,
+  /// queda por comprobar. Sin pedido, [clave] queda como pendiente (la
+  /// petición pudo seguir en camino) y se desbloquea el carrito, salvo si
+  /// [tardo] (la petición de crear no respondió a tiempo): entonces sigue por
+  /// comprobar hasta que la persona lo pida otra vez.
   Future<String?> _buscarPorClave({
     required String idMembresia,
     required int generacion,
     required String distribuidorId,
     required String clienteId,
     required String clave,
+    bool tardo = false,
   }) async {
     bool vigente() => _sigueVigente(generacion, idMembresia);
     final espera = ref.read(tiempoEsperaEnvioProvider);
@@ -256,11 +306,17 @@ class EnvioPedido extends _$EnvioPedido {
           .timeout(espera);
     } catch (_) {
       if (!vigente()) return null;
+      _clavePendiente = clave;
       state = const EstadoEnvio(porComprobar: true, aviso: _avisoSinComprobar);
       return null;
     }
     if (!vigente()) return null;
     if (id != null) return _exito(id);
+    _clavePendiente = clave;
+    if (tardo) {
+      state = const EstadoEnvio(porComprobar: true, aviso: _avisoTardo);
+      return null;
+    }
     return _noEnviado(mensajeSinConexion);
   }
 
@@ -277,6 +333,7 @@ class EnvioPedido extends _$EnvioPedido {
   String _exito(String id) {
     _clave = null;
     _huella = null;
+    _clavePendiente = null;
     state = const EstadoEnvio();
     ref.read(carritoBloqueadoProvider.notifier).fijar(false);
     ref.read(carritoActualProvider.notifier).vaciar();

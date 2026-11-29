@@ -502,6 +502,51 @@ void main() {
       expect(pedidos.llamadasCrear[1].clave, pedidos.llamadasCrear[0].clave);
     });
 
+    test(
+      'ambiguo sin pedido: con el carrito igual, reutiliza la clave sin '
+      'buscar de nuevo; con el carrito editado, busca antes la clave vieja',
+      () async {
+        await envio().confirmar(totalMostrado: 4500);
+        expect(pedidos.llamadasIdPorClave, hasLength(1));
+
+        // Mismo carrito: la base cubre la idempotencia.
+        await envio().confirmar(totalMostrado: 4500);
+        expect(pedidos.llamadasCrear[1].clave, pedidos.llamadasCrear[0].clave);
+        // Solo la búsqueda posterior a este nuevo fallo ambiguo.
+        expect(pedidos.llamadasIdPorClave, hasLength(2));
+
+        // Carrito editado: primero la clave vieja, después otra clave.
+        agregar('p2-caja', 1);
+        pedidos.errorCrear = null;
+        expect(await envio().confirmar(totalMostrado: 9000), 'ped-1');
+
+        expect(pedidos.llamadasIdPorClave, hasLength(3));
+        expect(
+          pedidos.llamadasIdPorClave[2].clave,
+          pedidos.llamadasCrear[0].clave,
+        );
+        expect(pedidos.llamadasCrear, hasLength(3));
+        expect(
+          pedidos.llamadasCrear[2].clave,
+          isNot(pedidos.llamadasCrear[0].clave),
+        );
+      },
+    );
+
+    test('un rechazo definitivo de la base para esa clave limpia la clave '
+        'pendiente', () async {
+      await envio().confirmar(totalMostrado: 4500);
+      pedidos.errorCrear = error('22023');
+      await envio().confirmar(totalMostrado: 4500);
+      final busquedas = pedidos.llamadasIdPorClave.length;
+
+      agregar('p2-caja', 1);
+      pedidos.errorCrear = null;
+      await envio().confirmar(totalMostrado: 9000);
+
+      expect(pedidos.llamadasIdPorClave, hasLength(busquedas));
+    });
+
     test('si no se puede comprobar: queda por comprobar y bloqueado', () async {
       pedidos.errorIdPorClave = Exception('sin red');
 
@@ -638,6 +683,30 @@ void main() {
       },
     );
 
+    test('cambiar de identidad limpia la clave pendiente: la sesión nueva '
+        'no busca la clave de la anterior', () async {
+      final original = bodega();
+      agregar('p2-caja', 1);
+      pedidos.errorCrear = Exception('socket');
+      await envio().confirmar(totalMostrado: 4500);
+      expect(pedidos.llamadasIdPorClave, hasLength(1));
+
+      control.fijar(ConAcceso(membresias: [original, b2], activa: b2));
+      await Future<void>.delayed(Duration.zero);
+      control.fijar(ConAcceso(membresias: [original, b2], activa: original));
+      await Future<void>.delayed(Duration.zero);
+
+      // Sesión nueva: un rechazo, luego otro carrito.
+      agregar('p2-caja', 1);
+      pedidos.errorCrear = error('22023');
+      await envio().confirmar(totalMostrado: 4500);
+      agregar('p2-caja', 1);
+      pedidos.errorCrear = null;
+      expect(await envio().confirmar(totalMostrado: 9000), 'ped-1');
+
+      expect(pedidos.llamadasIdPorClave, hasLength(1));
+    });
+
     test('el estado del envío se reinicia al cambiar de membresía', () async {
       agregar('p2-caja', 1);
       pedidos.errorCrear = Exception('socket');
@@ -760,11 +829,33 @@ void main() {
       },
     );
 
-    test('crear que no responde y sin pedido: aviso de conexión y '
-        'carrito editable', () async {
-      pedidos.respuestaCrear = Completer<String>();
+    const avisoTardo =
+        'Tu pedido tardó demasiado en responder. Comprueba de nuevo en unos '
+        'segundos.';
 
+    /// `crear` no responde y la búsqueda por clave no encuentra nada: sigue
+    /// por comprobar, con el carrito bloqueado.
+    Future<void> crearQueTarda() async {
+      pedidos.respuestaCrear = Completer<String>();
       expect(await envio().confirmar(totalMostrado: 4500), isNull);
+    }
+
+    test('crear que no responde y sin pedido: queda por comprobar, '
+        'bloqueado y con el aviso de demora', () async {
+      await crearQueTarda();
+
+      expect(estado().porComprobar, isTrue);
+      expect(estado().enviando, isFalse);
+      expect(estado().aviso, avisoTardo);
+      expect(bloqueado(), isTrue);
+      expect(carrito(), {'p2-caja': 1});
+    });
+
+    test('comprobar sin pedido tras la demora: desbloquea con el aviso de '
+        'conexión y el carrito intacto', () async {
+      await crearQueTarda();
+
+      expect(await envio().comprobar(), isNull);
 
       expect(estado().porComprobar, isFalse);
       expect(bloqueado(), isFalse);
@@ -772,6 +863,90 @@ void main() {
         estado().aviso,
         'No se pudo enviar el pedido. Revisa tu conexión e inténtalo de nuevo.',
       );
+      expect(carrito(), {'p2-caja': 1});
+      expect(pedidos.llamadasIdPorClave, hasLength(2));
+      expect(
+        pedidos.llamadasIdPorClave[1].clave,
+        pedidos.llamadasCrear.single.clave,
+      );
+    });
+
+    test('tras la demora, con el carrito editado y el pedido viejo '
+        'encontrado: es un éxito sin una segunda crear', () async {
+      await crearQueTarda();
+      await envio().comprobar();
+      agregar('p2-caja', 1);
+      pedidos.idExistente = 'ped-viejo';
+
+      expect(await envio().confirmar(totalMostrado: 9000), 'ped-viejo');
+
+      expect(pedidos.llamadasCrear, hasLength(1));
+      expect(
+        pedidos.llamadasIdPorClave.last.clave,
+        pedidos.llamadasCrear.single.clave,
+      );
+      expect(carrito(), isEmpty);
+      expect(bloqueado(), isFalse);
+      expect(estado().porComprobar, isFalse);
+    });
+
+    test('tras la demora, con el carrito editado y sin pedido viejo: crea '
+        'con otra clave', () async {
+      await crearQueTarda();
+      await envio().comprobar();
+      agregar('p2-caja', 1);
+      pedidos.respuestaCrear = null;
+
+      expect(await envio().confirmar(totalMostrado: 9000), 'ped-1');
+
+      expect(pedidos.llamadasCrear, hasLength(2));
+      expect(
+        pedidos.llamadasCrear[1].clave,
+        isNot(pedidos.llamadasCrear[0].clave),
+      );
+      expect(
+        pedidos.llamadasIdPorClave.last.clave,
+        pedidos.llamadasCrear[0].clave,
+      );
+    });
+
+    test('tras la demora, con el carrito editado y la búsqueda del pedido '
+        'viejo fallando: por comprobar, sin otra crear', () async {
+      await crearQueTarda();
+      await envio().comprobar();
+      agregar('p2-caja', 1);
+      pedidos.errorIdPorClave = Exception('sin red');
+
+      expect(await envio().confirmar(totalMostrado: 9000), isNull);
+
+      expect(pedidos.llamadasCrear, hasLength(1));
+      expect(estado().porComprobar, isTrue);
+      expect(estado().aviso, 'No pudimos comprobar si tu pedido se envió.');
+      expect(bloqueado(), isTrue);
+
+      // Comprobar busca la clave pendiente (la del pedido viejo).
+      pedidos
+        ..errorIdPorClave = null
+        ..idExistente = 'ped-viejo';
+      expect(await envio().comprobar(), 'ped-viejo');
+      expect(
+        pedidos.llamadasIdPorClave.last.clave,
+        pedidos.llamadasCrear.single.clave,
+      );
+      expect(pedidos.llamadasCrear, hasLength(1));
+    });
+
+    test('sin cambiar el carrito tras la demora, reutiliza la clave sin '
+        'buscar otra vez', () async {
+      await crearQueTarda();
+      await envio().comprobar();
+      final busquedas = pedidos.llamadasIdPorClave.length;
+      pedidos.respuestaCrear = null;
+
+      expect(await envio().confirmar(totalMostrado: 4500), 'ped-1');
+
+      expect(pedidos.llamadasIdPorClave, hasLength(busquedas));
+      expect(pedidos.llamadasCrear[1].clave, pedidos.llamadasCrear[0].clave);
     });
 
     test(

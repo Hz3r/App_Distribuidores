@@ -117,24 +117,30 @@ void main() {
     expect(find.text('Elige un pedido'), findsOneWidget);
   });
 
-  testWidgets('al cambiar de etapa se cierra el pedido de la otra etapa', (
+  testWidgets('el pedido abierto se mantiene al cambiar de etapa', (
     tester,
   ) async {
     await montar(tester);
     await abrir(tester, '#1043');
     expect(find.text('Pedido #1043'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Confirmados (1)'));
-    await tester.pumpAndSettle();
+    for (final etapa in [
+      'Confirmados (1)',
+      'En camino (0)',
+      'Entregados (1)',
+      'Cancelados (0)',
+    ]) {
+      await tester.tap(find.widgetWithText(ChoiceChip, etapa));
+      await tester.pumpAndSettle();
+      expect(find.text('Pedido #1043'), findsOneWidget, reason: etapa);
+    }
 
+    // Al elegir otro pedido, se muestra ese.
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Entregados (1)'));
+    await tester.pumpAndSettle();
+    await abrir(tester, '#1041');
+    expect(find.text('Pedido #1041'), findsOneWidget);
     expect(find.text('Pedido #1043'), findsNothing);
-    expect(find.text('Elige un pedido'), findsOneWidget);
-
-    // Tocar la etapa en la que ya se está no lo cierra.
-    await abrir(tester, '#1042');
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Confirmados (1)'));
-    await tester.pumpAndSettle();
-    expect(find.text('Pedido #1042'), findsOneWidget);
   });
 
   testWidgets('la X cierra solo el pedido: el panel queda invitando a '

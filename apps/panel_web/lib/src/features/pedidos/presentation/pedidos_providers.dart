@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../clientes/domain/cuenta_cliente.dart';
 import '../../clientes/presentation/clientes_providers.dart';
 import '../../productos/presentation/catalogo_providers.dart';
 import '../../sesion/presentation/control_acceso.dart';
@@ -140,21 +141,58 @@ Future<Pedido?> detallePedido(Ref ref, String pedidoId) {
   return ref.watch(pedidosRepositorioProvider).leerPedido(pedidoId);
 }
 
+/// Pedido que hay que abrir al llegar a Pedidos, y en qué etapa está.
+class PedidoParaAbrir {
+  const PedidoParaAbrir(this.id, this.grupo);
+
+  final String id;
+  final GrupoPedidos grupo;
+}
+
 /// Pedido que hay que abrir al llegar a la pantalla Pedidos (por ejemplo,
-/// desde el aviso de un pedido nuevo).
+/// desde el aviso de un pedido nuevo o desde la ficha de un cliente).
 @Riverpod(keepAlive: true)
 class PedidoPorAbrir extends _$PedidoPorAbrir {
   @override
-  String? build() => null;
+  PedidoParaAbrir? build() => null;
 
-  void abrir(String pedidoId) => state = pedidoId;
+  void abrir(
+    String pedidoId, {
+    GrupoPedidos grupo = GrupoPedidos.porConfirmar,
+  }) => state = PedidoParaAbrir(pedidoId, grupo);
 
   /// Devuelve el pedido pendiente de abrir y lo olvida.
-  String? tomar() {
-    final id = state;
-    if (id != null) state = null;
-    return id;
+  PedidoParaAbrir? tomar() {
+    final pedido = state;
+    if (pedido != null) state = null;
+    return pedido;
   }
+}
+
+/// Lo que debe cada cliente del distribuidor activo (solo los que deben).
+@riverpod
+Future<Map<String, DeudaCliente>> deudasClientes(Ref ref) async {
+  final distribuidorId = _distribuidorId(ref);
+  if (distribuidorId == null) return const {};
+  final ahora = ref.watch(relojProvider)();
+  final pedidos = await ref
+      .watch(pedidosRepositorioProvider)
+      .listarConSaldo(distribuidorId);
+  return deudasPorCliente(pedidos, ahora);
+}
+
+/// Todos los pedidos de un cliente, para su ficha.
+@riverpod
+Future<List<Pedido>> pedidosDeCliente(Ref ref, String clienteId) {
+  return ref
+      .watch(pedidosRepositorioProvider)
+      .listarPedidosDeCliente(clienteId);
+}
+
+/// Los pagos más recientes de un cliente, para su ficha.
+@riverpod
+Future<List<Pago>> pagosDeCliente(Ref ref, String clienteId) {
+  return ref.watch(pedidosRepositorioProvider).listarPagosDeCliente(clienteId);
 }
 
 /// Escucha en vivo los pedidos del distribuidor activo mientras haya
@@ -259,7 +297,11 @@ class AccionesPedidos {
   void refrescar({String? pedidoId, bool conDisponibilidad = false}) {
     _ref
       ..invalidate(paginasPedidosProvider)
-      ..invalidate(conteoPedidosProvider);
+      ..invalidate(conteoPedidosProvider)
+      // Cobros, pedidos nuevos y cancelaciones cambian lo que deben.
+      ..invalidate(deudasClientesProvider)
+      ..invalidate(pedidosDeClienteProvider)
+      ..invalidate(pagosDeClienteProvider);
     if (pedidoId != null) _ref.invalidate(detallePedidoProvider(pedidoId));
     if (conDisponibilidad) _ref.invalidate(productosProvider);
   }

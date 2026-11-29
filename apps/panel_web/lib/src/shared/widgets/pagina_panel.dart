@@ -8,6 +8,7 @@ class PaginaPanel extends StatelessWidget {
     required this.child,
     this.descripcion,
     this.acciones = const [],
+    this.alVolver,
     super.key,
   });
 
@@ -20,10 +21,15 @@ class PaginaPanel extends StatelessWidget {
   /// Contenido; ocupa el alto que queda.
   final Widget child;
 
+  /// Si viene, una flecha antes del título lleva a la página anterior (por
+  /// ejemplo, de la ficha de un cliente a la lista).
+  final VoidCallback? alVolver;
+
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final descripcion = this.descripcion;
+    final alVolver = this.alVolver;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(32, 28, 32, 28),
@@ -33,6 +39,14 @@ class PaginaPanel extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              if (alVolver != null) ...[
+                IconButton(
+                  tooltip: 'Volver',
+                  onPressed: alVolver,
+                  icon: const Icon(Icons.arrow_back_rounded),
+                ),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

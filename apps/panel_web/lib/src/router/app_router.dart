@@ -5,6 +5,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../config/rutas.dart';
 import '../features/auth/presentation/auth_screen.dart';
 import '../features/clientes/presentation/clientes_screen.dart';
+import '../features/clientes/presentation/ficha_cliente_screen.dart';
 import '../features/configuracion/presentation/configuracion_screen.dart';
 import '../features/cuenta/presentation/cuenta_screen.dart';
 import '../features/dashboard/presentation/dashboard_screen.dart';
@@ -29,10 +30,15 @@ class _Refresco extends ChangeNotifier {
 }
 
 /// Sección del panel: sin animación al cambiar, como una web.
-GoRoute _seccion(String ruta, Widget pantalla) => GoRoute(
+GoRoute _seccion(
+  String ruta,
+  Widget pantalla, {
+  List<RouteBase> subrutas = const [],
+}) => GoRoute(
   path: ruta,
   pageBuilder: (_, state) =>
       NoTransitionPage<void>(key: state.pageKey, child: pantalla),
+  routes: subrutas,
 );
 
 @riverpod
@@ -79,7 +85,22 @@ GoRouter appRouter(Ref ref) {
           _seccion(AppRutas.dashboard, const DashboardScreen()),
           _seccion(AppRutas.productos, const ProductosScreen()),
           _seccion(AppRutas.disponibilidad, const DisponibilidadScreen()),
-          _seccion(AppRutas.clientes, const ClientesScreen()),
+          _seccion(
+            AppRutas.clientes,
+            const ClientesScreen(),
+            subrutas: [
+              // Ficha de un cliente: /clientes/<id>.
+              GoRoute(
+                path: ':clienteId',
+                pageBuilder: (_, state) => NoTransitionPage<void>(
+                  key: state.pageKey,
+                  child: FichaClienteScreen(
+                    clienteId: state.pathParameters['clienteId']!,
+                  ),
+                ),
+              ),
+            ],
+          ),
           _seccion(AppRutas.invitaciones, const InvitacionesScreen()),
           _seccion(AppRutas.pedidos, const PedidosScreen()),
           _seccion(AppRutas.reportes, const ReportesScreen()),

@@ -9,6 +9,8 @@ class TarjetaSeccion extends StatelessWidget {
     required this.titulo,
     required this.child,
     this.descripcion,
+    this.accion,
+    this.margen = 24,
     super.key,
   });
 
@@ -16,10 +18,27 @@ class TarjetaSeccion extends StatelessWidget {
   final String? descripcion;
   final Widget child;
 
+  /// Va a la derecha del título (por ejemplo, un selector de año).
+  final Widget? accion;
+
+  /// Espacio interior; menor en celular.
+  final double margen;
+
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final descripcion = this.descripcion;
+    final accion = this.accion;
+    final encabezado = Semantics(
+      header: true,
+      child: Text(
+        titulo,
+        style: tema.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: ColoresPanel.neutro900,
+        ),
+      ),
+    );
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -27,20 +46,20 @@ class TarjetaSeccion extends StatelessWidget {
         border: Border.all(color: ColoresPanel.neutro200),
         borderRadius: BorderRadius.circular(12),
       ),
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(margen),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            child: Text(
-              titulo,
-              style: tema.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: ColoresPanel.neutro900,
-              ),
+          if (accion == null)
+            encabezado
+          else
+            Row(
+              children: [
+                Expanded(child: encabezado),
+                const SizedBox(width: 12),
+                accion,
+              ],
             ),
-          ),
           if (descripcion != null) ...[
             const SizedBox(height: 4),
             Text(
@@ -50,7 +69,7 @@ class TarjetaSeccion extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 20),
+          SizedBox(height: margen < 24 ? 14 : 20),
           child,
         ],
       ),

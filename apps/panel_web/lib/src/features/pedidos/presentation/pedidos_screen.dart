@@ -59,7 +59,17 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
       if (!mounted) return;
       final pedido = ref.read(pedidoPorAbrirProvider.notifier).tomar();
       if (pedido != null) _mostrar(pedido.id, pedido.grupo);
+      // O desde la ficha de un cliente, para ver sus pedidos.
+      final texto = ref.read(busquedaPorAbrirProvider.notifier).tomar();
+      if (texto != null) _buscarAhora(texto);
     });
+  }
+
+  /// Busca [texto] de inmediato, sin esperar a que se termine de escribir.
+  void _buscarAhora(String texto) {
+    _temporizador?.cancel();
+    _busqueda.text = texto;
+    setState(() => _buscado = texto.trim());
   }
 
   @override
@@ -141,6 +151,11 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
       if (pedido == null) return;
       ref.read(pedidoPorAbrirProvider.notifier).tomar();
       _mostrar(pedido.id, pedido.grupo);
+    });
+    ref.listen(busquedaPorAbrirProvider, (_, texto) {
+      if (texto == null) return;
+      ref.read(busquedaPorAbrirProvider.notifier).tomar();
+      _buscarAhora(texto);
     });
 
     final conteo = ref.watch(conteoPedidosProvider);

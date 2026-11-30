@@ -126,6 +126,10 @@ class ClientesDoble implements ClientesRepositorio {
   @override
   Future<String> crearCliente(String distribuidorId, DatosCliente datos) async {
     _anotar('crearCliente', '$distribuidorId ${_describir(datos)}');
+    clientes = [
+      ...clientes,
+      cliente('c-nuevo', nombre: datos.nombreNegocio, telefono: datos.telefono),
+    ];
     return 'c-nuevo';
   }
 

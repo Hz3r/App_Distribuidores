@@ -97,16 +97,18 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
     String distribuidorId,
     DateTime desde,
   ) {
-    return _intentar(() async {
-      final filas = await _cliente
-          .from('pedidos')
-          .select()
-          .eq('distribuidor_id', distribuidorId)
-          .gte('creado_en', desde.toUtc().toIso8601String())
-          .order('creado_en', ascending: false)
-          .limit(1000);
-      return filas.map(Pedido.fromJson).toList();
-    });
+    return _intentar(
+      () => _porPaginas(
+        (inicio, fin) => _cliente
+            .from('pedidos')
+            .select()
+            .eq('distribuidor_id', distribuidorId)
+            .gte('creado_en', desde.toUtc().toIso8601String())
+            .order('creado_en', ascending: false)
+            .order('id', ascending: false)
+            .range(inicio, fin),
+      ),
+    );
   }
 
   /// Filas por página; igual al tope de filas por consulta de la API.
@@ -176,7 +178,7 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
       () => _porPaginas(
         (inicio, fin) => _cliente
             .from('pedidos')
-            .select()
+            .select('*, items:pedido_items(*)')
             .eq('cliente_id', clienteId)
             .order('creado_en', ascending: false)
             .order('id', ascending: false)

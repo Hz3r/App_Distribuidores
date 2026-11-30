@@ -717,5 +717,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(pedidos.paginas.last, 'entregados 0+50 -');
     });
+
+    testWidgets('desde la ficha de un cliente llega buscando sus pedidos', (
+      tester,
+    ) async {
+      final pedidos = await montar(tester);
+
+      ProviderScope.containerOf(tester.element(find.byType(PedidosScreen)))
+          .read(busquedaPorAbrirProvider.notifier)
+          .buscar('Bodega El Roble');
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        'Bodega El Roble',
+      );
+      expect(pedidos.paginas.last, 'porConfirmar 0+50 n=null c=c1');
+    });
   });
 }

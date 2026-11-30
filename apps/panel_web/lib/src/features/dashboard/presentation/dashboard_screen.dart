@@ -8,6 +8,7 @@ import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
 import '../../../shared/textos.dart';
 import '../../../shared/widgets/estados.dart';
+import '../../../shared/widgets/barra_degradada.dart';
 import '../../../shared/widgets/etiqueta.dart';
 import '../../../shared/widgets/pagina_panel.dart';
 import '../../../shared/widgets/rejilla_indicadores.dart';
@@ -332,6 +333,8 @@ class _Tarjeta extends StatelessWidget {
     final accion = this.accion;
     return Material(
       color: ColoresPanel.blanco,
+      elevation: elevacionTarjeta,
+      shadowColor: sombraTarjeta,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: const BorderSide(color: ColoresPanel.neutro200),
@@ -428,15 +431,10 @@ class _FilaCliente extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: maximo <= 0 ? 0 : venta.centimos / maximo,
-              minHeight: 6,
-              color: ColoresPanel.primario500,
-              backgroundColor: ColoresPanel.neutro100,
-              semanticsLabel: 'Ventas a $nombre',
-            ),
+          BarraDegradada(
+            valor: maximo <= 0 ? 0 : venta.centimos / maximo,
+            etiqueta: 'Ventas a $nombre',
+            color: ColoresPanel.primario500,
           ),
         ],
       ),

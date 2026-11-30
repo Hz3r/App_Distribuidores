@@ -30,6 +30,25 @@ abstract final class ColoresPanel {
   static const Color peligro100 = Color(0xFFFEE2E2);
 }
 
+/// Sombra de las tarjetas, para que se despeguen del fondo de la página.
+const double elevacionTarjeta = 3;
+const Color sombraTarjeta = Color(0x380F172A);
+
+/// La misma sombra para cajas que no son `Material` (la tabla).
+const List<BoxShadow> sombraDeCaja = [
+  BoxShadow(color: Color(0x1F0F172A), blurRadius: 12, offset: Offset(0, 3)),
+];
+
+/// Azul claro en el que terminan las barras con degradado.
+const Color primarioClaro = Color(0xFFA9C8F8);
+
+/// Barras verticales de los gráficos: azul pleno arriba, más claro abajo.
+const LinearGradient degradadoBarraVertical = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [ColoresPanel.primario500, primarioClaro],
+);
+
 /// Tema del panel web.
 ThemeData temaPanel() {
   final esquema =

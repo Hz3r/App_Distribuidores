@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
 import '../../../shared/widgets/estados.dart';
+import '../../../shared/widgets/barra_degradada.dart';
 import '../../../shared/widgets/etiqueta.dart';
 import '../../../shared/widgets/pagina_panel.dart';
 import '../../../shared/widgets/pastillas_filtro.dart';
@@ -298,15 +299,10 @@ class _Nivel extends StatelessWidget {
         ),
       );
     }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(999),
-      child: LinearProgressIndicator(
-        value: proporcionDisponible(producto),
-        minHeight: 6,
-        color: _colorDe(producto),
-        backgroundColor: ColoresPanel.neutro100,
-        semanticsLabel: 'Disponible de ${producto.nombre}',
-      ),
+    return BarraDegradada(
+      valor: proporcionDisponible(producto),
+      etiqueta: 'Disponible de ${producto.nombre}',
+      color: _colorDe(producto),
     );
   }
 }

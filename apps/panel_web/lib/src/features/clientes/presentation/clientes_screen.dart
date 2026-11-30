@@ -604,6 +604,8 @@ class _TarjetaCliente extends StatelessWidget {
     final detalle = [?_documento(cliente), ?fila.encargado].join(' · ');
     return Material(
       color: ColoresPanel.blanco,
+      elevation: elevacionTarjeta,
+      shadowColor: sombraTarjeta,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),

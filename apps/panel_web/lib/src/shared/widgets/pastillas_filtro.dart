@@ -37,7 +37,9 @@ class PastillasFiltro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chips = [for (final p in pastillas) _Pastilla(p)];
+    final chips = [
+      for (final p in pastillas) _Pastilla(p, centrarAlTocar: enUnaFila),
+    ];
     if (!enUnaFila) return Wrap(spacing: 8, runSpacing: 8, children: chips);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -54,9 +56,27 @@ class PastillasFiltro extends StatelessWidget {
 }
 
 class _Pastilla extends StatelessWidget {
-  const _Pastilla(this.pastilla);
+  const _Pastilla(this.pastilla, {required this.centrarAlTocar});
 
   final PastillaFiltro pastilla;
+
+  /// En la fila que se desliza: al tocarla se corre hasta el centro, así
+  /// asoman las que siguen sin tener que arrastrar.
+  final bool centrarAlTocar;
+
+  void _alTocar(BuildContext context) {
+    pastilla.alTocar();
+    if (!centrarAlTocar) return;
+    final caja = context.findRenderObject();
+    if (caja == null) return;
+    // Solo la fila de pastillas: la página no se mueve.
+    Scrollable.maybeOf(context)?.position.ensureVisible(
+      caja,
+      alignment: 0.5,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +92,7 @@ class _Pastilla extends StatelessWidget {
               color: elegida ? ColoresPanel.blanco : pastilla.colorIcono,
             ),
       selected: elegida,
-      onSelected: (_) => pastilla.alTocar(),
+      onSelected: (_) => _alTocar(context),
       showCheckmark: false,
       selectedColor: ColoresPanel.primario900,
       backgroundColor: ColoresPanel.blanco,

@@ -8,6 +8,7 @@ import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
 import '../../../shared/zona_horaria.dart';
 import '../../../shared/widgets/estados.dart';
+import '../../../shared/widgets/barra_degradada.dart';
 import '../../../shared/widgets/pagina_panel.dart';
 import '../../../shared/widgets/pastillas_filtro.dart';
 import '../../../shared/widgets/rejilla_indicadores.dart';
@@ -329,15 +330,10 @@ class _Reporte {
     };
   }
 
-  Widget _barra(FilaReporte fila, int parte) => ClipRRect(
-    borderRadius: BorderRadius.circular(999),
-    child: LinearProgressIndicator(
-      value: parte / 100,
-      minHeight: 6,
-      color: ColoresPanel.primario500,
-      backgroundColor: ColoresPanel.neutro100,
-      semanticsLabel: 'Parte del total de ${fila.nombre}',
-    ),
+  Widget _barra(FilaReporte fila, int parte) => BarraDegradada(
+    valor: parte / 100,
+    etiqueta: 'Parte del total de ${fila.nombre}',
+    color: ColoresPanel.primario500,
   );
 
   /// Una fila del reporte como tarjeta, para celular.

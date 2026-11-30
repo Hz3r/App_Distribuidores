@@ -221,8 +221,7 @@ class _CategoriasDialogoState extends ConsumerState<CategoriasDialogo> {
         ),
       );
     } else {
-      lista = ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 420),
+      lista = SizedBox(
         child: ReorderableListView.builder(
           shrinkWrap: true,
           buildDefaultDragHandles: false,
@@ -256,90 +255,124 @@ class _CategoriasDialogoState extends ConsumerState<CategoriasDialogo> {
       );
     }
 
+    // En celular la ventana usa casi toda la pantalla y sus botones quedan
+    // siempre a la vista: solo se desplaza la lista.
+    final angosto = MediaQuery.sizeOf(context).width < 600;
+    final margen = angosto ? 16.0 : 24.0;
+
     return Dialog(
-      insetPadding: const EdgeInsets.all(24),
+      insetPadding: EdgeInsets.all(angosto ? 12 : 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 600),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Categorías',
-                style: tema.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(margen, 12, 8, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Categorías',
+                      style: tema.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Cerrar sin guardar',
+                    onPressed: _guardando
+                        ? null
+                        : () => Navigator.of(context).pop(false),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
               ),
-              const SizedBox(height: 4),
-              const Text(
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(margen, 0, margen, 12),
+              child: const Text(
                 'Tus clientes ven las categorías en este orden. Arrastra o '
                 'usa las flechas para cambiarlo.',
                 style: TextStyle(color: ColoresPanel.neutro500),
               ),
-              const SizedBox(height: 16),
-              lista,
-              if (filas != null) ...[
-                const SizedBox(height: 8),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _nueva,
-                        enabled: !_guardando,
-                        textCapitalization: TextCapitalization.sentences,
-                        onSubmitted: (_) => _agregar(),
-                        decoration: InputDecoration(
-                          labelText: 'Nueva categoría',
-                          hintText: 'Cervezas',
-                          isDense: true,
-                          errorText: _errorNueva,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: _guardando ? null : _agregar,
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Agregar'),
-                    ),
-                  ],
-                ),
-              ],
-              if (error != null) ...[
-                const SizedBox(height: 12),
-                CajaError(error),
-              ],
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+            ),
+            Flexible(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: margen),
+                child: lista,
+              ),
+            ),
+            const Divider(),
+            Padding(
+              padding: EdgeInsets.fromLTRB(margen, 12, margen, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextButton(
-                    onPressed: _guardando
-                        ? null
-                        : () => Navigator.of(context).pop(false),
-                    child: const Text('Cancelar'),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed:
-                        filas != null && _hayCambios(filas) && !_guardando
-                        ? _guardar
-                        : null,
-                    child: _guardando
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Guardar'),
+                  if (filas != null)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _nueva,
+                            enabled: !_guardando,
+                            textCapitalization: TextCapitalization.sentences,
+                            onSubmitted: (_) => _agregar(),
+                            decoration: InputDecoration(
+                              labelText: 'Nueva categoría',
+                              hintText: 'Cervezas',
+                              isDense: true,
+                              errorText: _errorNueva,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: _guardando ? null : _agregar,
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Agregar'),
+                        ),
+                      ],
+                    ),
+                  if (error != null) ...[
+                    const SizedBox(height: 12),
+                    CajaError(error),
+                  ],
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: _guardando
+                            ? null
+                            : () => Navigator.of(context).pop(false),
+                        child: const Text('Cancelar'),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed:
+                            filas != null && _hayCambios(filas) && !_guardando
+                            ? _guardar
+                            : null,
+                        child: _guardando
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Guardar'),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -375,6 +408,48 @@ class _FilaCategoria extends StatelessWidget {
     final nombre = fila.nombre.text.trim().isEmpty
         ? 'categoría ${indice + 1}'
         : fila.nombre.text.trim();
+    final arrastre = ReorderableDragStartListener(
+      index: indice,
+      enabled: !deshabilitado,
+      child: Tooltip(
+        message: 'Arrastra para mover $nombre',
+        child: const Padding(
+          padding: EdgeInsets.all(8),
+          child: Icon(
+            Icons.drag_indicator_rounded,
+            color: ColoresPanel.neutro500,
+          ),
+        ),
+      ),
+    );
+    final cuantos = fila.id == null
+        ? 'Nueva: se crea al guardar.'
+        : productos == 1
+        ? '1 producto visible'
+        : '$productos productos visibles';
+    final controles = [
+      IconButton(
+        tooltip: 'Subir $nombre',
+        onPressed: deshabilitado ? null : alSubir,
+        icon: const Icon(Icons.arrow_upward_rounded, size: 20),
+      ),
+      IconButton(
+        tooltip: 'Bajar $nombre',
+        onPressed: deshabilitado ? null : alBajar,
+        icon: const Icon(Icons.arrow_downward_rounded, size: 20),
+      ),
+      const SizedBox(width: 4),
+      Tooltip(
+        message: fila.activo
+            ? 'Tus clientes la ven. Toca para ocultarla.'
+            : 'Oculta para tus clientes. Toca para mostrarla.',
+        child: Switch(
+          value: fila.activo,
+          onChanged: deshabilitado ? null : alCambiarVisible,
+        ),
+      ),
+    ];
+
     return Container(
       decoration: BoxDecoration(
         color: fila.activo ? ColoresPanel.blanco : ColoresPanel.neutro50,
@@ -382,88 +457,80 @@ class _FilaCategoria extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       padding: const EdgeInsets.fromLTRB(4, 6, 8, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+      child: LayoutBuilder(
+        builder: (context, limites) {
+          // Con poco ancho el nombre se quedaba en dos letras: va en su
+          // propia línea y los controles, debajo.
+          final angosta = limites.maxWidth < 420;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ReorderableDragStartListener(
-                index: indice,
-                enabled: !deshabilitado,
-                child: Tooltip(
-                  message: 'Arrastra para mover $nombre',
-                  child: const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Icon(
-                      Icons.drag_indicator_rounded,
-                      color: ColoresPanel.neutro500,
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: TextField(
-                  controller: fila.nombre,
-                  enabled: !deshabilitado,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    labelText: 'Nombre de la categoría ${indice + 1}',
-                    helperText: fila.id == null
-                        ? 'Nueva: se crea al guardar.'
-                        : productos == 1
-                        ? '1 producto visible'
-                        : '$productos productos visibles',
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              IconButton(
-                tooltip: 'Subir $nombre',
-                onPressed: deshabilitado ? null : alSubir,
-                icon: const Icon(Icons.arrow_upward_rounded, size: 20),
-              ),
-              IconButton(
-                tooltip: 'Bajar $nombre',
-                onPressed: deshabilitado ? null : alBajar,
-                icon: const Icon(Icons.arrow_downward_rounded, size: 20),
-              ),
-              const SizedBox(width: 4),
-              Tooltip(
-                message: fila.activo
-                    ? 'Tus clientes la ven. Toca para ocultarla.'
-                    : 'Oculta para tus clientes. Toca para mostrarla.',
-                child: Switch(
-                  value: fila.activo,
-                  onChanged: deshabilitado ? null : alCambiarVisible,
-                ),
-              ),
-            ],
-          ),
-          if (aviso != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(44, 2, 8, 4),
-              child: Row(
+              Row(
                 children: [
-                  const Icon(
-                    Icons.visibility_off_outlined,
-                    size: 16,
-                    color: ColoresPanel.aviso500,
-                  ),
-                  const SizedBox(width: 6),
+                  arrastre,
                   Expanded(
-                    child: Text(
-                      aviso,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: ColoresPanel.neutro700,
+                    child: TextField(
+                      controller: fila.nombre,
+                      enabled: !deshabilitado,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        labelText: angosta
+                            ? 'Nombre'
+                            : 'Nombre de la categoría ${indice + 1}',
+                        helperText: angosta ? null : cuantos,
                       ),
                     ),
                   ),
+                  if (!angosta) ...[const SizedBox(width: 4), ...controles],
                 ],
               ),
-            ),
-        ],
+              if (angosta)
+                Padding(
+                  padding: const EdgeInsets.only(left: 44, top: 2),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          cuantos,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: ColoresPanel.neutro500,
+                          ),
+                        ),
+                      ),
+                      ...controles,
+                    ],
+                  ),
+                ),
+              if (aviso != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(44, 2, 8, 4),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.visibility_off_outlined,
+                        size: 16,
+                        color: ColoresPanel.aviso500,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          aviso,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: ColoresPanel.neutro700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

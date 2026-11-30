@@ -21,6 +21,8 @@ class TarjetaFila extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: ColoresPanel.blanco,
+      elevation: elevacionTarjeta,
+      shadowColor: sombraTarjeta,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),

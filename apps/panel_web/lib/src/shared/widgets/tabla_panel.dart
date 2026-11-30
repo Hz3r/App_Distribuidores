@@ -103,6 +103,7 @@ class SliverTablaPanel extends StatelessWidget {
         color: ColoresPanel.blanco,
         borderRadius: const BorderRadius.all(_radio),
         border: Border.all(color: ColoresPanel.neutro200),
+        boxShadow: sombraDeCaja,
       ),
       sliver: SliverPadding(
         // Deja ver el borde de la tarjeta.

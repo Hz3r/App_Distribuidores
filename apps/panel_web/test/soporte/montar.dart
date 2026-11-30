@@ -32,6 +32,7 @@ Future<void> montarSeccion(
   ExportadorDoble? exportador,
   ConfiguracionDoble? configuracion,
   SelectorImagenDoble? selector,
+  AjustadorDoble? ajustador,
   CuentaDoble? cuenta,
   AutenticacionDoble? autenticacion,
   Distribuidor? distribuidor,
@@ -65,6 +66,9 @@ Future<void> montarSeccion(
         ),
         selectorImagenProvider.overrideWithValue(
           selector ?? SelectorImagenDoble(),
+        ),
+        ajustadorImagenProvider.overrideWithValue(
+          ajustador ?? AjustadorDoble(),
         ),
         cuentaRepositorioProvider.overrideWithValue(cuenta ?? CuentaDoble()),
         catalogoRepositorioProvider.overrideWithValue(

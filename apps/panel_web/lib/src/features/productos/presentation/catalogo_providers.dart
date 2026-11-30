@@ -1,6 +1,9 @@
+import 'dart:developer' as developer;
+
 import 'package:core/core.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../shared/imagenes.dart';
 import '../../sesion/presentation/control_acceso.dart';
 import '../data/catalogo_repositorio_supabase.dart';
 import '../domain/catalogo_repositorio.dart';
@@ -59,26 +62,82 @@ class AccionesCatalogo {
     return membresia.distribuidorId;
   }
 
+  /// Crea la categoría al final de la lista.
   Future<Categoria> crearCategoria(String nombre) async {
+    final existentes = _ref.read(categoriasProvider).value ?? const [];
+    final ultimo = existentes.fold<int>(
+      -1,
+      (mayor, c) => c.orden > mayor ? c.orden : mayor,
+    );
     final categoria = await _repositorio.crearCategoria(
       _distribuidorId,
       nombre.trim(),
+      orden: ultimo + 1,
     );
     _ref.invalidate(categoriasProvider);
     return categoria;
   }
 
+  /// Aplica los cambios de nombre, orden y visibilidad y crea las [nuevas]
+  /// (nombre, orden), una por una. Si
+  /// falla a mitad, lo ya guardado queda; igual se vuelve a leer la lista.
+  Future<void> guardarCategorias(
+    List<CambioCategoria> cambios, {
+    List<(String, int)> nuevas = const [],
+  }) async {
+    final distribuidorId = _distribuidorId;
+    try {
+      for (final cambio in cambios) {
+        if (!cambio.vacio) await _repositorio.actualizarCategoria(cambio);
+      }
+      for (final (nombre, orden) in nuevas) {
+        await _repositorio.crearCategoria(
+          distribuidorId,
+          nombre.trim(),
+          orden: orden,
+        );
+      }
+    } finally {
+      _ref
+        ..invalidate(categoriasProvider)
+        // Ocultar una categoría cambia lo que ven los clientes.
+        ..invalidate(productosProvider);
+    }
+  }
+
+  /// Guarda el producto con sus presentaciones y su [foto]. Una foto nueva
+  /// se sube primero; al terminar bien se borra la anterior (si la subió el
+  /// panel). Si el guardado falla, la foto recién subida queda en el bucket
+  /// sin usar: el guardado no es atómico y no se sabe si el producto ya la
+  /// tomó.
   Future<void> guardarProducto({
     required DatosProducto datos,
     required List<DatosPresentacion> presentaciones,
     Producto? original,
     int disponibilidadInicial = 0,
+    CambioImagen foto = const MantenerImagen(),
   }) async {
+    final distribuidorId = _distribuidorId;
+    final anterior = original?.imagenUrl;
+    final String? url;
+    switch (foto) {
+      case MantenerImagen():
+        url = anterior;
+      case QuitarImagen():
+        url = null;
+      case NuevaImagen(:final bytes):
+        final tipo = tipoDeImagen(bytes);
+        if (tipo == null || validarImagen(bytes) != null) {
+          throw const ErrorCatalogo(MotivoErrorCatalogo.datoInvalido);
+        }
+        url = await _repositorio.subirFoto(distribuidorId, bytes, tipo);
+    }
+
     try {
       await dominio.guardarProducto(
         _repositorio,
-        distribuidorId: _distribuidorId,
-        datos: datos,
+        distribuidorId: distribuidorId,
+        datos: datos.conImagen(url),
         presentaciones: presentaciones,
         original: original,
         disponibilidadInicial: disponibilidadInicial,
@@ -86,6 +145,23 @@ class AccionesCatalogo {
     } finally {
       // También si falló a mitad: parte pudo haberse guardado.
       _ref.invalidate(productosProvider);
+    }
+
+    if (anterior != null && anterior != url) {
+      final ruta = rutaEnCatalogo(anterior, carpetaFotos(distribuidorId));
+      if (ruta != null) {
+        try {
+          await _repositorio.borrarArchivo(ruta);
+        } catch (e, st) {
+          // Solo queda un archivo huérfano: no se molesta a la persona.
+          developer.log(
+            'No se pudo borrar la foto anterior.',
+            name: 'catalogo',
+            error: e,
+            stackTrace: st,
+          );
+        }
+      }
     }
   }
 

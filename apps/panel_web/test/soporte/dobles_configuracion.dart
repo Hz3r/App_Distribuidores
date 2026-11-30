@@ -5,7 +5,9 @@ import 'package:core/core.dart';
 import 'package:panel_web/src/features/configuracion/domain/configuracion_repositorio.dart';
 import 'package:panel_web/src/features/configuracion/domain/plan_vigente.dart';
 import 'package:panel_web/src/features/configuracion/domain/validaciones.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:panel_web/src/features/cuenta/domain/cuenta_repositorio.dart';
+import 'package:panel_web/src/shared/widgets/ajustar_imagen_dialogo.dart';
 
 import 'dobles.dart';
 
@@ -201,5 +203,22 @@ class CuentaDoble implements CuentaRepositorio {
     }
     llamadas.add('cambiarContrasena');
     contrasena = nueva;
+  }
+}
+
+/// Doble de [AjustadorImagen]: devuelve la imagen tal cual (o null si
+/// [cancelar]) y anota cuántas veces se abrió.
+class AjustadorDoble implements AjustadorImagen {
+  bool cancelar = false;
+  final titulos = <String>[];
+
+  @override
+  Future<Uint8List?> ajustar(
+    BuildContext context,
+    Uint8List bytes, {
+    String titulo = 'Ajusta la foto',
+  }) async {
+    titulos.add(titulo);
+    return cancelar ? null : bytes;
   }
 }

@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../../shared/imagenes.dart';
+
+export '../../../shared/imagenes.dart';
+
 /// Largo máximo de un nombre (legal, comercial o de persona).
 const largoMaximoNombre = 80;
-
-/// Peso máximo del logo. El bucket acepta hasta 5 MB, pero el logo se
-/// descarga en cada celular: se pide algo más liviano.
-const pesoMaximoLogo = 2 * 1024 * 1024;
 
 /// Null si [nombre] sirve; si no, el motivo para mostrar en el campo.
 String? validarNombre(String nombre, {String que = 'el nombre'}) {
@@ -103,66 +103,13 @@ const coloresSugeridos = <(String, String)>[
   ('Carbón', '#334155'),
 ];
 
-/// Tipos de imagen que acepta el bucket `catalogo`.
-enum TipoImagen {
-  png('image/png', 'png'),
-  jpeg('image/jpeg', 'jpg'),
-  webp('image/webp', 'webp');
-
-  const TipoImagen(this.mime, this.extension);
-
-  final String mime;
-  final String extension;
-}
-
-/// Tipo de imagen según sus primeros bytes (no por el nombre del archivo,
-/// que puede mentir), o null si no es PNG, JPEG ni WebP.
-TipoImagen? tipoDeImagen(Uint8List bytes) {
-  bool empieza(List<int> firma, [int desde = 0]) {
-    if (bytes.length < desde + firma.length) return false;
-    for (var i = 0; i < firma.length; i++) {
-      if (bytes[desde + i] != firma[i]) return false;
-    }
-    return true;
-  }
-
-  if (empieza(const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) {
-    return TipoImagen.png;
-  }
-  if (empieza(const [0xFF, 0xD8, 0xFF])) return TipoImagen.jpeg;
-  // RIFF....WEBP
-  if (empieza(const [0x52, 0x49, 0x46, 0x46]) &&
-      empieza(const [0x57, 0x45, 0x42, 0x50], 8)) {
-    return TipoImagen.webp;
-  }
-  return null;
-}
-
 /// Null si [bytes] sirve como logo; si no, el motivo para mostrar.
-String? validarLogo(Uint8List bytes) {
-  if (tipoDeImagen(bytes) == null) {
-    return 'El logo debe ser una imagen PNG, JPG o WebP.';
-  }
-  if (bytes.length > pesoMaximoLogo) {
-    return 'El logo pesa más de 2 MB. Usa una imagen más liviana.';
-  }
-  return null;
-}
+String? validarLogo(Uint8List bytes) => validarImagen(bytes, que: 'El logo');
 
 /// Carpeta del bucket `catalogo` donde va el logo de un distribuidor.
 String carpetaLogo(String distribuidorId) => '$distribuidorId/marca/';
 
 /// Ruta dentro del bucket `catalogo` del logo publicado en [url], si es un
-/// logo de [distribuidorId] subido por el panel; si no (otra carpeta, otro
-/// sitio), null: esos archivos no se tocan.
-String? rutaDeLogo(String url, String distribuidorId) {
-  const marcador = '/storage/v1/object/public/catalogo/';
-  final indice = url.indexOf(marcador);
-  if (indice < 0) return null;
-  final ruta = Uri.decodeComponent(
-    url.substring(indice + marcador.length).split('?').first,
-  );
-  return ruta.startsWith(carpetaLogo(distribuidorId)) && !ruta.contains('..')
-      ? ruta
-      : null;
-}
+/// logo de [distribuidorId] subido por el panel; si no, null.
+String? rutaDeLogo(String url, String distribuidorId) =>
+    rutaEnCatalogo(url, carpetaLogo(distribuidorId));

@@ -32,81 +32,96 @@ String? _texto(CellValue? valor) => switch (valor) {
   final otro => otro.toString(),
 };
 
-/// La plantilla para llenar: hoja "Productos" con los encabezados y dos
-/// filas de ejemplo, y hoja "Instrucciones".
+/// La plantilla para llenar: hoja "Productos" vacía (solo encabezados,
+/// con las columnas obligatorias resaltadas) y hoja "Instrucciones" con un
+/// ejemplo. Así no hay filas de ejemplo que borrar.
 Uint8List armarPlantillaProductos() {
   final libro = Excel.createExcel();
   final predeterminada = libro.getDefaultSheet();
 
   final hoja = libro[hojaProductos];
-  hoja.appendRow([for (final c in columnasPlantilla) TextCellValue(c)]);
-  final negrita = CellStyle(bold: true);
-  for (var i = 0; i < columnasPlantilla.length; i++) {
+  hoja.appendRow([
+    for (final c in columnasPlantilla) TextCellValue(c.encabezado),
+  ]);
+  for (final (i, c) in columnasPlantilla.indexed) {
     hoja
-            .cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0))
-            .cellStyle =
-        negrita;
+        .cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0))
+        .cellStyle = CellStyle(
+      bold: true,
+      backgroundColorHex: c.obligatoria
+          ? ExcelColor.fromHexString('#FEF3C7')
+          : ExcelColor.fromHexString('#F1F5F9'),
+    );
   }
-  for (final ejemplo in const [
-    [
-      'Cerveza Lager 650 ml',
-      'Cerveza',
-      'Cusqueña',
-      'CUS-650',
-      'botella',
-      'Botella',
-      1,
-      4.5,
-      240,
-    ],
-    [
-      'Cerveza Lager 650 ml',
-      'Cerveza',
-      'Cusqueña',
-      'CUS-650',
-      'botella',
-      'Caja x12',
-      12,
-      50.0,
-      null,
-    ],
-  ]) {
-    hoja.appendRow([
-      for (final v in ejemplo)
-        switch (v) {
-          final int n => IntCellValue(n),
-          final double d => DoubleCellValue(d),
-          final String t => TextCellValue(t),
-          _ => null,
-        },
-    ]);
-  }
-  for (final (i, ancho) in const [30, 16, 16, 14, 14, 16, 8, 12, 18].indexed) {
+  for (final (i, ancho) in const [34, 16, 16, 14, 26, 24, 14].indexed) {
     hoja.setColumnWidth(i, ancho.toDouble());
   }
 
   final ayuda = libro['Instrucciones'];
-  for (final linea in const [
-    'Cómo llenar la hoja Productos',
-    '',
-    'Una fila por presentación. Las filas con el mismo SKU (o, si no tienen '
-        'SKU, el mismo nombre) son un mismo producto.',
-    'Obligatorias: Producto, Presentación, Trae y Precio (S/).',
-    'Trae: cuántas unidades base incluye la presentación (una caja x12 trae '
-        '12).',
-    'Precio (S/): con punto o coma para los decimales, por ejemplo 4.50.',
-    'Se cuenta en: botella, unidad, kg… Si lo dejas vacío, se usa "unidad".',
-    'Disponible inicial: cuánto puedes ofrecer, en unidades base. Solo se '
-        'usa para productos nuevos.',
-    'Categoría: si no existe, se crea al importar.',
-    'Si el producto ya existe (mismo SKU o nombre), se actualizan los '
-        'precios de sus presentaciones y se agregan las nuevas. Su '
-        'disponibilidad no cambia.',
-    'Borra las filas de ejemplo antes de importar.',
-  ]) {
-    ayuda.appendRow([TextCellValue(linea)]);
+  final titulo = CellStyle(bold: true);
+  void linea(String texto, {bool negrita = false}) {
+    ayuda.appendRow([TextCellValue(texto)]);
+    if (negrita) {
+      ayuda
+              .cell(
+                CellIndex.indexByColumnRow(
+                  columnIndex: 0,
+                  rowIndex: ayuda.maxRows - 1,
+                ),
+              )
+              .cellStyle =
+          titulo;
+    }
   }
-  ayuda.setColumnWidth(0, 110);
+
+  linea('Cómo llenar la hoja Productos', negrita: true);
+  linea('');
+  linea('Una fila por producto. Solo son obligatorios el nombre y el precio.');
+  linea(
+    'Se vende por: botella, unidad, kg… Es lo que compra el cliente al '
+    'precio que pongas. Si lo dejas vacío, se usa "unidad".',
+  );
+  linea('Precio en S/: con punto o coma para los decimales, por ejemplo 4.50.');
+  linea(
+    'Stock inicial: cuántas tienes hoy (botellas, kg…). Puede quedar vacío.',
+  );
+  linea('Categoría: si no existe, se crea al importar.');
+  linea('');
+  linea(
+    'Las cajas, los six packs y los precios por cantidad se agregan después '
+    'en el panel, desde cada producto.',
+  );
+  linea(
+    'Si el producto ya existe (mismo SKU o, si no tiene, mismo nombre), solo '
+    'se actualiza su precio. Su stock no cambia.',
+  );
+  linea('');
+  linea('Ejemplo', negrita: true);
+  ayuda.appendRow([
+    for (final c in columnasPlantilla) TextCellValue(c.encabezado),
+  ]);
+  ayuda.appendRow([
+    TextCellValue('Cerveza Lager 650 ml'),
+    TextCellValue('Cerveza'),
+    TextCellValue('Cusqueña'),
+    TextCellValue('CUS-650'),
+    TextCellValue('botella'),
+    DoubleCellValue(4.5),
+    IntCellValue(240),
+  ]);
+  ayuda.appendRow([
+    TextCellValue('Pisco Quebranta'),
+    TextCellValue('Pisco'),
+    null,
+    null,
+    TextCellValue('botella'),
+    DoubleCellValue(35.9),
+    null,
+  ]);
+  ayuda.setColumnWidth(0, 34);
+  for (var i = 1; i < columnasPlantilla.length; i++) {
+    ayuda.setColumnWidth(i, 18);
+  }
 
   if (predeterminada != null &&
       predeterminada != hojaProductos &&

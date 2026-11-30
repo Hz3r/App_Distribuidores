@@ -254,17 +254,19 @@ class _Inicio extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Carga muchos productos de una vez, o actualiza sus precios.',
+            'Carga tu lista de productos de una vez, o actualiza sus precios.',
             style: estilo,
           ),
           const SizedBox(height: 12),
           for (final paso in const [
-            '1. Descarga la plantilla y llénala: una fila por presentación.',
+            '1. Descarga la plantilla y llénala: una fila por producto, con '
+                'su nombre y su precio.',
             '2. Elige el archivo. Antes de guardar verás qué se crea, qué se '
                 'actualiza y qué filas tienen errores.',
-            '3. Si un producto ya existe (mismo SKU o nombre), se actualizan '
-                'sus precios y se agregan sus presentaciones nuevas. Su '
-                'disponibilidad no cambia.',
+            '3. Luego, en cada producto, agrega si quieres cajas, six packs o '
+                'precios por cantidad.',
+            'Si un producto ya existe (mismo SKU o nombre), solo se actualiza '
+                'su precio; su stock no cambia.',
           ])
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
@@ -421,10 +423,7 @@ class _FilaProducto extends StatelessWidget {
           final anterior? when p.cambia =>
             '${p.nombre} ${anterior.precioBaseCentimos.formatoSoles} → '
                 '${p.precioCentimos.formatoSoles}',
-          _? => '${p.nombre} ${p.precioCentimos.formatoSoles}',
-          null =>
-            '${p.nombre} ${p.precioCentimos.formatoSoles}'
-                '${producto.existente == null ? '' : ' (nueva)'}',
+          _ => '${p.nombre} ${p.precioCentimos.formatoSoles}',
         },
       if (producto.disponible > 0)
         cantidadConUnidad(producto.disponible, producto.unidad),

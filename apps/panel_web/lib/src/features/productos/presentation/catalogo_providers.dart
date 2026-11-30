@@ -286,26 +286,11 @@ class AccionesCatalogo {
       return;
     }
 
-    // Ya existe: precios de las presentaciones que coinciden y las nuevas
-    // al final. No se toca su disponibilidad ni sus otros datos.
-    var orden = existente.presentaciones.fold<int>(
-      -1,
-      (m, p) => p.orden > m ? p.orden : m,
-    );
+    // Ya existe: solo el precio de su venta por unidad. No se tocan su
+    // stock, sus otras presentaciones ni sus precios por cantidad.
     for (final p in producto.presentaciones) {
       final anterior = p.existente;
-      if (anterior == null) {
-        await _repositorio.crearPresentacion(
-          distribuidorId: distribuidorId,
-          productoId: existente.id,
-          datos: DatosPresentacion(
-            nombre: p.nombre,
-            factor: p.factor,
-            precioBaseCentimos: p.precioCentimos,
-          ),
-          orden: ++orden,
-        );
-      } else if (p.cambia) {
+      if (anterior != null && p.cambia) {
         await _repositorio.actualizarPresentacion(
           DatosPresentacion(
             id: anterior.id,

@@ -7,10 +7,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
 import '../../../shared/textos.dart';
+import '../../../shared/widgets/avatar_iniciales.dart';
 import '../../../shared/widgets/estados.dart';
 import '../../../shared/widgets/etiqueta.dart';
 import '../../../shared/widgets/pagina_panel.dart';
+import '../../../shared/widgets/pastillas_filtro.dart';
 import '../../../shared/widgets/tabla_panel.dart';
+import '../../../shared/widgets/tarjeta_fila.dart';
 import '../../clientes/presentation/clientes_providers.dart';
 import '../domain/flujo_pedido.dart';
 import '../domain/pedidos_en_vivo.dart';
@@ -29,8 +32,13 @@ class PedidosScreen extends ConsumerStatefulWidget {
 
 class _PedidosScreenState extends ConsumerState<PedidosScreen> {
   /// Desde este ancho el detalle va al lado de la lista; por debajo (un
-  /// celular), en un diálogo.
+  /// celular o una tablet), la página se desplaza entera y el pedido se
+  /// abre encima.
   static const _anchoConDetalle = 760.0;
+
+  /// En la página angosta, desde este ancho la lista es una tabla; por
+  /// debajo, tarjetas.
+  static const _anchoTabla = 640.0;
 
   /// Cuánto tarda el panel en entrar o salir.
   static const _animacionPanel = Duration(milliseconds: 250);
@@ -122,19 +130,32 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
       _panelAbierto = true;
     });
     if (alLado) return;
+    // En celular el pedido ocupa la pantalla; en tablet, una ventana.
+    final pantallaCompleta = MediaQuery.sizeOf(context).width < 600;
     showDialog<void>(
       context: context,
-      builder: (contexto) => Dialog(
-        insetPadding: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520, maxHeight: 720),
-          child: PedidoDetalle(
-            pedidoId: pedido.id,
-            alCerrar: () => Navigator.of(contexto).pop(),
+      builder: (contexto) {
+        final detalle = PedidoDetalle(
+          pedidoId: pedido.id,
+          alCerrar: () => Navigator.of(contexto).pop(),
+        );
+        if (pantallaCompleta) {
+          return Dialog.fullscreen(
+            backgroundColor: ColoresPanel.blanco,
+            child: SafeArea(child: detalle),
+          );
+        }
+        return Dialog(
+          insetPadding: const EdgeInsets.all(16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
           ),
-        ),
-      ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520, maxHeight: 720),
+            child: detalle,
+          ),
+        );
+      },
     );
   }
 
@@ -190,25 +211,157 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
       });
     }
 
-    return PaginaPanel(
-      titulo: 'Pedidos',
-      descripcion: 'Confirma, despacha y cobra los pedidos de tus clientes.',
-      acciones: [
-        const _IndicadorEnVivo(),
-        IconButton(
-          tooltip: 'Actualizar la lista de pedidos',
-          onPressed: () => ref.read(accionesPedidosProvider).refrescar(),
-          icon: const Icon(Icons.refresh_rounded),
-        ),
-        if (total != null && total > 0)
-          FilledButton.icon(
+    final nuevoPedido = total != null && total > 0
+        ? FilledButton.icon(
             onPressed: _nuevoPedido,
             icon: const Icon(Icons.add),
             label: const Text('Nuevo pedido'),
-          ),
-      ],
-      child: cuerpo,
+          )
+        : null;
+    final actualizar = IconButton(
+      tooltip: 'Actualizar la lista de pedidos',
+      onPressed: () => ref.read(accionesPedidosProvider).refrescar(),
+      icon: const Icon(Icons.refresh_rounded),
     );
+    // La lista de la etapa se pide aquí (no dentro de un LayoutBuilder) para
+    // que la pantalla se entere cuando cambia.
+    final consultaLista = cuentas == null || total == 0
+        ? null
+        : ref.watch(paginasPedidosProvider(_grupo, _buscado));
+
+    return LayoutBuilder(
+      builder: (context, limites) {
+        final util = limites.maxWidth - margenDePagina(limites.maxWidth) * 2;
+        if (util >= _anchoConDetalle) {
+          return PaginaPanel(
+            titulo: 'Pedidos',
+            descripcion:
+                'Confirma, despacha y cobra los pedidos de tus clientes.',
+            acciones: [const _IndicadorEnVivo(), actualizar, ?nuevoPedido],
+            child: cuerpo,
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: () async => ref.read(accionesPedidosProvider).refrescar(),
+          child: PaginaDeslizable(
+            titulo: 'Pedidos',
+            juntoAlTitulo: const _IndicadorEnVivo(),
+            descripcion: util < 600
+                ? null
+                : 'Confirma, despacha y cobra los pedidos de tus clientes.',
+            iconos: [actualizar],
+            acciones: [?nuevoPedido],
+            contenido: (context, ancho) {
+              if (cuentas == null || total == 0 || consultaLista == null) {
+                return [
+                  SliverFillRemaining(hasScrollBody: false, child: cuerpo),
+                ];
+              }
+              return _angosta(
+                cuentas,
+                {for (final c in clientes) c.id: c.nombreNegocio},
+                consultaLista,
+                enTabla: ancho >= _anchoTabla,
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buscador() => TextField(
+    controller: _busqueda,
+    onChanged: _alEscribir,
+    decoration: InputDecoration(
+      hintText: 'Buscar por n.º o cliente',
+      prefixIcon: const Icon(Icons.search),
+      isDense: true,
+      suffixIcon: _busqueda.text.isEmpty
+          ? null
+          : IconButton(
+              tooltip: 'Quitar búsqueda',
+              onPressed: _quitarBusqueda,
+              icon: const Icon(Icons.close_rounded, size: 18),
+            ),
+    ),
+  );
+
+  Widget _etapas(Map<GrupoPedidos, int> cuentas, {bool enUnaFila = false}) =>
+      PastillasFiltro(
+        enUnaFila: enUnaFila,
+        pastillas: [
+          for (final grupo in GrupoPedidos.values)
+            PastillaFiltro(
+              texto: '${nombreGrupo(grupo)} (${cuentas[grupo] ?? 0})',
+              seleccionada: _grupo == grupo,
+              // El pedido abierto se mantiene al pasar de etapa: así se
+              // puede revisar otra lista sin perderlo de vista.
+              alTocar: () => setState(() => _grupo = grupo),
+            ),
+        ],
+      );
+
+  /// La página que se desplaza entera (celular y tablet): buscador, etapas
+  /// en una fila y los pedidos como tarjetas o, si hay ancho, como tabla.
+  List<Widget> _angosta(
+    Map<GrupoPedidos, int> cuentas,
+    Map<String, String> nombreCliente,
+    AsyncValue<ListaPedidos> consulta, {
+    required bool enTabla,
+  }) {
+    final lista = consulta.value;
+    final Widget? aviso;
+    if (lista == null) {
+      aviso = consulta.hasError
+          ? EstadoAviso.error(
+              alReintentar: () =>
+                  ref.invalidate(paginasPedidosProvider(_grupo, _buscado)),
+            )
+          : const EstadoCarga();
+    } else if (lista.pedidos.isEmpty) {
+      aviso = _vacio();
+    } else {
+      aviso = null;
+    }
+
+    return [
+      SliverToBoxAdapter(child: _buscador()),
+      const SliverToBoxAdapter(child: SizedBox(height: 12)),
+      SliverToBoxAdapter(child: _etapas(cuentas, enUnaFila: !enTabla)),
+      const SliverToBoxAdapter(child: SizedBox(height: 16)),
+      if (lista == null || aviso != null)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 48),
+            child: aviso,
+          ),
+        )
+      else if (enTabla)
+        _tablaSliver(lista.pedidos, nombreCliente)
+      else
+        SliverList.separated(
+          itemCount: lista.pedidos.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
+          itemBuilder: (context, indice) {
+            final pedido = lista.pedidos[indice];
+            return _TarjetaPedido(
+              pedido: pedido,
+              cliente: nombreCliente[pedido.clienteId] ?? 'Cliente',
+              alTocar: () => _abrir(pedido, alLado: false),
+            );
+          },
+        ),
+      if (lista != null && (lista.hayMas || lista.falloAlCargarMas))
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Center(
+              child: _CargarMas(lista: lista, alTocar: _cargarMas),
+            ),
+          ),
+        ),
+    ];
   }
 
   Widget _contenido(
@@ -239,37 +392,12 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
         }
 
         final filtros = Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: 12,
+          runSpacing: 10,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            SizedBox(
-              width: 240,
-              child: TextField(
-                controller: _busqueda,
-                onChanged: _alEscribir,
-                decoration: InputDecoration(
-                  hintText: 'Buscar por n.º o cliente',
-                  prefixIcon: const Icon(Icons.search),
-                  isDense: true,
-                  suffixIcon: _busqueda.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Quitar búsqueda',
-                          onPressed: _quitarBusqueda,
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                        ),
-                ),
-              ),
-            ),
-            for (final grupo in GrupoPedidos.values)
-              ChoiceChip(
-                label: Text('${nombreGrupo(grupo)} (${cuentas[grupo] ?? 0})'),
-                selected: _grupo == grupo,
-                // El pedido abierto se mantiene al pasar de etapa: así se
-                // puede revisar otra lista sin perderlo de vista.
-                onSelected: (_) => setState(() => _grupo = grupo),
-              ),
+            SizedBox(width: 240, child: _buscador()),
+            _etapas(cuentas),
           ],
         );
 
@@ -413,80 +541,145 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
   }) {
     final seleccion = pedidos.indexWhere((p) => p.id == _seleccionadoId);
     return TablaPanel(
-      columnas: const [
-        ColumnaTabla('Pedido', ancho: 110),
-        ColumnaTabla('Cliente', flex: 3),
-        ColumnaTabla('Total', ancho: 96, aLaDerecha: true),
-        ColumnaTabla('Cobro', ancho: 104),
-      ],
+      columnas: _columnas,
       cantidadFilas: pedidos.length,
       filaSeleccionada: seleccion < 0 ? null : seleccion,
       alTocarFila: (indice) => _abrir(pedidos[indice], alLado: alLado),
-      celdasDeFila: (context, indice) {
-        final pedido = pedidos[indice];
-        final lineas = pedido.items.length;
-        return [
+      celdasDeFila: (context, indice) =>
+          _celdas(pedidos[indice], nombreCliente),
+    );
+  }
+
+  /// La misma tabla para la página que se desplaza entera (tablet).
+  Widget _tablaSliver(List<Pedido> pedidos, Map<String, String> nombreCliente) {
+    return SliverTablaPanel(
+      columnas: _columnas,
+      cantidadFilas: pedidos.length,
+      alTocarFila: (indice) => _abrir(pedidos[indice], alLado: false),
+      celdasDeFila: (context, indice) =>
+          _celdas(pedidos[indice], nombreCliente),
+    );
+  }
+
+  static const _columnas = [
+    ColumnaTabla('Pedido', ancho: 110),
+    ColumnaTabla('Cliente', flex: 3),
+    ColumnaTabla('Total', ancho: 96, aLaDerecha: true),
+    ColumnaTabla('Cobro', ancho: 104),
+  ];
+
+  List<Widget> _celdas(Pedido pedido, Map<String, String> nombreCliente) {
+    final lineas = pedido.items.length;
+    return [
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '#${pedido.numero}',
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              color: ColoresPanel.primario500,
+            ),
+          ),
+          Text(
+            fechaHoraCorta(pedido.creadoEn),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: ColoresPanel.neutro500),
+          ),
+        ],
+      ),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            nombreCliente[pedido.clienteId] ?? 'Cliente',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              color: ColoresPanel.neutro900,
+            ),
+          ),
+          Text(
+            '${lineas == 1 ? '1 producto' : '$lineas productos'} · '
+            '${estadoPedidoLegible(pedido.estado)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: ColoresPanel.neutro500),
+          ),
+        ],
+      ),
+      Text(
+        pedido.totalCentimos.formatoSoles,
+        maxLines: 1,
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      if (pedido.estado == EstadoPedido.cancelado)
+        const Text('—', style: TextStyle(color: ColoresPanel.neutro500))
+      else
+        Etiqueta(
+          estadoPagoLegible(pedido.estadoPago),
+          tono: tonoDePago(pedido.estadoPago),
+        ),
+    ];
+  }
+}
+
+/// Un pedido como tarjeta, para celular: a quién, cuándo, cuánto y si ya
+/// se cobró.
+class _TarjetaPedido extends StatelessWidget {
+  const _TarjetaPedido({
+    required this.pedido,
+    required this.cliente,
+    required this.alTocar,
+  });
+
+  final Pedido pedido;
+  final String cliente;
+  final VoidCallback alTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    final lineas = pedido.items.length;
+    return TarjetaFila(
+      alTocar: alTocar,
+      child: Row(
+        children: [
+          AvatarIniciales(cliente, tamano: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: DosLineas(
+              '#${pedido.numero} · $cliente',
+              '${fechaHoraCorta(pedido.creadoEn)} · '
+                  '${lineas == 1 ? '1 producto' : '$lineas productos'}',
+            ),
+          ),
+          const SizedBox(width: 8),
           Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.end,
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '#${pedido.numero}',
+                pedido.totalCentimos.formatoSoles,
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: ColoresPanel.primario500,
-                ),
-              ),
-              Text(
-                fechaHoraCorta(pedido.creadoEn),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: ColoresPanel.neutro500,
-                ),
-              ),
-            ],
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                nombreCliente[pedido.clienteId] ?? 'Cliente',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
                   color: ColoresPanel.neutro900,
                 ),
               ),
-              Text(
-                '${lineas == 1 ? '1 producto' : '$lineas productos'} · '
-                '${estadoPedidoLegible(pedido.estado)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: ColoresPanel.neutro500,
+              if (pedido.estado != EstadoPedido.cancelado) ...[
+                const SizedBox(height: 4),
+                Etiqueta(
+                  estadoPagoLegible(pedido.estadoPago),
+                  tono: tonoDePago(pedido.estadoPago),
                 ),
-              ),
+              ],
             ],
           ),
-          Text(
-            pedido.totalCentimos.formatoSoles,
-            maxLines: 1,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-          if (pedido.estado == EstadoPedido.cancelado)
-            const Text('—', style: TextStyle(color: ColoresPanel.neutro500))
-          else
-            Etiqueta(
-              estadoPagoLegible(pedido.estadoPago),
-              tono: tonoDePago(pedido.estadoPago),
-            ),
-        ];
-      },
+        ],
+      ),
     );
   }
 }

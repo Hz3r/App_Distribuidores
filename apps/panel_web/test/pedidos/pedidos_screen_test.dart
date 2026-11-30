@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:panel_web/src/features/pedidos/domain/pedidos_en_vivo.dart';
 import 'package:panel_web/src/features/pedidos/domain/pedidos_repositorio.dart';
+import 'package:panel_web/src/features/pedidos/presentation/pedido_detalle.dart';
 import 'package:panel_web/src/features/pedidos/presentation/pedidos_providers.dart';
 import 'package:panel_web/src/features/pedidos/presentation/pedidos_screen.dart';
 import 'package:panel_web/src/shared/widgets/selector_buscable.dart';
@@ -520,11 +521,12 @@ void main() {
     expect(find.text('Nuevo pedido'), findsOneWidget);
   });
 
-  testWidgets('en pantalla angosta el detalle se abre en un diálogo', (
-    tester,
-  ) async {
-    await montar(tester, tamano: const Size(700, 900));
+  testWidgets('en tablet la página se desplaza entera y el detalle se abre en '
+      'una ventana', (tester) async {
+    await montar(tester, tamano: const Size(760, 900));
 
+    // Tabla, sin panel al lado.
+    expect(find.byType(SliverTablaPanel), findsOneWidget);
     expect(find.text('Elige un pedido'), findsNothing);
     await abrir(tester, '#1043');
 
@@ -532,6 +534,32 @@ void main() {
     await tester.tap(find.byTooltip('Cerrar detalle'));
     await tester.pumpAndSettle();
     expect(find.text('Pedido #1043'), findsNothing);
+  });
+
+  testWidgets('en celular cada pedido es una tarjeta con el cliente primero, '
+      'y el detalle ocupa la pantalla', (tester) async {
+    await montar(tester, tamano: const Size(390, 844));
+
+    expect(find.byType(SliverTablaPanel), findsNothing);
+    expect(find.text('#1043 · Bodega El Roble'), findsOneWidget);
+    // Las etapas siguen a la vista, en una fila.
+    expect(
+      find.widgetWithText(ChoiceChip, 'Por confirmar (1)'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('#1043 · Bodega El Roble'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pedido #1043'), findsOneWidget);
+    // A pantalla completa: tan ancho como el celular.
+    expect(tester.getSize(find.byType(PedidoDetalle)).width, 390);
+
+    await tester.tap(find.byTooltip('Cerrar detalle'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pedido #1043'), findsNothing);
+    // La lista sigue en su etapa.
+    expect(find.text('#1043 · Bodega El Roble'), findsOneWidget);
   });
 
   group('en vivo', () {

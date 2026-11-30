@@ -9,6 +9,7 @@ class PastillaFiltro {
     required this.seleccionada,
     required this.alTocar,
     this.icono,
+    this.colorIcono = ColoresPanel.peligro500,
   });
 
   final String texto;
@@ -17,6 +18,9 @@ class PastillaFiltro {
 
   /// Icono antes del texto (por ejemplo, una alerta).
   final IconData? icono;
+
+  /// Color del icono mientras la pastilla no está elegida.
+  final Color colorIcono;
 }
 
 /// Filtros en forma de pastilla; la elegida va en azul oscuro. Con
@@ -65,7 +69,7 @@ class _Pastilla extends StatelessWidget {
           : Icon(
               icono,
               size: 18,
-              color: elegida ? ColoresPanel.blanco : ColoresPanel.peligro500,
+              color: elegida ? ColoresPanel.blanco : pastilla.colorIcono,
             ),
       selected: elegida,
       onSelected: (_) => pastilla.alTocar(),

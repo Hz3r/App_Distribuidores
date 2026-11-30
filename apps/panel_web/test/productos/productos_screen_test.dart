@@ -199,4 +199,22 @@ void main() {
     );
     expect(find.text('Editar producto'), findsOneWidget);
   });
+
+  testWidgets('en celular cada producto es una tarjeta con su nombre, precio '
+      'y disponible', (tester) async {
+    await montarSeccion(
+      tester,
+      const ProductosScreen(),
+      catalogo: catalogoDemo(),
+      tamano: const Size(390, 844),
+    );
+
+    // Antes la tabla angosta escondía el nombre del producto.
+    expect(find.text('Cerveza Lager'), findsOneWidget);
+    expect(find.text('Botella · S/ 8.50'), findsOneWidget);
+    expect(find.text('600 botellas'), findsOneWidget);
+    expect(find.text('Precio base'), findsNWidgets(2));
+    expect(find.byType(Switch), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
 }

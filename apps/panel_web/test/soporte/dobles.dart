@@ -316,7 +316,11 @@ class CatalogoDoble implements CatalogoRepositorio {
     required bool activo,
   }) async {
     _anotar('cambiarActivoProducto', '$productoId $activo');
+    await esperaCambioActivo?.future;
   }
+
+  /// Si no es null, cambiarActivoProducto no termina hasta completarlo.
+  Completer<void>? esperaCambioActivo;
 
   int presentacionesCreadas = 0;
 

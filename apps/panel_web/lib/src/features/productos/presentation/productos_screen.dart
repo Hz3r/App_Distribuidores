@@ -53,13 +53,26 @@ class _ProductosScreenState extends ConsumerState<ProductosScreen> {
     }
   }
 
+  /// "Visible" elegido por producto mientras se guarda y se recarga la
+  /// lista: el interruptor cambia al clic, sin esperar al servidor.
+  final _visibles = <String, bool>{};
+
+  bool _esVisible(Producto producto) =>
+      _visibles[producto.id] ?? producto.activo;
+
   Future<void> _cambiarVisible(Producto producto, bool visible) async {
     final avisos = ScaffoldMessenger.maybeOf(context);
+    setState(() => _visibles[producto.id] = visible);
     try {
       await ref
           .read(accionesCatalogoProvider)
           .cambiarVisible(producto, visible: visible);
     } catch (e) {
+      // No se guardó: vuelve a como estaba, salvo que ya lo hayan vuelto a
+      // cambiar.
+      if (mounted && _visibles[producto.id] == visible) {
+        setState(() => _visibles.remove(producto.id));
+      }
       avisos?.showSnackBar(SnackBar(content: Text(mensajeDe(e))));
     }
   }
@@ -97,6 +110,11 @@ class _ProductosScreenState extends ConsumerState<ProductosScreen> {
             : null,
       );
     } else {
+      // Lo que ya llegó del servidor no necesita el valor local.
+      _visibles.removeWhere(
+        (id, visible) =>
+            productos.any((p) => p.id == id && p.activo == visible),
+      );
       cuerpo = _lista(productos, categorias, esAdmin);
     }
 
@@ -230,11 +248,11 @@ class _ProductosScreenState extends ConsumerState<ProductosScreen> {
           _CeldaDisponible(producto),
           if (esAdmin)
             Switch(
-              value: producto.activo,
+              value: _esVisible(producto),
               onChanged: (valor) => _cambiarVisible(producto, valor),
             )
           else
-            Text(producto.activo ? 'Sí' : 'No'),
+            Text(_esVisible(producto) ? 'Sí' : 'No'),
           if (esAdmin)
             IconButton(
               tooltip: 'Editar ${producto.nombre}',

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -124,6 +126,35 @@ void main() {
 
     expect(catalogo.llamadas, ['cambiarActivoProducto p1 false']);
     expect(catalogo.lecturasProductos, 2);
+  });
+
+  testWidgets('el interruptor cambia al clic, sin esperar al servidor', (
+    tester,
+  ) async {
+    final espera = Completer<void>();
+    final catalogo = catalogoDemo()..esperaCambioActivo = espera;
+    await montarSeccion(tester, const ProductosScreen(), catalogo: catalogo);
+
+    await tester.tap(find.byType(Switch).first);
+    await tester.pump();
+
+    expect(tester.widget<Switch>(find.byType(Switch).first).value, isFalse);
+    espera.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(find.byType(Switch).first).value, isFalse);
+  });
+
+  testWidgets('si no se guarda, el interruptor vuelve y lo avisa', (
+    tester,
+  ) async {
+    final catalogo = catalogoDemo()..fallarEn = 'cambiarActivoProducto';
+    await montarSeccion(tester, const ProductosScreen(), catalogo: catalogo);
+
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<Switch>(find.byType(Switch).first).value, isTrue);
+    expect(find.byType(SnackBar), findsOneWidget);
   });
 
   testWidgets('el vendedor ve el catálogo pero no puede crear ni editar', (

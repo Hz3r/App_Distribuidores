@@ -144,6 +144,32 @@ void main() {
     expect(tester.widget<Switch>(find.byType(Switch).first).value, isFalse);
   });
 
+  testWidgets('dos clics rápidos se envían en orden y gana el último', (
+    tester,
+  ) async {
+    final espera = Completer<void>();
+    final catalogo = catalogoDemo()..esperaCambioActivo = espera;
+    await montarSeccion(tester, const ProductosScreen(), catalogo: catalogo);
+    final interruptor = find.byType(Switch).first;
+
+    await tester.tap(interruptor);
+    await tester.pump();
+    await tester.tap(interruptor);
+    await tester.pump();
+
+    // El segundo espera a que termine el primero.
+    expect(catalogo.llamadas, ['cambiarActivoProducto p1 false']);
+    expect(tester.widget<Switch>(interruptor).value, isTrue);
+    espera.complete();
+    await tester.pumpAndSettle();
+
+    expect(catalogo.llamadas, [
+      'cambiarActivoProducto p1 false',
+      'cambiarActivoProducto p1 true',
+    ]);
+    expect(tester.widget<Switch>(interruptor).value, isTrue);
+  });
+
   testWidgets('si no se guarda, el interruptor vuelve y lo avisa', (
     tester,
   ) async {

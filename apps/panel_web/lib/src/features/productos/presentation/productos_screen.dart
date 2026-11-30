@@ -57,23 +57,48 @@ class _ProductosScreenState extends ConsumerState<ProductosScreen> {
   /// lista: el interruptor cambia al clic, sin esperar al servidor.
   final _visibles = <String, bool>{};
 
+  /// Productos con un cambio de "Visible" en camino al servidor.
+  final _enviando = <String>{};
+
   bool _esVisible(Producto producto) =>
       _visibles[producto.id] ?? producto.activo;
 
+  /// Los cambios de un mismo producto se envían de a uno, en orden, y el
+  /// último clic es el que queda guardado. Así dos clics rápidos no llegan
+  /// cruzados al servidor.
   Future<void> _cambiarVisible(Producto producto, bool visible) async {
+    final id = producto.id;
+    setState(() => _visibles[id] = visible);
+    // Ya hay un envío en curso: al terminar, envía este último valor.
+    if (!_enviando.add(id)) return;
+
     final avisos = ScaffoldMessenger.maybeOf(context);
-    setState(() => _visibles[producto.id] = visible);
+    bool? enviado;
     try {
-      await ref
-          .read(accionesCatalogoProvider)
-          .cambiarVisible(producto, visible: visible);
+      while (mounted) {
+        final deseado = _visibles[id];
+        if (deseado == null || deseado == enviado) break;
+        await ref
+            .read(accionesCatalogoProvider)
+            .cambiarVisible(producto, visible: deseado);
+        enviado = deseado;
+      }
     } catch (e) {
-      // No se guardó: vuelve a como estaba, salvo que ya lo hayan vuelto a
-      // cambiar.
-      if (mounted && _visibles[producto.id] == visible) {
-        setState(() => _visibles.remove(producto.id));
+      // No se guardó: vuelve a lo último que sí se guardó.
+      if (mounted) {
+        setState(() {
+          if (enviado case final guardado?) {
+            _visibles[id] = guardado;
+          } else {
+            _visibles.remove(id);
+          }
+        });
       }
       avisos?.showSnackBar(SnackBar(content: Text(mensajeDe(e))));
+    } finally {
+      _enviando.remove(id);
+      // Para soltar el valor local en cuanto la lista lo confirme.
+      if (mounted) setState(() {});
     }
   }
 
@@ -110,9 +135,11 @@ class _ProductosScreenState extends ConsumerState<ProductosScreen> {
             : null,
       );
     } else {
-      // Lo que ya llegó del servidor no necesita el valor local.
+      // Lo que ya llegó del servidor no necesita el valor local (salvo que
+      // todavía se esté enviando: la lista puede venir de antes del envío).
       _visibles.removeWhere(
         (id, visible) =>
+            !_enviando.contains(id) &&
             productos.any((p) => p.id == id && p.activo == visible),
       );
       cuerpo = _lista(productos, categorias, esAdmin);

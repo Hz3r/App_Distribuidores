@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:panel_web/src/features/clientes/domain/clientes_repositorio.dart';
 import 'package:panel_web/src/features/invitaciones/presentation/invitaciones_screen.dart';
+import 'package:panel_web/src/shared/widgets/selector_buscable.dart';
 import 'package:panel_web/src/shared/widgets/tabla_panel.dart';
 
 import '../soporte/dobles_clientes.dart';
@@ -66,7 +67,7 @@ Finder enTabla(String texto) => find.descendant(
 );
 
 Finder selectorCliente() =>
-    find.widgetWithText(DropdownButtonFormField<String>, 'Cliente');
+    find.widgetWithText(SelectorBuscable<String>, 'Cliente');
 
 void main() {
   testWidgets('lista los códigos con su cliente, su vencimiento, su estado '
@@ -192,14 +193,14 @@ void main() {
     // "Tienda Vieja" sigue en la tabla, pero no entre las opciones.
     expect(
       find.descendant(
-        of: find.byType(DropdownMenuItem<String>),
+        of: find.byType(OpcionesSelector<String>),
         matching: find.text('Tienda Vieja'),
       ),
       findsNothing,
     );
     expect(
       find.descendant(
-        of: find.byType(DropdownMenuItem<String>),
+        of: find.byType(OpcionesSelector<String>),
         matching: find.text('Licorería La Esquina'),
       ),
       findsWidgets,

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/widgets/estados.dart';
+import '../../../shared/widgets/selector_buscable.dart';
 import '../../clientes/domain/clientes_repositorio.dart';
 import '../../clientes/presentation/clientes_providers.dart';
 
@@ -154,19 +155,15 @@ class _FormularioInvitacionState extends ConsumerState<FormularioInvitacion> {
             const SizedBox(height: 14),
           ],
           if (!_nuevo)
-            DropdownButtonFormField<String>(
+            SelectorBuscable<String>(
               key: ValueKey('cliente-$_version'),
-              initialValue: _clienteId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Cliente'),
-              items: [
+              etiqueta: 'Cliente',
+              valor: _clienteId,
+              opciones: [
                 for (final opcion in opciones)
-                  DropdownMenuItem(
-                    value: opcion.id,
-                    child: Text(opcion.nombre, overflow: TextOverflow.ellipsis),
-                  ),
+                  OpcionSelector(valor: opcion.id, texto: opcion.nombre),
               ],
-              onChanged: _generando
+              alCambiar: _generando
                   ? null
                   : (v) => setState(() => _clienteId = v),
               validator: (v) => v == null ? 'Elige un cliente.' : null,
@@ -197,15 +194,15 @@ class _FormularioInvitacionState extends ConsumerState<FormularioInvitacion> {
             ),
           ],
           const SizedBox(height: 12),
-          DropdownButtonFormField<int>(
+          SelectorBuscable<int>(
             key: ValueKey('dias-$_version'),
-            initialValue: _dias,
-            decoration: const InputDecoration(labelText: 'El código vence en'),
-            items: [
+            etiqueta: 'El código vence en',
+            valor: _dias,
+            opciones: [
               for (final dias in vigenciasInvitacion)
-                DropdownMenuItem(value: dias, child: Text('$dias días')),
+                OpcionSelector(valor: dias, texto: '$dias días'),
             ],
-            onChanged: _generando
+            alCambiar: _generando
                 ? null
                 : (v) => setState(() => _dias = v ?? _dias),
           ),

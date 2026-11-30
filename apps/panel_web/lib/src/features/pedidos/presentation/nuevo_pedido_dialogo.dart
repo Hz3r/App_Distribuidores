@@ -7,6 +7,7 @@ import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
 import '../../../shared/textos.dart';
 import '../../../shared/widgets/estados.dart';
+import '../../../shared/widgets/selector_buscable.dart';
 import '../../clientes/presentation/clientes_providers.dart';
 import '../../productos/presentation/catalogo_providers.dart';
 import '../domain/flujo_pedido.dart';
@@ -185,21 +186,14 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
                         style: tema.textTheme.bodyMedium,
                       ),
                       const SizedBox(height: 16),
-                      DropdownButtonFormField<String>(
-                        initialValue: _clienteId,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Cliente'),
-                        items: [
+                      SelectorBuscable<String>(
+                        etiqueta: 'Cliente',
+                        valor: _clienteId,
+                        opciones: [
                           for (final c in clientes)
-                            DropdownMenuItem(
-                              value: c.id,
-                              child: Text(
-                                c.nombreNegocio,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
+                            OpcionSelector(valor: c.id, texto: c.nombreNegocio),
                         ],
-                        onChanged: _guardando
+                        alCambiar: _guardando
                             ? null
                             : (v) => setState(() {
                                 _clienteId = v;
@@ -236,27 +230,24 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            child: DropdownButtonFormField<CondicionPago>(
-                              key: ValueKey(_condicion),
-                              initialValue: _condicion,
-                              decoration: InputDecoration(
-                                labelText: 'Forma de pago',
-                                helperText: cliente == null || puedeCredito
-                                    ? null
-                                    : 'Este cliente no tiene crédito.',
-                              ),
-                              items: [
-                                const DropdownMenuItem(
-                                  value: CondicionPago.contado,
-                                  child: Text('Al contado'),
+                            child: SelectorBuscable<CondicionPago>(
+                              etiqueta: 'Forma de pago',
+                              valor: _condicion,
+                              ayuda: cliente == null || puedeCredito
+                                  ? null
+                                  : 'Este cliente no tiene crédito.',
+                              opciones: [
+                                const OpcionSelector(
+                                  valor: CondicionPago.contado,
+                                  texto: 'Al contado',
                                 ),
                                 if (puedeCredito)
-                                  const DropdownMenuItem(
-                                    value: CondicionPago.credito,
-                                    child: Text('A crédito'),
+                                  const OpcionSelector(
+                                    valor: CondicionPago.credito,
+                                    texto: 'A crédito',
                                   ),
                               ],
-                              onChanged: _guardando
+                              alCambiar: _guardando
                                   ? null
                                   : (v) => setState(
                                       () => _condicion = v ?? _condicion,
@@ -265,22 +256,21 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: DropdownButtonFormField<MetodoPago?>(
-                              initialValue: _metodo,
-                              decoration: const InputDecoration(
-                                labelText: 'Piensa pagar con (opcional)',
-                              ),
-                              items: [
-                                const DropdownMenuItem<MetodoPago?>(
-                                  child: Text('No lo sé'),
+                            child: SelectorBuscable<MetodoPago>(
+                              etiqueta: 'Piensa pagar con (opcional)',
+                              valor: _metodo,
+                              opciones: [
+                                const OpcionSelector(
+                                  valor: null,
+                                  texto: 'No lo sé',
                                 ),
                                 for (final metodo in MetodoPago.values)
-                                  DropdownMenuItem<MetodoPago?>(
-                                    value: metodo,
-                                    child: Text(metodoPagoLegible(metodo)),
+                                  OpcionSelector(
+                                    valor: metodo,
+                                    texto: metodoPagoLegible(metodo),
                                   ),
                               ],
-                              onChanged: _guardando
+                              alCambiar: _guardando
                                   ? null
                                   : (v) => setState(() => _metodo = v),
                             ),
@@ -366,6 +356,14 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
     );
   }
 
+  /// Segunda línea de un producto en la lista: marca y cuánto queda.
+  String _detalleDe(_Opcion opcion) {
+    final disponible = opcion.presentacion.disponiblePara(opcion.producto);
+    final marca = opcion.producto.marca?.trim() ?? '';
+    final queda = disponible > 0 ? 'Disponibles: $disponible' : 'Agotado';
+    return marca.isEmpty ? queda : '$marca · $queda';
+  }
+
   Widget _filaLinea(
     int indice,
     _Linea linea,
@@ -380,28 +378,27 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: DropdownButtonFormField<String>(
-            initialValue: linea.presentacionId,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: 'Producto $numero',
-              helperText: disponible == null
-                  ? null
-                  : 'Disponibles: $disponible · '
-                        '${elegida!.presentacion.precioBaseCentimos.formatoSoles}'
-                        ' c/u',
-            ),
-            items: [
+          child: SelectorBuscable<String>(
+            etiqueta: 'Producto $numero',
+            valor: linea.presentacionId,
+            // Siempre con buscador: el catálogo crece.
+            conBuscador: true,
+            ayuda: disponible == null
+                ? null
+                : 'Disponibles: $disponible · '
+                      '${elegida!.presentacion.precioBaseCentimos.formatoSoles}'
+                      ' c/u',
+            opciones: [
               for (final o in opciones)
-                DropdownMenuItem(
-                  value: o.presentacion.id,
-                  child: Text(
-                    '${o.producto.nombre} · ${o.presentacion.nombre}',
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                OpcionSelector(
+                  valor: o.presentacion.id,
+                  texto: '${o.producto.nombre} · ${o.presentacion.nombre}',
+                  detalle: _detalleDe(o),
+                  alFinal: o.presentacion.precioBaseCentimos.formatoSoles,
+                  habilitada: o.presentacion.disponiblePara(o.producto) > 0,
                 ),
             ],
-            onChanged: _guardando
+            alCambiar: _guardando
                 ? null
                 : (v) => setState(() => linea.presentacionId = v),
             validator: (v) => v == null ? 'Elige un producto.' : null,

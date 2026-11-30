@@ -6,6 +6,7 @@ import 'package:panel_web/src/features/pedidos/domain/pedidos_en_vivo.dart';
 import 'package:panel_web/src/features/pedidos/domain/pedidos_repositorio.dart';
 import 'package:panel_web/src/features/pedidos/presentation/pedidos_providers.dart';
 import 'package:panel_web/src/features/pedidos/presentation/pedidos_screen.dart';
+import 'package:panel_web/src/shared/widgets/selector_buscable.dart';
 import 'package:panel_web/src/shared/widgets/tabla_panel.dart';
 
 import '../soporte/dobles.dart';
@@ -406,13 +407,11 @@ void main() {
     expect(find.text('Elige un producto.'), findsOneWidget);
     expect(pedidos.llamadas, isEmpty);
 
-    await tester.tap(
-      find.widgetWithText(DropdownButtonFormField<String>, 'Cliente'),
-    );
+    await tester.tap(find.widgetWithText(SelectorBuscable<String>, 'Cliente'));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
-        of: find.byType(DropdownMenuItem<String>),
+        of: find.byType(OpcionesSelector<String>),
         matching: find.text('Tienda Vieja'),
       ),
       findsNothing,
@@ -422,7 +421,7 @@ void main() {
     expect(find.text('Este cliente no tiene crédito.'), findsOneWidget);
 
     await tester.tap(
-      find.widgetWithText(DropdownButtonFormField<String>, 'Producto 1'),
+      find.widgetWithText(SelectorBuscable<String>, 'Producto 1'),
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('Ron Oculto'), findsNothing);
@@ -460,14 +459,12 @@ void main() {
 
     await tester.tap(find.text('Nuevo pedido'));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.widgetWithText(DropdownButtonFormField<String>, 'Cliente'),
-    );
+    await tester.tap(find.widgetWithText(SelectorBuscable<String>, 'Cliente'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bodega El Roble').last);
     await tester.pumpAndSettle();
     await tester.tap(
-      find.widgetWithText(DropdownButtonFormField<String>, 'Producto 1'),
+      find.widgetWithText(SelectorBuscable<String>, 'Producto 1'),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cerveza Lager · Botella').last);

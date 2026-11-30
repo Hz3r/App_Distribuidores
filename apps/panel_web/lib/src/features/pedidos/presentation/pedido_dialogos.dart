@@ -6,6 +6,7 @@ import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
 import '../../../shared/textos.dart';
 import '../../../shared/widgets/estados.dart';
+import '../../../shared/widgets/selector_buscable.dart';
 import 'pedidos_providers.dart';
 
 /// Pide el motivo y cancela (o rechaza) el pedido. Devuelve `true` si se
@@ -281,17 +282,17 @@ class _RegistrarPagoDialogoState extends ConsumerState<RegistrarPagoDialogo> {
                 validator: _validarMonto,
               ),
               const SizedBox(height: 12),
-              DropdownButtonFormField<MetodoPago>(
-                initialValue: _metodo,
-                decoration: const InputDecoration(labelText: 'Cómo pagó'),
-                items: [
+              SelectorBuscable<MetodoPago>(
+                etiqueta: 'Cómo pagó',
+                valor: _metodo,
+                opciones: [
                   for (final metodo in MetodoPago.values)
-                    DropdownMenuItem(
-                      value: metodo,
-                      child: Text(metodoPagoLegible(metodo)),
+                    OpcionSelector(
+                      valor: metodo,
+                      texto: metodoPagoLegible(metodo),
                     ),
                 ],
-                onChanged: _guardando
+                alCambiar: _guardando
                     ? null
                     : (v) => setState(() => _metodo = v ?? _metodo),
               ),

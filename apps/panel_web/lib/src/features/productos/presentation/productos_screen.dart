@@ -12,6 +12,7 @@ import '../../sesion/presentation/control_acceso.dart';
 import '../domain/filtro_productos.dart';
 import 'catalogo_providers.dart';
 import 'categorias_dialogo.dart';
+import 'importar_dialogo.dart';
 import 'producto_formulario.dart';
 
 /// Catálogo del distribuidor: lo que sus clientes ven en la app.
@@ -106,6 +107,12 @@ class _ProductosScreenState extends ConsumerState<ProductosScreen> {
           : '${productos.length} en tu catálogo · lo que ven tus clientes en '
                 'la app.',
       acciones: [
+        if (esAdmin && productos != null)
+          OutlinedButton.icon(
+            onPressed: () => ImportarDialogo.mostrar(context),
+            icon: const Icon(Icons.upload_file_outlined, size: 18),
+            label: const Text('Importar'),
+          ),
         if (esAdmin && productos != null)
           OutlinedButton.icon(
             onPressed: () => CategoriasDialogo.mostrar(context),
@@ -341,8 +348,13 @@ class _CeldaPrecio extends StatelessWidget {
         if (otras > 0 || conCantidad)
           Text(
             [
+              // Corto si va junto a "precio por cantidad", para que quepa.
               if (otras > 0)
-                otras == 1 ? '+1 presentación' : '+$otras presentaciones',
+                conCantidad
+                    ? '+$otras más'
+                    : otras == 1
+                    ? '+1 presentación'
+                    : '+$otras presentaciones',
               if (conCantidad) 'precio por cantidad',
             ].join(' · '),
             maxLines: 1,

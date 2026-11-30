@@ -7,6 +7,7 @@ import 'package:panel_web/src/features/clientes/presentation/clientes_providers.
 import 'package:panel_web/src/features/configuracion/presentation/configuracion_providers.dart';
 import 'package:panel_web/src/features/cuenta/presentation/cuenta_providers.dart';
 import 'package:panel_web/src/features/pedidos/presentation/pedidos_providers.dart';
+import 'package:panel_web/src/features/productos/domain/archivos_importacion.dart';
 import 'package:panel_web/src/features/productos/presentation/catalogo_providers.dart';
 import 'package:panel_web/src/features/reportes/presentation/reportes_providers.dart';
 import 'package:panel_web/src/features/sesion/presentation/control_acceso.dart';
@@ -26,6 +27,7 @@ Future<void> montarSeccion(
   WidgetTester tester,
   Widget seccion, {
   CatalogoDoble? catalogo,
+  ArchivosImportacion? archivos,
   ClientesDoble? clientes,
   PedidosDoble? pedidos,
   AvisosDoble? avisos,
@@ -74,6 +76,8 @@ Future<void> montarSeccion(
         catalogoRepositorioProvider.overrideWithValue(
           catalogo ?? CatalogoDoble(),
         ),
+        if (archivos != null)
+          archivosImportacionProvider.overrideWithValue(archivos),
         clientesRepositorioProvider.overrideWithValue(
           clientes ?? ClientesDoble(),
         ),

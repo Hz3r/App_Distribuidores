@@ -64,6 +64,59 @@ final class CatalogoRepositorioProvider
 String _$catalogoRepositorioHash() =>
     r'a483f98a008d270f5d9c13d8d051eb68226f5b72';
 
+/// Archivos de la importación (elegir el Excel, bajar la plantilla).
+
+@ProviderFor(archivosImportacion)
+final archivosImportacionProvider = ArchivosImportacionProvider._();
+
+/// Archivos de la importación (elegir el Excel, bajar la plantilla).
+
+final class ArchivosImportacionProvider
+    extends
+        $FunctionalProvider<
+          ArchivosImportacion,
+          ArchivosImportacion,
+          ArchivosImportacion
+        >
+    with $Provider<ArchivosImportacion> {
+  /// Archivos de la importación (elegir el Excel, bajar la plantilla).
+  ArchivosImportacionProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'archivosImportacionProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$archivosImportacionHash();
+
+  @$internal
+  @override
+  $ProviderElement<ArchivosImportacion> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  ArchivosImportacion create(Ref ref) {
+    return archivosImportacion(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ArchivosImportacion value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ArchivosImportacion>(value),
+    );
+  }
+}
+
+String _$archivosImportacionHash() =>
+    r'4213ae027008a9cf8e56f7183c3b56dd37fccaf8';
+
 /// Categorías del distribuidor activo.
 
 @ProviderFor(categorias)

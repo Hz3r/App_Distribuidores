@@ -5,9 +5,13 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../shared/imagenes.dart';
 import '../../sesion/presentation/control_acceso.dart';
+import '../../../shared/formato.dart';
+import '../data/archivos_importacion_navegador.dart';
 import '../data/catalogo_repositorio_supabase.dart';
+import '../domain/archivos_importacion.dart';
 import '../domain/catalogo_repositorio.dart';
 import '../domain/guardar_producto.dart' as dominio;
+import '../domain/importar_productos.dart';
 
 part 'catalogo_providers.g.dart';
 
@@ -16,6 +20,26 @@ part 'catalogo_providers.g.dart';
 @Riverpod(keepAlive: true)
 CatalogoRepositorio catalogoRepositorio(Ref ref) =>
     CatalogoRepositorioSupabase(supabase);
+
+/// Archivos de la importación (elegir el Excel, bajar la plantilla).
+@Riverpod(keepAlive: true)
+ArchivosImportacion archivosImportacion(Ref ref) =>
+    const ArchivosImportacionNavegador();
+
+/// Cómo terminó una importación.
+class ResultadoImportacion {
+  const ResultadoImportacion({
+    required this.creados,
+    required this.actualizados,
+    required this.fallidos,
+  });
+
+  final int creados;
+  final int actualizados;
+
+  /// Productos que no se pudieron guardar, con el motivo.
+  final List<(String, String)> fallidos;
+}
 
 /// Categorías del distribuidor activo.
 @riverpod
@@ -161,6 +185,137 @@ class AccionesCatalogo {
             stackTrace: st,
           );
         }
+      }
+    }
+  }
+
+  /// Importa el [plan]: crea las categorías nuevas y luego cada producto,
+  /// uno por uno. Si uno falla, sigue con los demás y lo informa.
+  /// [alAvanzar] recibe (hechos, total) después de cada producto.
+  Future<ResultadoImportacion> importar(
+    PlanImportacion plan, {
+    void Function(int hechos, int total)? alAvanzar,
+  }) async {
+    final distribuidorId = _distribuidorId;
+    final aGuardar = plan.aGuardar;
+    var creados = 0;
+    var actualizados = 0;
+    final fallidos = <(String, String)>[];
+    try {
+      // Categorías: las existentes y las que hay que crear, por nombre.
+      final existentes = await _repositorio.listarCategorias(distribuidorId);
+      final idCategoria = {
+        for (final c in existentes) normalizarBusqueda(c.nombre): c.id,
+      };
+      var orden = existentes.fold<int>(-1, (m, c) => c.orden > m ? c.orden : m);
+      for (final nombre in plan.categoriasNuevas) {
+        final nueva = await _repositorio.crearCategoria(
+          distribuidorId,
+          nombre,
+          orden: ++orden,
+        );
+        idCategoria[normalizarBusqueda(nombre)] = nueva.id;
+      }
+
+      for (final (i, producto) in aGuardar.indexed) {
+        try {
+          await _importarProducto(
+            distribuidorId,
+            producto,
+            idCategoria[normalizarBusqueda(producto.categoria ?? '')],
+          );
+          if (producto.accion == AccionImportacion.nuevo) {
+            creados++;
+          } else {
+            actualizados++;
+          }
+        } catch (e) {
+          fallidos.add((producto.nombre, mensajeDe(e)));
+        }
+        alAvanzar?.call(i + 1, aGuardar.length);
+      }
+    } finally {
+      _ref
+        ..invalidate(productosProvider)
+        ..invalidate(categoriasProvider);
+    }
+    return ResultadoImportacion(
+      creados: creados,
+      actualizados: actualizados,
+      fallidos: fallidos,
+    );
+  }
+
+  Future<void> _importarProducto(
+    String distribuidorId,
+    ProductoAImportar producto,
+    String? categoriaId,
+  ) async {
+    final existente = producto.existente;
+    if (existente == null) {
+      final id = await _repositorio.crearProducto(
+        distribuidorId,
+        DatosProducto(
+          nombre: producto.nombre,
+          unidadBase: producto.unidad,
+          categoriaId: categoriaId,
+          marca: producto.marca,
+          sku: producto.sku,
+        ),
+      );
+      for (final (orden, p) in producto.presentaciones.indexed) {
+        await _repositorio.crearPresentacion(
+          distribuidorId: distribuidorId,
+          productoId: id,
+          datos: DatosPresentacion(
+            nombre: p.nombre,
+            factor: p.factor,
+            precioBaseCentimos: p.precioCentimos,
+          ),
+          orden: orden,
+        );
+      }
+      if (producto.disponible > 0) {
+        await _repositorio.registrarMovimiento(
+          productoId: id,
+          tipo: TipoMovimientoStock.ingreso,
+          cantidad: producto.disponible,
+          nota: 'Importado desde Excel',
+        );
+      }
+      return;
+    }
+
+    // Ya existe: precios de las presentaciones que coinciden y las nuevas
+    // al final. No se toca su disponibilidad ni sus otros datos.
+    var orden = existente.presentaciones.fold<int>(
+      -1,
+      (m, p) => p.orden > m ? p.orden : m,
+    );
+    for (final p in producto.presentaciones) {
+      final anterior = p.existente;
+      if (anterior == null) {
+        await _repositorio.crearPresentacion(
+          distribuidorId: distribuidorId,
+          productoId: existente.id,
+          datos: DatosPresentacion(
+            nombre: p.nombre,
+            factor: p.factor,
+            precioBaseCentimos: p.precioCentimos,
+          ),
+          orden: ++orden,
+        );
+      } else if (p.cambia) {
+        await _repositorio.actualizarPresentacion(
+          DatosPresentacion(
+            id: anterior.id,
+            nombre: anterior.nombre,
+            factor: anterior.factor,
+            precioBaseCentimos: p.precioCentimos,
+            activo: anterior.activo,
+          ),
+          anterior.orden,
+        );
       }
     }
   }

@@ -9,6 +9,15 @@ import '../../../shared/widgets/estados.dart';
 import '../../sesion/presentation/control_acceso.dart';
 import 'clientes_providers.dart';
 
+/// Mensaje listo para enviar al cliente con su código.
+String mensajeDeInvitacion({
+  required String distribuidor,
+  required Invitacion invitacion,
+}) =>
+    'Hola. Ya puedes hacer tus pedidos a $distribuidor desde la app. '
+    'Crea tu cuenta y escribe este código: ${invitacion.codigo}. '
+    'Vence el ${fechaCorta(invitacion.venceEn)}.';
+
 /// Diálogo para generar el código con el que un cliente entra a la app.
 /// Primero pide para quién y por cuánto tiempo; al generarlo, muestra el
 /// código para copiarlo o compartirlo.
@@ -191,10 +200,10 @@ class _InvitarDialogoState extends ConsumerState<InvitarDialogo> {
         ref.watch(membresiaActivaProvider)?.distribuidor?.nombreVisible ??
         'tu distribuidor';
     final vence = fechaCorta(invitacion.venceEn);
-    final mensaje =
-        'Hola. Ya puedes hacer tus pedidos a $distribuidor desde la app. '
-        'Crea tu cuenta y escribe este código: ${invitacion.codigo}. '
-        'Vence el $vence.';
+    final mensaje = mensajeDeInvitacion(
+      distribuidor: distribuidor,
+      invitacion: invitacion,
+    );
 
     return AlertDialog(
       title: const Text('Código generado'),

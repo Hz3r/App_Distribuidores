@@ -104,7 +104,12 @@ class PanelShell extends ConsumerWidget {
       children: [
         if (activa?.distribuidor case final distribuidor?)
           _AvisoEstado(estado: distribuidor.estado),
-        Expanded(child: child),
+        Expanded(
+          child: DecoratedBox(
+            decoration: const BoxDecoration(gradient: fondoDePagina),
+            child: child,
+          ),
+        ),
       ],
     );
 

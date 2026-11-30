@@ -42,11 +42,21 @@ const List<BoxShadow> sombraDeCaja = [
 /// Azul claro en el que terminan las barras con degradado.
 const Color primarioClaro = Color(0xFFA9C8F8);
 
-/// Barras verticales de los gráficos: azul pleno arriba, más claro abajo.
+/// Barras verticales de los gráficos: azul pleno en la base y más claro
+/// hacia la punta.
 const LinearGradient degradadoBarraVertical = LinearGradient(
+  begin: Alignment.bottomCenter,
+  end: Alignment.topCenter,
+  colors: [ColoresPanel.primario500, primarioClaro],
+);
+
+/// Fondo de las páginas, detrás de las tarjetas: un azul muy suave arriba
+/// que se va aclarando hasta el gris del fondo.
+const LinearGradient fondoDePagina = LinearGradient(
   begin: Alignment.topCenter,
   end: Alignment.bottomCenter,
-  colors: [ColoresPanel.primario500, primarioClaro],
+  colors: [ColoresPanel.primario100, Color(0xFFEFF4FD), ColoresPanel.neutro50],
+  stops: [0, 0.45, 1],
 );
 
 /// Tema del panel web.

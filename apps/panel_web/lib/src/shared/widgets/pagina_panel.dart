@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../config/tema_panel.dart';
+
 /// Margen de una página del panel según su ancho: más ajustado en celular.
 double margenDePagina(double ancho) => ancho < 600 ? 16 : 32;
 
@@ -85,8 +87,9 @@ class EncabezadoPagina extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       descripcion,
+                      // Sobre el azul del fondo, neutro500 no llega a 4.5:1.
                       style: tema.textTheme.bodyMedium?.copyWith(
-                        color: tema.colorScheme.onSurfaceVariant,
+                        color: ColoresPanel.neutro700,
                       ),
                     ),
                   ],

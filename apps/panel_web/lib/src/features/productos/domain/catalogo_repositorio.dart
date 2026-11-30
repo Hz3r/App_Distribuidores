@@ -55,6 +55,20 @@ class CambioCategoria {
   bool get vacio => nombre == null && orden == null && activo == null;
 }
 
+/// Un precio por cantidad: desde [cantidadMinima] se cobra
+/// [precioCentimos] por unidad de la presentación. [id] nulo = tramo nuevo.
+class DatosTramo {
+  const DatosTramo({
+    required this.cantidadMinima,
+    required this.precioCentimos,
+    this.id,
+  });
+
+  final String? id;
+  final int cantidadMinima;
+  final int precioCentimos;
+}
+
 /// Datos editables de una presentación. [id] nulo = presentación nueva.
 class DatosPresentacion {
   const DatosPresentacion({
@@ -63,6 +77,7 @@ class DatosPresentacion {
     required this.precioBaseCentimos,
     this.id,
     this.activo = true,
+    this.tramos,
   });
 
   final String? id;
@@ -72,6 +87,9 @@ class DatosPresentacion {
   final int factor;
   final int precioBaseCentimos;
   final bool activo;
+
+  /// Precios por cantidad como deben quedar. Null = no tocarlos.
+  final List<DatosTramo>? tramos;
 }
 
 /// Por qué falló una operación del catálogo. La pantalla decide el mensaje.
@@ -140,12 +158,29 @@ abstract interface class CatalogoRepositorio {
   /// Muestra u oculta el producto a los clientes.
   Future<void> cambiarActivoProducto(String productoId, {required bool activo});
 
-  Future<void> crearPresentacion({
+  /// Devuelve el id de la presentación creada.
+  Future<String> crearPresentacion({
     required String distribuidorId,
     required String productoId,
     required DatosPresentacion datos,
     required int orden,
   });
+
+  Future<void> crearPrecioVolumen({
+    required String distribuidorId,
+    required String presentacionId,
+    required int cantidadMinima,
+    required int precioCentimos,
+  });
+
+  Future<void> actualizarPrecioVolumen(
+    String id, {
+    required int cantidadMinima,
+    required int precioCentimos,
+  });
+
+  /// Los precios por cantidad sí se borran (contrato, módulo 2).
+  Future<void> borrarPrecioVolumen(String id);
 
   /// `datos.id` es obligatorio.
   Future<void> actualizarPresentacion(DatosPresentacion datos, int orden);

@@ -318,8 +318,10 @@ class CatalogoDoble implements CatalogoRepositorio {
     _anotar('cambiarActivoProducto', '$productoId $activo');
   }
 
+  int presentacionesCreadas = 0;
+
   @override
-  Future<void> crearPresentacion({
+  Future<String> crearPresentacion({
     required String distribuidorId,
     required String productoId,
     required DatosPresentacion datos,
@@ -330,6 +332,38 @@ class CatalogoDoble implements CatalogoRepositorio {
       '$productoId ${datos.nombre} x${datos.factor} '
           '${datos.precioBaseCentimos} orden=$orden',
     );
+    presentacionesCreadas++;
+    return 'pr-nueva-$presentacionesCreadas';
+  }
+
+  @override
+  Future<void> crearPrecioVolumen({
+    required String distribuidorId,
+    required String presentacionId,
+    required int cantidadMinima,
+    required int precioCentimos,
+  }) async {
+    _anotar(
+      'crearPrecioVolumen',
+      '$presentacionId desde=$cantidadMinima $precioCentimos',
+    );
+  }
+
+  @override
+  Future<void> actualizarPrecioVolumen(
+    String id, {
+    required int cantidadMinima,
+    required int precioCentimos,
+  }) async {
+    _anotar(
+      'actualizarPrecioVolumen',
+      '$id desde=$cantidadMinima $precioCentimos',
+    );
+  }
+
+  @override
+  Future<void> borrarPrecioVolumen(String id) async {
+    _anotar('borrarPrecioVolumen', id);
   }
 
   @override

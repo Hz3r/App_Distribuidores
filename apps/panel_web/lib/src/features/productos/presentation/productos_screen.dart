@@ -329,6 +329,7 @@ class _CeldaPrecio extends StatelessWidget {
     }
     final primera = activas.first;
     final otras = activas.length - 1;
+    final conCantidad = activas.any((p) => p.preciosVolumen.isNotEmpty);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -337,9 +338,15 @@ class _CeldaPrecio extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        if (otras > 0)
+        if (otras > 0 || conCantidad)
           Text(
-            otras == 1 ? '+1 presentación' : '+$otras presentaciones',
+            [
+              if (otras > 0)
+                otras == 1 ? '+1 presentación' : '+$otras presentaciones',
+              if (conCantidad) 'precio por cantidad',
+            ].join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 12, color: ColoresPanel.neutro500),
           ),
       ],

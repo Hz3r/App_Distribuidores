@@ -129,18 +129,67 @@ class CatalogoRepositorioSupabase implements CatalogoRepositorio {
   }
 
   @override
-  Future<void> crearPresentacion({
+  Future<String> crearPresentacion({
     required String distribuidorId,
     required String productoId,
     required DatosPresentacion datos,
     required int orden,
   }) {
     return _intentar(() async {
-      await _cliente.from('presentaciones').insert({
+      final fila = await _cliente
+          .from('presentaciones')
+          .insert({
+            'distribuidor_id': distribuidorId,
+            'producto_id': productoId,
+            ..._columnasPresentacion(datos, orden),
+          })
+          .select('id')
+          .single();
+      return fila['id'] as String;
+    });
+  }
+
+  @override
+  Future<void> crearPrecioVolumen({
+    required String distribuidorId,
+    required String presentacionId,
+    required int cantidadMinima,
+    required int precioCentimos,
+  }) {
+    return _intentar(() async {
+      await _cliente.from('precios_volumen').insert({
         'distribuidor_id': distribuidorId,
-        'producto_id': productoId,
-        ..._columnasPresentacion(datos, orden),
+        'presentacion_id': presentacionId,
+        'cantidad_minima': cantidadMinima,
+        'precio_centimos': precioCentimos,
       });
+    });
+  }
+
+  @override
+  Future<void> actualizarPrecioVolumen(
+    String id, {
+    required int cantidadMinima,
+    required int precioCentimos,
+  }) {
+    return _actualizar('precios_volumen', id, {
+      'cantidad_minima': cantidadMinima,
+      'precio_centimos': precioCentimos,
+    });
+  }
+
+  @override
+  Future<void> borrarPrecioVolumen(String id) {
+    return _intentar(() async {
+      // Un `delete` que la política no permite tampoco da error.
+      final filas = await _cliente
+          .from('precios_volumen')
+          .delete()
+          .eq('id', id)
+          .select('id');
+      if (filas.isEmpty) {
+        throw const ErrorCatalogo(MotivoErrorCatalogo.sinPermiso);
+      }
     });
   }
 

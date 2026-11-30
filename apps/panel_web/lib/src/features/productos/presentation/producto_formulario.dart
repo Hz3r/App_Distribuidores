@@ -8,6 +8,7 @@ import '../../../shared/formato.dart';
 import '../../../shared/imagenes.dart';
 import '../../../shared/widgets/estados.dart';
 import '../domain/catalogo_repositorio.dart';
+import '../domain/precios_cantidad.dart';
 import '../../configuracion/presentation/configuracion_providers.dart';
 import 'catalogo_providers.dart';
 
@@ -39,9 +40,11 @@ class _FilaPresentacion {
     String factor = '',
     String precio = '',
     this.activo = true,
+    List<_FilaTramo>? tramos,
   }) : nombre = TextEditingController(text: nombre),
        factor = TextEditingController(text: factor),
-       precio = TextEditingController(text: precio);
+       precio = TextEditingController(text: precio),
+       tramos = tramos ?? [];
 
   /// Null si aún no existe en la base de datos.
   final String? id;
@@ -50,9 +53,41 @@ class _FilaPresentacion {
   final TextEditingController precio;
   bool activo;
 
+  /// Precios por cantidad de esta presentación.
+  final List<_FilaTramo> tramos;
+
+  /// Errores de cada tramo, revisados juntos (repetidos, orden de precios).
+  List<ErroresTramo> revisar() => revisarTramos([
+    for (final t in tramos)
+      (
+        cantidad: parsearEntero(t.cantidad.text),
+        precio: parsearSoles(t.precio.text),
+      ),
+  ], precioBase: parsearSoles(precio.text));
+
   void dispose() {
     nombre.dispose();
     factor.dispose();
+    precio.dispose();
+    for (final t in tramos) {
+      t.dispose();
+    }
+  }
+}
+
+/// Un precio por cantidad mientras se edita.
+class _FilaTramo {
+  _FilaTramo({this.id, String cantidad = '', String precio = ''})
+    : cantidad = TextEditingController(text: cantidad),
+      precio = TextEditingController(text: precio);
+
+  /// Null si aún no existe en la base de datos.
+  final String? id;
+  final TextEditingController cantidad;
+  final TextEditingController precio;
+
+  void dispose() {
+    cantidad.dispose();
     precio.dispose();
   }
 }
@@ -101,6 +136,16 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
           factor: '${p.factor}',
           precio: solesEditables(p.precioBaseCentimos),
           activo: p.activo,
+          tramos: [
+            for (final v in [
+              ...p.preciosVolumen,
+            ]..sort((a, b) => a.cantidadMinima.compareTo(b.cantidadMinima)))
+              _FilaTramo(
+                id: v.id,
+                cantidad: '${v.cantidadMinima}',
+                precio: solesEditables(v.precioCentimos),
+              ),
+          ],
         ),
     ];
     if (_presentaciones.isEmpty) {
@@ -211,6 +256,14 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
                   factor: parsearEntero(fila.factor.text)!,
                   precioBaseCentimos: parsearSoles(fila.precio.text)!,
                   activo: fila.activo,
+                  tramos: [
+                    for (final t in fila.tramos)
+                      DatosTramo(
+                        id: t.id,
+                        cantidadMinima: parsearEntero(t.cantidad.text)!,
+                        precioCentimos: parsearSoles(t.precio.text)!,
+                      ),
+                  ],
                 ),
             ],
             disponibilidadInicial: parsearEntero(_disponibilidad.text) ?? 0,
@@ -527,6 +580,113 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
   }
 
   Widget _filaPresentacion(int indice, _FilaPresentacion fila) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _datosPresentacion(indice, fila),
+        _preciosPorCantidad(indice, fila),
+      ],
+    );
+  }
+
+  /// Tramos "desde N, S/ X c/u" debajo de la presentación.
+  Widget _preciosPorCantidad(int indice, _FilaPresentacion fila) {
+    final nombre = fila.nombre.text.trim().isEmpty
+        ? 'la presentación ${indice + 1}'
+        : fila.nombre.text.trim().toLowerCase();
+    final base = parsearSoles(fila.precio.text);
+    return Padding(
+      padding: const EdgeInsets.only(left: 16, top: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (j, tramo) in fila.tramos.indexed)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 112,
+                    child: TextFormField(
+                      controller: tramo.cantidad,
+                      enabled: !_guardando,
+                      onChanged: (_) => setState(() {}),
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: const InputDecoration(
+                        labelText: 'Desde',
+                        isDense: true,
+                      ),
+                      validator: (_) => fila.revisar()[j].cantidad,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 132,
+                    child: TextFormField(
+                      controller: tramo.precio,
+                      enabled: !_guardando,
+                      onChanged: (_) => setState(() {}),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Precio c/u',
+                        prefixText: 'S/ ',
+                        isDense: true,
+                      ),
+                      validator: (_) => fila.revisar()[j].precio,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        switch (ahorroPorcentual(
+                          base,
+                          parsearSoles(tramo.precio.text),
+                        )) {
+                          final p? => '$p% menos que el precio normal',
+                          null => '',
+                        },
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: ColoresPanel.exito500,
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Quitar precio por cantidad ${j + 1} de $nombre',
+                    onPressed: _guardando
+                        ? null
+                        : () => setState(() {
+                            fila.tramos.removeAt(j).dispose();
+                          }),
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  ),
+                ],
+              ),
+            ),
+          TextButton.icon(
+            onPressed: _guardando
+                ? null
+                : () => setState(() => fila.tramos.add(_FilaTramo())),
+            icon: const Icon(Icons.add, size: 18),
+            label: Text(
+              fila.tramos.isEmpty
+                  ? 'Precio por cantidad'
+                  : 'Otro precio por cantidad',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _datosPresentacion(int indice, _FilaPresentacion fila) {
     final numero = indice + 1;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -565,6 +725,7 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
           child: TextFormField(
             controller: fila.precio,
             enabled: !_guardando,
+            onChanged: (_) => setState(() {}),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(
               labelText: 'Precio',

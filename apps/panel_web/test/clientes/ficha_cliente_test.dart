@@ -104,7 +104,8 @@ void main() {
       expect(find.text('DEBE'), findsOneWidget);
       expect(find.text('S/ 300.00'), findsOneWidget);
       expect(find.text('Vencido S/ 120.00'), findsOneWidget);
-      expect(find.text('S/ 50.00'), findsOneWidget);
+      // La Esquina: lo que debe y lo que compró este año.
+      expect(find.text('S/ 50.00'), findsNWidgets(2));
       // Minimarket Sol no debe: guion.
       expect(find.text('—'), findsOneWidget);
     });
@@ -156,10 +157,17 @@ void main() {
 
       expect(find.text('Bodega El Roble'), findsOneWidget);
       expect(find.text('RUC 20601234567 · Cel. 987654321'), findsOneWidget);
-      // Compras: 180 + 160 este mes; el cancelado no cuenta.
-      expect(find.text('S/ 340.00'), findsNWidgets(2));
-      expect(find.text('2 pedidos este mes.'), findsOneWidget);
-      expect(find.text('2 pedidos desde el 2 nov 2026.'), findsOneWidget);
+      // Compras del año: 180 + 160; el cancelado no cuenta. El monto sale
+      // en el indicador, en la barra de noviembre y en su único producto.
+      expect(find.text('Compras en 2026'), findsOneWidget);
+      expect(find.text('S/ 340.00'), findsNWidgets(3));
+      expect(find.text('Sin compras en 2025 para comparar.'), findsOneWidget);
+      expect(find.text('Pedidos en 2026'), findsOneWidget);
+      // Del 2 al 25 de noviembre, dos pedidos.
+      expect(find.text('1 cada 23 días aprox.'), findsOneWidget);
+      expect(find.text('S/ 170.00'), findsOneWidget);
+      expect(find.text('Hoy'), findsOneWidget);
+      expect(find.text('#1045 · Entregado'), findsOneWidget);
       // Por cobrar 180 + 120, con 120 vencidos.
       expect(find.text('S/ 300.00'), findsOneWidget);
       expect(find.text('Vencido S/ 120.00.'), findsOneWidget);
@@ -228,6 +236,7 @@ void main() {
 
       final boton = find.text('Ver pedidos más antiguos');
       await tester.ensureVisible(boton);
+      await tester.pumpAndSettle();
       await tester.tap(boton);
       await tester.pumpAndSettle();
       expect(find.text('#1976'), findsOneWidget);
@@ -239,10 +248,85 @@ void main() {
 
       expect(find.text('Contado'), findsOneWidget);
       expect(find.text('No tiene crédito.'), findsOneWidget);
-      expect(find.text('Aún no compra.'), findsOneWidget);
+      expect(find.text('Aún no compra este año.'), findsOneWidget);
+      expect(find.text('Sin compras en 2026.'), findsOneWidget);
+      expect(find.text('Aún no hay compras que mostrar.'), findsOneWidget);
+      expect(find.text('Sin compras todavía.'), findsOneWidget);
       expect(find.text('Todo cobrado.'), findsOneWidget);
       expect(find.text('Aún no tiene pedidos.'), findsOneWidget);
       expect(find.text('Aún no hay pagos registrados.'), findsOneWidget);
+    });
+
+    testWidgets('el gráfico da el monto de cada mes y lo que más compra '
+        'sale con sus unidades', (tester) async {
+      await montar(tester);
+
+      expect(find.text('Compras por mes'), findsOneWidget);
+      expect(find.byTooltip('noviembre 2026: S/ 340.00'), findsOneWidget);
+      expect(find.byTooltip('octubre 2026: S/ 0.00'), findsOneWidget);
+      expect(find.text('Lo que más compra en 2026'), findsOneWidget);
+      expect(find.text('Cerveza Lager'), findsOneWidget);
+      // Dos pedidos de 2 cajas x12.
+      expect(find.text('48 unidades'), findsOneWidget);
+    });
+
+    testWidgets('con compras de otros años se puede elegir el año', (
+      tester,
+    ) async {
+      final pedidos = pedidosDemo();
+      pedidos.pedidos.add(
+        pedido(
+          'v',
+          numero: 800,
+          clienteId: 'c1',
+          estado: EstadoPedido.entregado,
+          total: 7000,
+          saldo: 0,
+          creadoEn: enLima(2025, 11, 10, 9),
+        ),
+      );
+      await montar(tester, pedidos: pedidos);
+
+      // Hasta el mismo día de 2025 compró S/ 70: ahora va S/ 340.
+      expect(find.text('386% vs 2025'), findsOneWidget);
+
+      await tester.tap(find.byType(DropdownButton<int>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2025').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lo que más compra en 2025'), findsOneWidget);
+      expect(find.byTooltip('noviembre 2025: S/ 70.00'), findsOneWidget);
+    });
+
+    testWidgets('Ver pedidos lleva a Pedidos buscando al cliente', (
+      tester,
+    ) async {
+      await montar(tester);
+
+      await tester.tap(find.text('Ver pedidos'));
+      await tester.pumpAndSettle();
+
+      final buscado = ProviderScope.containerOf(
+        tester.element(find.byType(FichaClienteScreen)),
+      ).read(busquedaPorAbrirProvider);
+      expect(buscado, 'Bodega El Roble');
+    });
+
+    testWidgets('en celular cabe sin cortarse', (tester) async {
+      await montarSeccion(
+        tester,
+        const FichaClienteScreen(clienteId: 'c1'),
+        clientes: clientesDemo(),
+        pedidos: pedidosDemo(),
+        tamano: const Size(390, 3200),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Compras por mes'), findsOneWidget);
+      expect(find.text('#1040'), findsOneWidget);
+      expect(find.text('Venció el 23 nov 2026'), findsOneWidget);
+      expect(find.text('Pedido #1040'), findsNWidgets(2));
     });
 
     testWidgets('el vendedor también ve la ficha', (tester) async {

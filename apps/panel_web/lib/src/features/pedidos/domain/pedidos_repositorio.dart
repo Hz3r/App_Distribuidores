@@ -120,7 +120,8 @@ abstract interface class PedidosRepositorio {
   Future<Pedido?> leerPedido(String pedidoId);
 
   /// Todos los pedidos creados desde [desde], del más nuevo al más antiguo,
-  /// **sin** líneas ni eventos (para resúmenes). Tope: 1000 pedidos.
+  /// **sin** líneas ni eventos (para resúmenes). Los trae por páginas;
+  /// tope: 10 000 pedidos.
   Future<List<Pedido>> listarPedidosDesde(
     String distribuidorId,
     DateTime desde,
@@ -143,8 +144,8 @@ abstract interface class PedidosRepositorio {
   Future<List<Pedido>> listarConSaldo(String distribuidorId);
 
   /// Todos los pedidos de un cliente, cancelados incluidos, del más nuevo
-  /// al más antiguo y **sin** líneas ni eventos (para su ficha). Tope:
-  /// 10 000.
+  /// al más antiguo, **con** sus líneas y sin eventos (para su ficha).
+  /// Tope: 10 000.
   Future<List<Pedido>> listarPedidosDeCliente(String clienteId);
 
   /// Los pagos más recientes de un cliente (hasta [limite]), anulados

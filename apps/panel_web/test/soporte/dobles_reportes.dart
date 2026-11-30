@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:panel_web/src/features/clientes/domain/cliente_exportado.dart';
 import 'package:panel_web/src/features/reportes/domain/exportador.dart';
 import 'package:panel_web/src/features/reportes/domain/periodo.dart';
 
@@ -20,6 +21,16 @@ class ExportadorDoble implements Exportador {
       'pedidos=${pedidos.map((p) => p.numero).join(',')} '
       'clientes=${nombreCliente.length}',
     );
+  }
+
+  @override
+  Future<void> exportarClientes({
+    required List<ClienteExportado> clientes,
+    required int anio,
+    required DateTime dia,
+  }) async {
+    if (fallar) throw StateError('sin disco');
+    llamadas.add('clientes $anio ${clientes.map((c) => c.nombre).join(',')}');
   }
 
   @override

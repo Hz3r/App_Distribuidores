@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../clientes/domain/cuenta_cliente.dart';
+import '../../clientes/domain/resumen_clientes.dart';
 import '../../clientes/presentation/clientes_providers.dart';
 import '../../productos/presentation/catalogo_providers.dart';
 import '../../sesion/presentation/control_acceso.dart';
@@ -169,6 +170,23 @@ class PedidoPorAbrir extends _$PedidoPorAbrir {
   }
 }
 
+/// Texto que hay que buscar al llegar a la pantalla Pedidos (por ejemplo,
+/// el nombre de un cliente desde su ficha, para ver todos sus pedidos).
+@Riverpod(keepAlive: true)
+class BusquedaPorAbrir extends _$BusquedaPorAbrir {
+  @override
+  String? build() => null;
+
+  void buscar(String texto) => state = texto;
+
+  /// Devuelve la búsqueda pendiente y la olvida.
+  String? tomar() {
+    final texto = state;
+    if (texto != null) state = null;
+    return texto;
+  }
+}
+
 /// Lo que debe cada cliente del distribuidor activo (solo los que deben).
 @riverpod
 Future<Map<String, DeudaCliente>> deudasClientes(Ref ref) async {
@@ -179,6 +197,18 @@ Future<Map<String, DeudaCliente>> deudasClientes(Ref ref) async {
       .watch(pedidosRepositorioProvider)
       .listarConSaldo(distribuidorId);
   return deudasPorCliente(pedidos, ahora);
+}
+
+/// Pedidos (sin líneas) con los que se arma el resumen de Clientes: último
+/// pedido, compras del año e indicadores.
+@riverpod
+Future<List<Pedido>> pedidosParaClientes(Ref ref) async {
+  final distribuidorId = _distribuidorId(ref);
+  if (distribuidorId == null) return const [];
+  final ahora = ref.watch(relojProvider)();
+  return ref
+      .watch(pedidosRepositorioProvider)
+      .listarPedidosDesde(distribuidorId, inicioDelResumenClientes(ahora));
 }
 
 /// Todos los pedidos de un cliente, para su ficha.
@@ -300,6 +330,7 @@ class AccionesPedidos {
       ..invalidate(conteoPedidosProvider)
       // Cobros, pedidos nuevos y cancelaciones cambian lo que deben.
       ..invalidate(deudasClientesProvider)
+      ..invalidate(pedidosParaClientesProvider)
       ..invalidate(pedidosDeClienteProvider)
       ..invalidate(pagosDeClienteProvider);
     if (pedidoId != null) _ref.invalidate(detallePedidoProvider(pedidoId));

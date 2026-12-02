@@ -292,6 +292,24 @@ void main() {
       expect(categoria.nombre, 'Ron');
       expect(categoria.orden, 2);
       expect(categoria.activo, isTrue);
+      expect(categoria.imagenUrl, isNull);
+    });
+
+    test('Categoria lee su imagen', () {
+      final categoria = Categoria.fromJson(<String, dynamic>{
+        'id': 'cat1',
+        'distribuidor_id': 'd1',
+        'nombre': 'Ron',
+        'orden': 2,
+        'activo': true,
+        'creado_en': '2026-11-22T18:00:00Z',
+        'imagen_url': 'https://ejemplo.test/catalogo/d1/categorias/ron.png',
+      });
+
+      expect(
+        categoria.imagenUrl,
+        'https://ejemplo.test/catalogo/d1/categorias/ron.png',
+      );
     });
 
     test(

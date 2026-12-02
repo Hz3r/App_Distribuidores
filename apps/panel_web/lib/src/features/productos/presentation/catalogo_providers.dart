@@ -1,4 +1,5 @@
 import 'dart:developer' as developer;
+import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -78,23 +79,49 @@ class AccionesCatalogo {
     return categoria;
   }
 
-  /// Aplica los cambios de nombre, orden y visibilidad y crea las [nuevas]
-  /// (nombre, orden), una por una. Si
-  /// falla a mitad, lo ya guardado queda; igual se vuelve a leer la lista.
+  /// Aplica los cambios de nombre, orden, visibilidad y foto, y crea las
+  /// [nuevas], una por una. Cada foto nueva se sube justo antes de guardar
+  /// su categoría. Si falla a mitad, lo ya guardado queda; igual se vuelve
+  /// a leer la lista.
   Future<void> guardarCategorias(
     List<CambioCategoria> cambios, {
-    List<(String, int)> nuevas = const [],
+    List<NuevaCategoria> nuevas = const [],
   }) async {
     final distribuidorId = _distribuidorId;
+    final fotoAnterior = {
+      for (final c
+          in _ref.read(categoriasProvider).value ?? const <Categoria>[])
+        c.id: c.imagenUrl,
+    };
+    // Fotos que dejaron de usarse: se borran al final.
+    final sinUso = <String>[];
     try {
       for (final cambio in cambios) {
-        if (!cambio.vacio) await _repositorio.actualizarCategoria(cambio);
+        if (cambio.vacio) continue;
+        final url = switch (cambio.foto) {
+          NuevaImagen(:final bytes) => await _subirFotoCategoria(
+            distribuidorId,
+            bytes,
+          ),
+          MantenerImagen() || QuitarImagen() => null,
+        };
+        await _repositorio.actualizarCategoria(cambio, imagenUrl: url);
+        if (cambio.foto is! MantenerImagen) {
+          if (fotoAnterior[cambio.id] case final anterior?) {
+            sinUso.add(anterior);
+          }
+        }
       }
-      for (final (nombre, orden) in nuevas) {
+      for (final nueva in nuevas) {
+        final url = switch (nueva.foto) {
+          final bytes? => await _subirFotoCategoria(distribuidorId, bytes),
+          null => null,
+        };
         await _repositorio.crearCategoria(
           distribuidorId,
-          nombre.trim(),
-          orden: orden,
+          nueva.nombre.trim(),
+          orden: nueva.orden,
+          imagenUrl: url,
         );
       }
     } finally {
@@ -102,6 +129,40 @@ class AccionesCatalogo {
         ..invalidate(categoriasProvider)
         // Ocultar una categoría cambia lo que ven los clientes.
         ..invalidate(productosProvider);
+      for (final anterior in sinUso) {
+        await _borrarSiEsDelPanel(anterior, carpetaCategorias(distribuidorId));
+      }
+    }
+  }
+
+  Future<String> _subirFotoCategoria(String distribuidorId, Uint8List bytes) {
+    final tipo = tipoDeImagen(bytes);
+    if (tipo == null || validarImagen(bytes) != null) {
+      throw const ErrorCatalogo(MotivoErrorCatalogo.datoInvalido);
+    }
+    return _repositorio.subirFoto(
+      distribuidorId,
+      bytes,
+      tipo,
+      carpeta: carpetaCategorias(distribuidorId),
+    );
+  }
+
+  /// Borra del bucket la imagen de [url] si está en [carpeta] (la subió el
+  /// panel). Si no se puede, solo queda un archivo huérfano: no se molesta
+  /// a la persona.
+  Future<void> _borrarSiEsDelPanel(String url, String carpeta) async {
+    final ruta = rutaEnCatalogo(url, carpeta);
+    if (ruta == null) return;
+    try {
+      await _repositorio.borrarArchivo(ruta);
+    } catch (e, st) {
+      developer.log(
+        'No se pudo borrar la foto anterior.',
+        name: 'catalogo',
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 
@@ -148,20 +209,7 @@ class AccionesCatalogo {
     }
 
     if (anterior != null && anterior != url) {
-      final ruta = rutaEnCatalogo(anterior, carpetaFotos(distribuidorId));
-      if (ruta != null) {
-        try {
-          await _repositorio.borrarArchivo(ruta);
-        } catch (e, st) {
-          // Solo queda un archivo huérfano: no se molesta a la persona.
-          developer.log(
-            'No se pudo borrar la foto anterior.',
-            name: 'catalogo',
-            error: e,
-            stackTrace: st,
-          );
-        }
-      }
+      await _borrarSiEsDelPanel(anterior, carpetaFotos(distribuidorId));
     }
   }
 

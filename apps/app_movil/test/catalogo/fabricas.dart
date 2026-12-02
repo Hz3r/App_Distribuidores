@@ -63,6 +63,7 @@ Categoria categoria(
   String? nombre,
   int orden = 0,
   bool activo = true,
+  String? imagenUrl,
 }) => Categoria(
   id: id,
   distribuidorId: 'd1',
@@ -70,4 +71,5 @@ Categoria categoria(
   orden: orden,
   activo: activo,
   creadoEn: _creado,
+  imagenUrl: imagenUrl,
 );

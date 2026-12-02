@@ -458,8 +458,8 @@ class _TituloSeccion extends StatelessWidget {
   }
 }
 
-/// Categorías desplazables: un recuadro con el icono de etiqueta y el
-/// nombre debajo.
+/// Categorías desplazables: un recuadro con la foto que le puso el
+/// distribuidor (o el icono de etiqueta si no tiene) y el nombre debajo.
 class _FilaCategorias extends StatelessWidget {
   const _FilaCategorias({required this.categorias, required this.alElegir});
 
@@ -492,15 +492,13 @@ class _FilaCategorias extends StatelessWidget {
                   Container(
                     width: _lado,
                     height: _lado,
+                    clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
                       color: Colors.white,
                       border: Border.all(color: ColoresApp.borde),
                       borderRadius: BorderRadius.circular(radioApp),
                     ),
-                    child: const Icon(
-                      Icons.sell_outlined,
-                      color: ColoresApp.azul,
-                    ),
+                    child: _FotoCategoria(url: categoria.imagenUrl),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -519,6 +517,32 @@ class _FilaCategorias extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// Foto de una categoría, llenando su recuadro. Sin [url], mientras carga o
+/// si no carga, el icono de etiqueta.
+class _FotoCategoria extends StatelessWidget {
+  const _FotoCategoria({required this.url});
+
+  final String? url;
+
+  @override
+  Widget build(BuildContext context) {
+    const icono = Center(
+      child: Icon(Icons.sell_outlined, color: ColoresApp.azul),
+    );
+    final url = this.url;
+    if (url == null || url.isEmpty) return icono;
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      // El nombre va debajo: la foto no le suma nada a un lector de pantalla.
+      excludeFromSemantics: true,
+      errorBuilder: (_, _, _) => icono,
+      frameBuilder: (_, imagen, cuadro, sincronica) =>
+          sincronica || cuadro != null ? imagen : icono,
     );
   }
 }

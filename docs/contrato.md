@@ -44,6 +44,7 @@ Migraciones, en orden (cada una pasa sus pruebas sin las siguientes):
 | 5 | `supabase/migrations/20261122140000_plataforma.sql` | Planes, suscripciones, alta de distribuidores |
 | 6 | `supabase/migrations/20261122150000_ajustes_post_revision.sql` | Ajustes tras la revisión: catálogo visible para cliente y repartidor, `crear_pedido` rechaza categorías inactivas, `execute` de `public.rls_auto_enable()` |
 | 7 | `supabase/migrations/20261125100000_registro_por_invitacion.sql` | Registro por invitación: `intentos_consulta`, `consultar_invitacion` (sin sesión), `completar_datos_negocio`. Aplicada en DEV el 2026-11-25 |
+| 8 | `supabase/migrations/20261202100000_imagen_de_categoria.sql` | Imagen de la categoría: `categorias.imagen_url` y sus permisos por columna |
 
 ### Tipos (enums)
 
@@ -105,7 +106,7 @@ Reglas:
 
 | Tabla | Propósito | Columnas |
 |---|---|---|
-| `categorias` ✎ | Agrupa productos | `distribuidor_id`, `nombre`, `orden` (def. 0), `activo` |
+| `categorias` ✎ | Agrupa productos | `distribuidor_id`, `nombre`, `orden` (def. 0), `activo`; de la migración 8: `imagen_url?` |
 | `productos` ✎ | Lo que se inventaría | `distribuidor_id`, `categoria_id?`, `nombre`, `descripcion?`, `marca?`, `sku?` (único por distribuidor; nulo o no vacío), `imagen_url?`, `unidad_base` (texto libre, def. `unidad`), `stock_fisico` (def. 0), `stock_comprometido` (def. 0), `activo` |
 | `presentaciones` ✎ | Lo que se vende | `distribuidor_id`, `producto_id`, `nombre`, `factor` (> 0), `precio_base_centimos` (≥ 0), `orden`, `activo` |
 | `precios_volumen` ✎ | Precio desde cierta cantidad | `distribuidor_id`, `presentacion_id`, `cantidad_minima` (> 0), `precio_centimos` (≥ 0); único por (`presentacion_id`, `cantidad_minima`) |
@@ -140,8 +141,14 @@ Reglas de stock:
 
 **Imágenes (Storage):** bucket `catalogo`, de lectura pública por URL, con rutas
 `<distribuidor_id>/...`. Solo el admin de ese distribuidor sube, reemplaza, borra (y lista) dentro
-de su carpeta. Aquí van las fotos de productos y el logo. El bucket acepta solo `image/jpeg`,
-`image/png` e `image/webp`, de hasta 5 MB (`file_size_limit` 5242880).
+de su carpeta. Aquí van las fotos de productos (`<distribuidor_id>/productos/`), las de
+categorías (`<distribuidor_id>/categorias/`, desde la migración 8) y el logo
+(`<distribuidor_id>/marca/`). El bucket acepta solo `image/jpeg`, `image/png` e `image/webp`, de
+hasta 5 MB (`file_size_limit` 5242880).
+
+`categorias.imagen_url` guarda la URL pública de la foto, igual que `productos.imagen_url`. Si es
+nula, la app muestra un icono. La escribe solo el admin (políticas de `categorias`); la leen todos
+los que leen la categoría.
 
 #### Módulo 3: pedidos
 
@@ -268,7 +275,7 @@ Grants por columna (lo que la API acepta en `insert` / `update`; lo demás falla
 | `distribuidores` | — | `nombre`, `telefono`, `config_tema` |
 | `perfiles` | — | `nombre` |
 | `clientes_negocio` | todas | todas (el trigger protege `id`, `distribuidor_id`, lista y crédito) |
-| `categorias` | `id`, `distribuidor_id`, `nombre`, `orden`, `activo` | `nombre`, `orden`, `activo` |
+| `categorias` | `id`, `distribuidor_id`, `nombre`, `orden`, `activo`, `imagen_url` | `nombre`, `orden`, `activo`, `imagen_url` |
 | `productos` | `id`, `distribuidor_id`, `categoria_id`, `nombre`, `descripcion`, `marca`, `sku`, `imagen_url`, `unidad_base`, `activo` | las mismas salvo `id` y `distribuidor_id` |
 | `presentaciones` | `id`, `distribuidor_id`, `producto_id`, `nombre`, `factor`, `precio_base_centimos`, `orden`, `activo` | `nombre`, `factor`, `precio_base_centimos`, `orden`, `activo` |
 | `precios_volumen` | `id`, `distribuidor_id`, `presentacion_id`, `cantidad_minima`, `precio_centimos` | `cantidad_minima`, `precio_centimos` |
@@ -946,6 +953,7 @@ Termina con `TODO OK`. En CI corre en el job `sql` de `.github/workflows/ci.yml`
 | `06_ajustes_test.sql` | Catálogo visible para cliente y repartidor; `crear_pedido` con la categoría inactiva; `execute` de `public.rls_auto_enable()` si existe |
 | `06_seguridad_test.sql` | Barrido: RLS, grants, `search_path`, políticas, montos `bigint`; `anon` ejecuta solo `consultar_invitacion` |
 | `07_registro_test.sql` | `consultar_invitacion` (datos, casos nulos, freno por dirección, orden de cabeceras y `x-forwarded-for` falsificado, cabecera ausente, limpieza de intentos viejos), `completar_datos_negocio` |
+| `08_categorias_test.sql` | `categorias.imagen_url`: el admin la pone, la cambia y la quita; la bodega la lee; vendedor, cliente y admin de otro distribuidor no la escriben |
 
 ---
 

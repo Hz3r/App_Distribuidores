@@ -1,5 +1,6 @@
 import 'package:app_movil/src/config/rutas.dart';
 import 'package:app_movil/src/features/carrito/presentation/carrito_providers.dart';
+import 'package:app_movil/src/features/catalogo/domain/catalogo.dart';
 import 'package:app_movil/src/features/catalogo/domain/filtros_catalogo.dart';
 import 'package:app_movil/src/features/catalogo/presentation/catalogo_providers.dart';
 import 'package:app_movil/src/features/catalogo/presentation/catalogo_screen.dart';
@@ -14,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../catalogo/fabricas.dart';
 import '../catalogo/montar_cliente.dart';
 import '../registro/dobles.dart';
 import '../soporte/dobles_cliente.dart';
@@ -270,6 +272,42 @@ void main() {
     expect(find.text('Cervezas'), findsOneWidget);
     expect(find.text('Rones'), findsOneWidget);
     expect(find.byIcon(Icons.sell_outlined), findsNWidgets(2));
+  });
+
+  testWidgets('una categoría con foto la muestra; las demás, el icono', (
+    tester,
+  ) async {
+    const foto = 'https://ejemplo.test/catalogo/d1/categorias/rones.png';
+    final base = catalogoDePrueba();
+    catalogo = CatalogoRepositorioFijo(
+      Catalogo(
+        distribuidorId: base.distribuidorId,
+        clienteNegocioId: base.clienteNegocioId,
+        categorias: [
+          categoria('c1', nombre: 'Cervezas', orden: 1),
+          categoria('c2', nombre: 'Rones', orden: 2, imagenUrl: foto),
+        ],
+        productos: base.productos,
+        preciosLista: base.preciosLista,
+      ),
+    );
+    await montar(tester);
+
+    final fotos = tester
+        .widgetList<Image>(
+          find.descendant(
+            of: find.byType(InicioScreen),
+            matching: find.byType(Image),
+          ),
+        )
+        .map((i) => i.image)
+        .whereType<NetworkImage>()
+        .map((i) => i.url);
+    expect(fotos, [foto]);
+    // En las pruebas la red no responde: la de Rones cae al icono, igual
+    // que cuando la foto no carga en el teléfono.
+    expect(find.byIcon(Icons.sell_outlined), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('tocar una categoría abre el catálogo con ese chip elegido', (

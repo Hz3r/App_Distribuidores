@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
+import '../../../shared/imagenes.dart';
 import '../../../shared/widgets/estados.dart';
+import '../../configuracion/presentation/configuracion_providers.dart';
 import '../domain/catalogo_repositorio.dart';
 import 'catalogo_providers.dart';
 
@@ -17,11 +19,14 @@ class _Fila {
   final TextEditingController nombre;
   bool activo;
 
+  /// Qué hacer con su foto al guardar.
+  CambioImagen foto = const MantenerImagen();
+
   String? get id => original?.id;
 }
 
 /// Administra las categorías: orden (el que ven los clientes en la app),
-/// nombre, visibilidad y categorías nuevas. Los cambios se aplican al
+/// nombre, foto, visibilidad y categorías nuevas. Los cambios se aplican al
 /// guardar. Solo para el admin.
 class CategoriasDialogo extends ConsumerStatefulWidget {
   const CategoriasDialogo({super.key});
@@ -98,8 +103,64 @@ class _CategoriasDialogoState extends ConsumerState<CategoriasDialogo> {
         (f) =>
             f.original == null ||
             f.nombre.text.trim() != f.original!.nombre ||
-            f.activo != f.original!.activo,
+            f.activo != f.original!.activo ||
+            f.foto is! MantenerImagen,
       );
+
+  /// Elige la foto de [fila] y la encuadra en un cuadrado, igual que la de
+  /// un producto: así se ve bien en el recuadro de la app.
+  Future<void> _elegirFoto(_Fila fila) async {
+    try {
+      final imagen = await ref.read(selectorImagenProvider).elegir();
+      if (imagen == null || !mounted) return;
+      if (validarOriginal(imagen.bytes, que: 'La foto') case final motivo?) {
+        setState(() => _error = motivo);
+        return;
+      }
+      final ajustada = await ref
+          .read(ajustadorImagenProvider)
+          .ajustar(context, imagen.bytes, titulo: 'Ajusta la foto');
+      if (ajustada == null || !mounted) return;
+      final motivo = validarImagen(ajustada, que: 'La foto');
+      setState(() {
+        _error = motivo;
+        if (motivo == null) fila.foto = NuevaImagen(ajustada);
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error =
+              'No pudimos leer la imagen. Prueba con otra o inténtalo de '
+              'nuevo.',
+        );
+      }
+    }
+  }
+
+  void _quitarFoto(_Fila fila) => setState(() {
+    _error = null;
+    // Sin foto guardada, quitar la recién elegida es volver a como estaba.
+    fila.foto = fila.original?.imagenUrl == null
+        ? const MantenerImagen()
+        : const QuitarImagen();
+  });
+
+  /// La foto de [fila] como se verá al guardar, o null si queda sin foto.
+  Widget? _vistaFoto(_Fila fila) => switch (fila.foto) {
+    NuevaImagen(:final bytes) => Image.memory(bytes, fit: BoxFit.cover),
+    QuitarImagen() => null,
+    MantenerImagen() => switch (fila.original?.imagenUrl) {
+      final url? => Image.network(
+        url,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const Icon(
+          Icons.broken_image_outlined,
+          color: ColoresPanel.neutro500,
+        ),
+      ),
+      null => null,
+    },
+  };
 
   void _mover(int desde, int hasta) {
     final filas = _filas!;
@@ -156,12 +217,21 @@ class _CategoriasDialogoState extends ConsumerState<CategoriasDialogo> {
           (f.original?.orden ?? -1) > mayor ? f.original!.orden : mayor,
     );
     final cambios = <CambioCategoria>[];
-    final nuevas = <(String, int)>[];
+    final nuevas = <NuevaCategoria>[];
     for (final (i, fila) in filas.indexed) {
       final original = fila.original;
       final nombre = fila.nombre.text.trim();
       if (original == null) {
-        nuevas.add((nombre, reordenado ? i : ++siguiente));
+        nuevas.add(
+          NuevaCategoria(
+            nombre,
+            reordenado ? i : ++siguiente,
+            foto: switch (fila.foto) {
+              NuevaImagen(:final bytes) => bytes,
+              MantenerImagen() || QuitarImagen() => null,
+            },
+          ),
+        );
         continue;
       }
       cambios.add(
@@ -170,6 +240,7 @@ class _CategoriasDialogoState extends ConsumerState<CategoriasDialogo> {
           nombre: nombre == original.nombre ? null : nombre,
           orden: !reordenado || original.orden == i ? null : i,
           activo: fila.activo == original.activo ? null : fila.activo,
+          foto: fila.foto,
         ),
       );
     }
@@ -238,6 +309,9 @@ class _CategoriasDialogoState extends ConsumerState<CategoriasDialogo> {
                 indice: i,
                 total: filas.length,
                 fila: fila,
+                foto: _vistaFoto(fila),
+                alElegirFoto: () => _elegirFoto(fila),
+                alQuitarFoto: () => _quitarFoto(fila),
                 productos: cuantos,
                 aviso: seOcultan && cuantos > 0
                     ? cuantos == 1
@@ -295,7 +369,8 @@ class _CategoriasDialogoState extends ConsumerState<CategoriasDialogo> {
               padding: EdgeInsets.fromLTRB(margen, 0, margen, 12),
               child: const Text(
                 'Tus clientes ven las categorías en este orden. Arrastra o '
-                'usa las flechas para cambiarlo.',
+                'usa las flechas para cambiarlo. Toca el recuadro de una '
+                'categoría para ponerle la foto que verán en la app.',
                 style: TextStyle(color: ColoresPanel.neutro500),
               ),
             ),
@@ -384,6 +459,9 @@ class _FilaCategoria extends StatelessWidget {
     required this.indice,
     required this.total,
     required this.fila,
+    required this.foto,
+    required this.alElegirFoto,
+    required this.alQuitarFoto,
     required this.productos,
     required this.aviso,
     required this.deshabilitado,
@@ -395,6 +473,11 @@ class _FilaCategoria extends StatelessWidget {
   final int indice;
   final int total;
   final _Fila fila;
+
+  /// Su foto, o null si no tiene.
+  final Widget? foto;
+  final VoidCallback alElegirFoto;
+  final VoidCallback alQuitarFoto;
   final int productos;
   final String? aviso;
   final bool deshabilitado;
@@ -468,6 +551,14 @@ class _FilaCategoria extends StatelessWidget {
               Row(
                 children: [
                   arrastre,
+                  _FotoCategoria(
+                    nombre: nombre,
+                    foto: foto,
+                    deshabilitado: deshabilitado,
+                    alElegir: alElegirFoto,
+                    alQuitar: alQuitarFoto,
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: TextField(
                       controller: fila.nombre,
@@ -487,7 +578,7 @@ class _FilaCategoria extends StatelessWidget {
               ),
               if (angosta)
                 Padding(
-                  padding: const EdgeInsets.only(left: 44, top: 2),
+                  padding: const EdgeInsets.only(left: 102, top: 2),
                   child: Row(
                     children: [
                       Expanded(
@@ -507,7 +598,7 @@ class _FilaCategoria extends StatelessWidget {
                 ),
               if (aviso != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(44, 2, 8, 4),
+                  padding: const EdgeInsets.fromLTRB(102, 2, 8, 4),
                   child: Row(
                     children: [
                       const Icon(
@@ -531,6 +622,79 @@ class _FilaCategoria extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Recuadro con la foto de una categoría. Sin foto, tocarlo deja elegir una;
+/// con foto, abre un menú para cambiarla o quitarla.
+class _FotoCategoria extends StatelessWidget {
+  const _FotoCategoria({
+    required this.nombre,
+    required this.foto,
+    required this.deshabilitado,
+    required this.alElegir,
+    required this.alQuitar,
+  });
+
+  final String nombre;
+  final Widget? foto;
+  final bool deshabilitado;
+  final VoidCallback alElegir;
+  final VoidCallback alQuitar;
+
+  static const _lado = 48.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final foto = this.foto;
+    final forma = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(10),
+      side: const BorderSide(color: ColoresPanel.neutro200),
+    );
+    final recuadro = Ink(
+      width: _lado,
+      height: _lado,
+      decoration: ShapeDecoration(color: ColoresPanel.neutro50, shape: forma),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child:
+            foto ??
+            const Icon(
+              Icons.add_photo_alternate_outlined,
+              size: 22,
+              color: ColoresPanel.neutro500,
+            ),
+      ),
+    );
+
+    if (foto == null) {
+      return Tooltip(
+        message: 'Subir foto de $nombre',
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            customBorder: forma,
+            onTap: deshabilitado ? null : alElegir,
+            child: recuadro,
+          ),
+        ),
+      );
+    }
+    return Material(
+      type: MaterialType.transparency,
+      child: PopupMenuButton<bool>(
+        tooltip: 'Foto de $nombre',
+        enabled: !deshabilitado,
+        padding: EdgeInsets.zero,
+        shape: forma,
+        onSelected: (quitar) => quitar ? alQuitar() : alElegir(),
+        itemBuilder: (_) => const [
+          PopupMenuItem(value: false, child: Text('Cambiar foto')),
+          PopupMenuItem(value: true, child: Text('Quitar foto')),
+        ],
+        child: recuadro,
       ),
     );
   }

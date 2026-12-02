@@ -13,6 +13,9 @@ abstract class Categoria with _$Categoria {
     required int orden,
     required bool activo,
     required DateTime creadoEn,
+
+    /// URL pública de su foto (bucket `catalogo`). Nula: se muestra un icono.
+    String? imagenUrl,
   }) = _Categoria;
 
   factory Categoria.fromJson(Map<String, dynamic> json) =>

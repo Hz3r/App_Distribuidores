@@ -54,6 +54,7 @@ class CatalogoRepositorioSupabase implements CatalogoRepositorio {
     String distribuidorId,
     String nombre, {
     int orden = 0,
+    String? imagenUrl,
   }) {
     return _intentar(() async {
       final fila = await _cliente
@@ -62,6 +63,7 @@ class CatalogoRepositorioSupabase implements CatalogoRepositorio {
             'distribuidor_id': distribuidorId,
             'nombre': nombre,
             'orden': orden,
+            'imagen_url': ?imagenUrl,
           })
           .select()
           .single();
@@ -70,11 +72,16 @@ class CatalogoRepositorioSupabase implements CatalogoRepositorio {
   }
 
   @override
-  Future<void> actualizarCategoria(CambioCategoria cambio) {
+  Future<void> actualizarCategoria(
+    CambioCategoria cambio, {
+    String? imagenUrl,
+  }) {
     return _actualizar('categorias', cambio.id, {
       'nombre': ?cambio.nombre,
       'orden': ?cambio.orden,
       'activo': ?cambio.activo,
+      // Con null se quita la foto: por eso depende de `foto`, no de la URL.
+      if (cambio.foto is! MantenerImagen) 'imagen_url': imagenUrl,
     });
   }
 
@@ -82,11 +89,12 @@ class CatalogoRepositorioSupabase implements CatalogoRepositorio {
   Future<String> subirFoto(
     String distribuidorId,
     Uint8List bytes,
-    TipoImagen tipo,
-  ) {
+    TipoImagen tipo, {
+    String? carpeta,
+  }) {
     return _intentar(() async {
       final ruta =
-          '${carpetaFotos(distribuidorId)}'
+          '${carpeta ?? carpetaFotos(distribuidorId)}'
           'foto-${_reloj().microsecondsSinceEpoch}.${tipo.extension}';
       final almacen = _cliente.storage.from(_bucket);
       await almacen.uploadBinary(

@@ -462,6 +462,138 @@ void main() {
       expect(catalogo.categorias.last.orden, 6);
     });
 
+    group('foto', () {
+      const fotoDeCategoria =
+          'https://demo.supabase.co/storage/v1/object/public/catalogo/d1/categorias/vieja.png';
+
+      Future<CatalogoDoble> abrirCon(
+        WidgetTester tester, {
+        Uint8List? elegida,
+        bool cervezasConFoto = false,
+      }) async {
+        final catalogo = catalogoDemo();
+        if (cervezasConFoto) {
+          catalogo.categorias = [
+            for (final c in catalogo.categorias)
+              c.id == 'c1' ? c.copyWith(imagenUrl: fotoDeCategoria) : c,
+          ];
+        }
+        await montarSeccion(
+          tester,
+          const ProductosScreen(),
+          catalogo: catalogo,
+          selector: SelectorImagenDoble(
+            siguiente: elegida == null
+                ? null
+                : ImagenElegida(nombre: 'foto.png', bytes: elegida),
+          ),
+        );
+        await tocar(tester, find.text('Categorías'));
+        return catalogo;
+      }
+
+      testWidgets('ponerle foto a una categoría la sube a su carpeta y la '
+          'guarda', (tester) async {
+        final catalogo = await abrirCon(tester, elegida: pngDePrueba);
+
+        await tocar(tester, find.byTooltip('Subir foto de Cervezas'));
+        // Ya tiene foto: ahora el recuadro ofrece cambiarla o quitarla.
+        expect(find.byTooltip('Foto de Cervezas'), findsOneWidget);
+        expect(find.byTooltip('Subir foto de Rones'), findsOneWidget);
+
+        await tocar(tester, find.widgetWithText(FilledButton, 'Guardar'));
+
+        expect(catalogo.llamadas, [
+          'subirFoto d1 png ${pngDePrueba.length} en d1/categorias/',
+          'actualizarCategoria c1 nombre=null orden=null activo=null '
+              'foto=https://demo.supabase.co/storage/v1/object/public/'
+              'catalogo/d1/categorias/foto-1.png',
+        ]);
+        expect(find.text('Guardamos las categorías.'), findsOneWidget);
+      });
+
+      testWidgets('quitar la foto guardada la borra del almacenamiento', (
+        tester,
+      ) async {
+        final catalogo = await abrirCon(tester, cervezasConFoto: true);
+
+        await tocar(tester, find.byTooltip('Foto de Cervezas'));
+        await tocar(tester, find.text('Quitar foto'));
+        expect(find.byTooltip('Subir foto de Cervezas'), findsOneWidget);
+
+        await tocar(tester, find.widgetWithText(FilledButton, 'Guardar'));
+
+        expect(catalogo.llamadas, [
+          'actualizarCategoria c1 nombre=null orden=null activo=null foto=null',
+          'borrarArchivo d1/categorias/vieja.png',
+        ]);
+      });
+
+      testWidgets('cambiar la foto sube la nueva y borra la anterior', (
+        tester,
+      ) async {
+        final catalogo = await abrirCon(
+          tester,
+          elegida: pngDePrueba,
+          cervezasConFoto: true,
+        );
+
+        await tocar(tester, find.byTooltip('Foto de Cervezas'));
+        await tocar(tester, find.text('Cambiar foto'));
+        await tocar(tester, find.widgetWithText(FilledButton, 'Guardar'));
+
+        expect(catalogo.llamadas, [
+          'subirFoto d1 png ${pngDePrueba.length} en d1/categorias/',
+          'actualizarCategoria c1 nombre=null orden=null activo=null '
+              'foto=https://demo.supabase.co/storage/v1/object/public/'
+              'catalogo/d1/categorias/foto-1.png',
+          'borrarArchivo d1/categorias/vieja.png',
+        ]);
+      });
+
+      testWidgets('una categoría nueva se crea ya con su foto', (tester) async {
+        final catalogo = await abrirCon(tester, elegida: pngDePrueba);
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Nueva categoría'),
+          'Vinos',
+        );
+        await tocar(tester, find.text('Agregar'));
+        await tocar(tester, find.byTooltip('Subir foto de Vinos'));
+        await tocar(tester, find.widgetWithText(FilledButton, 'Guardar'));
+
+        expect(catalogo.llamadas, [
+          'subirFoto d1 png ${pngDePrueba.length} en d1/categorias/',
+          'crearCategoria Vinos foto=https://demo.supabase.co/storage/v1/'
+              'object/public/catalogo/d1/categorias/foto-1.png',
+        ]);
+      });
+
+      testWidgets('un archivo que no es imagen se rechaza y no hay nada que '
+          'guardar', (tester) async {
+        final catalogo = await abrirCon(
+          tester,
+          elegida: Uint8List.fromList(List.filled(40, 7)),
+        );
+
+        await tocar(tester, find.byTooltip('Subir foto de Cervezas'));
+
+        expect(
+          find.text('La foto debe ser una imagen PNG, JPG o WebP.'),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Guardar'),
+              )
+              .onPressed,
+          isNull,
+        );
+        expect(catalogo.llamadas, isEmpty);
+      });
+    });
+
     testWidgets('Cancelar no guarda nada', (tester) async {
       final catalogo = await abrir(tester);
 

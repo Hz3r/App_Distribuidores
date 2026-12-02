@@ -238,19 +238,30 @@ class CatalogoDoble implements CatalogoRepositorio {
     String distribuidorId,
     String nombre, {
     int orden = 0,
+    String? imagenUrl,
   }) async {
-    _anotar('crearCategoria', nombre);
-    final nueva = categoria('c-nueva', nombre).copyWith(orden: orden);
+    _anotar(
+      'crearCategoria',
+      imagenUrl == null ? nombre : '$nombre foto=$imagenUrl',
+    );
+    final nueva = categoria(
+      'c-nueva',
+      nombre,
+    ).copyWith(orden: orden, imagenUrl: imagenUrl);
     categorias = [...categorias, nueva];
     return nueva;
   }
 
   @override
-  Future<void> actualizarCategoria(CambioCategoria cambio) async {
+  Future<void> actualizarCategoria(
+    CambioCategoria cambio, {
+    String? imagenUrl,
+  }) async {
+    final cambiaFoto = cambio.foto is! MantenerImagen;
     _anotar(
       'actualizarCategoria',
       '${cambio.id} nombre=${cambio.nombre} orden=${cambio.orden} '
-          'activo=${cambio.activo}',
+          'activo=${cambio.activo}${cambiaFoto ? ' foto=$imagenUrl' : ''}',
     );
     categorias = [
       for (final c in categorias)
@@ -259,6 +270,7 @@ class CatalogoDoble implements CatalogoRepositorio {
             nombre: cambio.nombre ?? c.nombre,
             orden: cambio.orden ?? c.orden,
             activo: cambio.activo ?? c.activo,
+            imagenUrl: cambiaFoto ? imagenUrl : c.imagenUrl,
           )
         else
           c,
@@ -271,12 +283,18 @@ class CatalogoDoble implements CatalogoRepositorio {
   Future<String> subirFoto(
     String distribuidorId,
     Uint8List bytes,
-    TipoImagen tipo,
-  ) async {
-    _anotar('subirFoto', '$distribuidorId ${tipo.name} ${bytes.length}');
+    TipoImagen tipo, {
+    String? carpeta,
+  }) async {
+    _anotar(
+      'subirFoto',
+      '$distribuidorId ${tipo.name} ${bytes.length}'
+          '${carpeta == null ? '' : ' en $carpeta'}',
+    );
     subidas++;
     return 'https://demo.supabase.co/storage/v1/object/public/catalogo/'
-        '${carpetaFotos(distribuidorId)}foto-$subidas.${tipo.extension}';
+        '${carpeta ?? carpetaFotos(distribuidorId)}'
+        'foto-$subidas.${tipo.extension}';
   }
 
   @override

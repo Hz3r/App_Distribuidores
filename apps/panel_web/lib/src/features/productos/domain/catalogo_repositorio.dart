@@ -45,14 +45,37 @@ class DatosProducto {
 
 /// Cambios a una categoría. Null = no tocar ese dato.
 class CambioCategoria {
-  const CambioCategoria(this.id, {this.nombre, this.orden, this.activo});
+  const CambioCategoria(
+    this.id, {
+    this.nombre,
+    this.orden,
+    this.activo,
+    this.foto = const MantenerImagen(),
+  });
 
   final String id;
   final String? nombre;
   final int? orden;
   final bool? activo;
 
-  bool get vacio => nombre == null && orden == null && activo == null;
+  /// Qué hacer con su foto.
+  final CambioImagen foto;
+
+  bool get vacio =>
+      nombre == null &&
+      orden == null &&
+      activo == null &&
+      foto is MantenerImagen;
+}
+
+/// Una categoría por crear: su nombre, su posición y, si se eligió, su foto
+/// (ya ajustada al cuadro, todavía sin subir).
+class NuevaCategoria {
+  const NuevaCategoria(this.nombre, this.orden, {this.foto});
+
+  final String nombre;
+  final int orden;
+  final Uint8List? foto;
 }
 
 /// Datos editables de una presentación. [id] nulo = presentación nueva.
@@ -110,24 +133,29 @@ abstract interface class CatalogoRepositorio {
   /// Productos (activos o no) con sus presentaciones por `orden`.
   Future<List<Producto>> listarProductos(String distribuidorId);
 
-  /// Crea una categoría al final de la lista ([orden]).
+  /// Crea una categoría al final de la lista ([orden]), con su foto si
+  /// viene [imagenUrl].
   Future<Categoria> crearCategoria(
     String distribuidorId,
     String nombre, {
     int orden = 0,
+    String? imagenUrl,
   });
 
-  /// Cambia nombre, orden o visibilidad de una categoría.
-  Future<void> actualizarCategoria(CambioCategoria cambio);
+  /// Cambia nombre, orden o visibilidad de una categoría. Si `cambio.foto`
+  /// no es [MantenerImagen], guarda también [imagenUrl] (null la quita).
+  Future<void> actualizarCategoria(CambioCategoria cambio, {String? imagenUrl});
 
-  /// Sube la foto de un producto a `catalogo/<distribuidorId>/productos/` y
-  /// devuelve su URL pública. Cada subida usa un nombre nuevo, así la app no
-  /// muestra una copia vieja guardada en caché.
+  /// Sube una foto a [carpeta] del bucket `catalogo` (por defecto, la de
+  /// productos: `<distribuidorId>/productos/`) y devuelve su URL pública.
+  /// Cada subida usa un nombre nuevo, así la app no muestra una copia vieja
+  /// guardada en caché.
   Future<String> subirFoto(
     String distribuidorId,
     Uint8List bytes,
-    TipoImagen tipo,
-  );
+    TipoImagen tipo, {
+    String? carpeta,
+  });
 
   /// Borra un archivo del bucket `catalogo` (ruta dentro del bucket).
   Future<void> borrarArchivo(String ruta);
@@ -163,3 +191,8 @@ abstract interface class CatalogoRepositorio {
 /// Carpeta del bucket `catalogo` con las fotos de productos de un
 /// distribuidor.
 String carpetaFotos(String distribuidorId) => '$distribuidorId/productos/';
+
+/// Carpeta del bucket `catalogo` con las fotos de las categorías de un
+/// distribuidor (contrato, migración 8).
+String carpetaCategorias(String distribuidorId) =>
+    '$distribuidorId/categorias/';

@@ -773,7 +773,7 @@ final class PedidosEnVivoProvider
   }
 }
 
-String _$pedidosEnVivoHash() => r'985592630bceaa2d23acf331f229ffacb24c4f85';
+String _$pedidosEnVivoHash() => r'468e73de2fcce790e46ea1c72d326a2252b03f6b';
 
 /// Escucha en vivo los pedidos del distribuidor activo mientras haya
 /// sesión: refresca lo que cambió y guarda el último pedido nuevo que llegó
@@ -878,6 +878,270 @@ final class PagosDePedidoFamily extends $Family
 
   @override
   String toString() => r'pagosDePedidoProvider';
+}
+
+/// Comprobantes de pago que esperan revisión, del más antiguo al más nuevo.
+
+@ProviderFor(comprobantesPendientes)
+final comprobantesPendientesProvider = ComprobantesPendientesProvider._();
+
+/// Comprobantes de pago que esperan revisión, del más antiguo al más nuevo.
+
+final class ComprobantesPendientesProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<ComprobantePorRevisar>>,
+          List<ComprobantePorRevisar>,
+          FutureOr<List<ComprobantePorRevisar>>
+        >
+    with
+        $FutureModifier<List<ComprobantePorRevisar>>,
+        $FutureProvider<List<ComprobantePorRevisar>> {
+  /// Comprobantes de pago que esperan revisión, del más antiguo al más nuevo.
+  ComprobantesPendientesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'comprobantesPendientesProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$comprobantesPendientesHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<ComprobantePorRevisar>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<ComprobantePorRevisar>> create(Ref ref) {
+    return comprobantesPendientes(ref);
+  }
+}
+
+String _$comprobantesPendientesHash() =>
+    r'9c79b7333ace2b72cc30e07d02c0ec346957555d';
+
+/// Ids de los pedidos que tienen un comprobante esperando revisión.
+
+@ProviderFor(pedidosConComprobante)
+final pedidosConComprobanteProvider = PedidosConComprobanteProvider._();
+
+/// Ids de los pedidos que tienen un comprobante esperando revisión.
+
+final class PedidosConComprobanteProvider
+    extends $FunctionalProvider<Set<String>, Set<String>, Set<String>>
+    with $Provider<Set<String>> {
+  /// Ids de los pedidos que tienen un comprobante esperando revisión.
+  PedidosConComprobanteProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'pedidosConComprobanteProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$pedidosConComprobanteHash();
+
+  @$internal
+  @override
+  $ProviderElement<Set<String>> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  Set<String> create(Ref ref) {
+    return pedidosConComprobante(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Set<String> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Set<String>>(value),
+    );
+  }
+}
+
+String _$pedidosConComprobanteHash() =>
+    r'52b364fc0913e5f2b21dde1a2fb4333f6c8b20fa';
+
+/// Comprobantes que la bodega envió por un pedido: el que espera revisión
+/// primero.
+
+@ProviderFor(comprobantesDePedido)
+final comprobantesDePedidoProvider = ComprobantesDePedidoFamily._();
+
+/// Comprobantes que la bodega envió por un pedido: el que espera revisión
+/// primero.
+
+final class ComprobantesDePedidoProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<ComprobantePago>>,
+          List<ComprobantePago>,
+          FutureOr<List<ComprobantePago>>
+        >
+    with
+        $FutureModifier<List<ComprobantePago>>,
+        $FutureProvider<List<ComprobantePago>> {
+  /// Comprobantes que la bodega envió por un pedido: el que espera revisión
+  /// primero.
+  ComprobantesDePedidoProvider._({
+    required ComprobantesDePedidoFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'comprobantesDePedidoProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$comprobantesDePedidoHash();
+
+  @override
+  String toString() {
+    return r'comprobantesDePedidoProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<List<ComprobantePago>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<ComprobantePago>> create(Ref ref) {
+    final argument = this.argument as String;
+    return comprobantesDePedido(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is ComprobantesDePedidoProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$comprobantesDePedidoHash() =>
+    r'73cebd3da9f4f7085f9fb6582115640ae828106e';
+
+/// Comprobantes que la bodega envió por un pedido: el que espera revisión
+/// primero.
+
+final class ComprobantesDePedidoFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<List<ComprobantePago>>, String> {
+  ComprobantesDePedidoFamily._()
+    : super(
+        retry: null,
+        name: r'comprobantesDePedidoProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Comprobantes que la bodega envió por un pedido: el que espera revisión
+  /// primero.
+
+  ComprobantesDePedidoProvider call(String pedidoId) =>
+      ComprobantesDePedidoProvider._(argument: pedidoId, from: this);
+
+  @override
+  String toString() => r'comprobantesDePedidoProvider';
+}
+
+/// Dirección temporal de la foto de un comprobante.
+
+@ProviderFor(urlComprobante)
+final urlComprobanteProvider = UrlComprobanteFamily._();
+
+/// Dirección temporal de la foto de un comprobante.
+
+final class UrlComprobanteProvider
+    extends $FunctionalProvider<AsyncValue<String>, String, FutureOr<String>>
+    with $FutureModifier<String>, $FutureProvider<String> {
+  /// Dirección temporal de la foto de un comprobante.
+  UrlComprobanteProvider._({
+    required UrlComprobanteFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'urlComprobanteProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$urlComprobanteHash();
+
+  @override
+  String toString() {
+    return r'urlComprobanteProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<String> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<String> create(Ref ref) {
+    final argument = this.argument as String;
+    return urlComprobante(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is UrlComprobanteProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$urlComprobanteHash() => r'2bd5e47bad05a479a3fada132ed513e633711b4e';
+
+/// Dirección temporal de la foto de un comprobante.
+
+final class UrlComprobanteFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<String>, String> {
+  UrlComprobanteFamily._()
+    : super(
+        retry: null,
+        name: r'urlComprobanteProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Dirección temporal de la foto de un comprobante.
+
+  UrlComprobanteProvider call(String imagenRuta) =>
+      UrlComprobanteProvider._(argument: imagenRuta, from: this);
+
+  @override
+  String toString() => r'urlComprobanteProvider';
 }
 
 /// Escrituras de pedidos y pagos. Cada una vuelve a leer lo que cambió.

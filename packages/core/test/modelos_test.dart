@@ -530,6 +530,46 @@ void main() {
       expect(pago.toJson()['metodo'], 'billetera_digital');
     });
 
+    test('ComprobantePago lee uno en revisión y uno rechazado', () {
+      final fila = <String, dynamic>{
+        'id': 'cp1',
+        'distribuidor_id': 'd1',
+        'pedido_id': 'p1',
+        'cliente_id': 'c1',
+        'monto_centimos': 4200,
+        'metodo': 'billetera_digital',
+        'numero_operacion': 'OP-9',
+        'imagen_ruta': 'd1/c1/foto.jpg',
+        'estado': 'pendiente',
+        'motivo_rechazo': null,
+        'pago_id': null,
+        'enviado_por': 'u1',
+        'revisado_por': null,
+        'revisado_en': null,
+        'creado_en': '2026-12-02T18:00:00Z',
+        'actualizado_en': '2026-12-02T18:00:00Z',
+      };
+
+      final pendiente = ComprobantePago.fromJson(fila);
+      expect(pendiente.estado, EstadoComprobante.pendiente);
+      expect(pendiente.metodo, MetodoPago.billeteraDigital);
+      expect(pendiente.montoCentimos, 4200);
+      expect(pendiente.imagenRuta, 'd1/c1/foto.jpg');
+      expect(pendiente.revisadoEn, isNull);
+
+      final rechazado = ComprobantePago.fromJson(<String, dynamic>{
+        ...fila,
+        'estado': 'rechazado',
+        'motivo_rechazo': 'No llegó el Yape',
+        'revisado_por': 'u2',
+        'revisado_en': '2026-12-02T19:00:00Z',
+      });
+      expect(rechazado.estado, EstadoComprobante.rechazado);
+      expect(rechazado.motivoRechazo, 'No llegó el Yape');
+      expect(rechazado.revisadoEn, DateTime.utc(2026, 12, 2, 19));
+      expect(rechazado.toJson()['estado'], 'rechazado');
+    });
+
     test('MetodoPago.billeteraDigital ida y vuelta con billetera_digital', () {
       final pedido = Pedido.fromJson(<String, dynamic>{
         ..._filaPedido(),

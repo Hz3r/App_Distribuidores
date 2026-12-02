@@ -6,6 +6,8 @@ import 'package:app_movil/src/features/carrito/presentation/carrito_providers.da
 import 'package:app_movil/src/features/catalogo/domain/catalogo.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo_repositorio.dart';
 import 'package:app_movil/src/features/catalogo/presentation/catalogo_providers.dart';
+import 'package:app_movil/src/features/comprobantes/domain/avisos_pago_repositorio.dart';
+import 'package:app_movil/src/features/comprobantes/presentation/comprobantes_providers.dart';
 import 'package:app_movil/src/features/direcciones/domain/direcciones_repositorio.dart';
 import 'package:app_movil/src/features/direcciones/presentation/direcciones_providers.dart';
 import 'package:app_movil/src/features/inicio/domain/pedidos_resumen_repositorio.dart';
@@ -30,6 +32,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:material_ui/material_ui.dart';
 
+import '../comprobantes/dobles_comprobantes.dart';
 import '../registro/dobles.dart';
 import '../soporte/dobles_cliente.dart';
 import 'fabricas.dart';
@@ -134,8 +137,9 @@ final ahoraDePrueba = DateTime.utc(2026, 11, 26, 15);
 /// los pedidos; uno vacío si no se da), [perfil] (el repositorio del perfil;
 /// uno sin datos si no se da), [abrirEnlace] (lo que abre "Llamar" y
 /// "WhatsApp"; no abre nada si no se da) y los dobles de [direcciones],
-/// [notificaciones], [usuarios], [comprobantes] y [elegirImagen] (vacíos si
-/// no se dan), con el reloj
+/// [notificaciones], [usuarios], [comprobantes] (la subida de fotos al
+/// bucket), [avisosPago] (los avisos de "Ya pagué") y [elegirImagen] (vacíos
+/// si no se dan), con el reloj
 /// en [ahoraDePrueba], y navega a [ubicacion], en un teléfono de [ancho]
 /// puntos lógicos. [control] reemplaza el acceso fijo de la bodega (por
 /// ejemplo, para cambiar de membresía durante la prueba).
@@ -155,6 +159,7 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
   NotificacionesRepositorio? notificaciones,
   UsuariosNegocioRepositorio? usuarios,
   ComprobantesRepositorio? comprobantes,
+  AvisosPagoRepositorio? avisosPago,
   ElegirImagen? elegirImagen,
   String ubicacion = AppRutas.catalogo,
   double ancho = 390,
@@ -199,6 +204,9 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
       ),
       comprobantesRepositorioProvider.overrideWithValue(
         comprobantes ?? ComprobantesRepositorioFijo(),
+      ),
+      avisosPagoRepositorioProvider.overrideWithValue(
+        avisosPago ?? AvisosPagoRepositorioFijo(),
       ),
       elegirImagenProvider.overrideWithValue(
         elegirImagen ?? ElegirImagenFijo().call,

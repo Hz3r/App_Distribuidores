@@ -1,7 +1,8 @@
 import 'package:core/core.dart';
 
 /// Algo que pasó con los pedidos del distribuidor mientras el panel está
-/// abierto (Supabase Realtime sobre la tabla `pedidos`, contrato módulo 3).
+/// abierto (Supabase Realtime sobre las tablas `pedidos` y
+/// `comprobantes_pago`, contrato módulo 3 y migración 11).
 sealed class EventoEnVivo {
   const EventoEnVivo();
 }
@@ -40,6 +41,13 @@ final class PedidoCambiado extends EventoEnVivo {
   const PedidoCambiado(this.id);
 
   final String id;
+}
+
+/// La bodega envió un comprobante de pago, o alguien lo revisó.
+final class ComprobanteCambiado extends EventoEnVivo {
+  const ComprobanteCambiado(this.pedidoId);
+
+  final String pedidoId;
 }
 
 /// La conexión en vivo se abrió o se cortó.

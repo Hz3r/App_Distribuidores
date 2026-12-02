@@ -6,6 +6,7 @@ import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../catalogo/fabricas.dart';
+import '../soporte/fabricas_cliente.dart';
 
 ClienteNegocio bodega({
   String? direccion = 'Av. Los Olivos 123',
@@ -309,6 +310,144 @@ void main() {
       const contado = OpcionesPedido();
       expect(normalizarOpciones(contado, creditoHabilitado: false), contado);
       expect(normalizarOpciones(contado, creditoHabilitado: true), contado);
+    });
+  });
+
+  group('comprobante de pago', () {
+    const yape = OpcionesPedido(
+      despacho: DespachoPedido.recojo,
+      metodo: MetodoPago.billeteraDigital,
+    );
+
+    test('se exige al contado con Yape/Plin o transferencia', () {
+      expect(exigeComprobante(yape, totalCentimos: 1000), isTrue);
+      expect(
+        exigeComprobante(
+          yape.copyWith(metodo: MetodoPago.transferencia),
+          totalCentimos: 1000,
+        ),
+        isTrue,
+      );
+    });
+
+    test('no se exige en efectivo, a crédito ni con total 0', () {
+      expect(
+        exigeComprobante(
+          yape.copyWith(metodo: MetodoPago.efectivo),
+          totalCentimos: 1000,
+        ),
+        isFalse,
+      );
+      expect(
+        exigeComprobante(
+          yape.copyWith(condicion: CondicionPago.credito),
+          totalCentimos: 1000,
+        ),
+        isFalse,
+      );
+      expect(exigeComprobante(yape, totalCentimos: 0), isFalse);
+    });
+
+    test('sin comprobante no se puede confirmar; con él, sí', () {
+      expect(
+        motivoBloqueo(
+          resumen: resumenDe(),
+          opciones: yape,
+          bodega: bodega(),
+          creditoDisponible: null,
+        ),
+        'Adjunta el comprobante de tu pago para enviar el pedido.',
+      );
+      expect(
+        motivoBloqueo(
+          resumen: resumenDe(),
+          opciones: yape.copyWith(comprobanteRuta: 'd1/cn-d1/pago.jpg'),
+          bodega: bodega(),
+          creditoDisponible: null,
+        ),
+        isNull,
+      );
+    });
+
+    test('a crédito se confirma sin comprobante', () {
+      expect(
+        motivoBloqueo(
+          resumen: resumenDe(),
+          opciones: yape.copyWith(condicion: CondicionPago.credito),
+          bodega: bodega(credito: true, limite: 100000),
+          creditoDisponible: 100000,
+        ),
+        isNull,
+      );
+    });
+
+    test('solo viaja si el pedido lo necesita', () {
+      final adjunto = yape.copyWith(comprobanteRuta: 'd1/cn-d1/pago.jpg');
+      expect(
+        comprobanteParaEnviar(adjunto, totalCentimos: 1000),
+        'd1/cn-d1/pago.jpg',
+      );
+      expect(
+        comprobanteParaEnviar(
+          adjunto.copyWith(metodo: MetodoPago.efectivo),
+          totalCentimos: 1000,
+        ),
+        isNull,
+      );
+      expect(
+        comprobanteParaEnviar(
+          adjunto.copyWith(condicion: CondicionPago.credito),
+          totalCentimos: 1000,
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('dirección de entrega', () {
+    final almacen = direccionDePrueba('dir-1');
+
+    test('la elegida manda sobre la del negocio', () {
+      expect(
+        direccionDeEntrega(const OpcionesPedido(), bodega()),
+        'Av. Los Olivos 123',
+      );
+      expect(
+        direccionDeEntrega(OpcionesPedido(direccion: almacen), bodega()),
+        'Jr. Unión 456, Comas',
+      );
+      expect(
+        direccionDeEntrega(const OpcionesPedido(), bodega(direccion: '  ')),
+        isNull,
+      );
+    });
+
+    test('con una dirección elegida se pide con reparto aunque el negocio no '
+        'tenga la suya', () {
+      expect(
+        motivoBloqueo(
+          resumen: resumenDe(),
+          opciones: OpcionesPedido(direccion: almacen),
+          bodega: bodega(direccion: null),
+          creditoDisponible: null,
+        ),
+        isNull,
+      );
+    });
+
+    test('copyWith conserva, cambia y quita la dirección y el comprobante', () {
+      final opciones = OpcionesPedido(
+        direccion: almacen,
+        comprobanteRuta: 'ruta',
+      );
+      final igual = opciones.copyWith(nota: 'hola');
+      expect(igual.direccion, almacen);
+      expect(igual.comprobanteRuta, 'ruta');
+      final sin = opciones.copyWith(direccion: null, comprobanteRuta: null);
+      expect(sin.direccion, isNull);
+      expect(sin.comprobanteRuta, isNull);
+      expect(opciones == opciones.copyWith(), isTrue);
+      expect(opciones == sin, isFalse);
     });
   });
 }

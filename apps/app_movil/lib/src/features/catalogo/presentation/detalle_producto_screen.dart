@@ -80,6 +80,7 @@ class _DetalleProductoScreenState extends ConsumerState<DetalleProductoScreen> {
         cuerpo = _Contenido(
           vista: vista,
           alElegirPresentacion: (p) => _elegirPresentacion(item.producto, p),
+          alElegirTramo: (t) => _elegirTramo(vista, t),
         );
         barra = _BarraAgregar(
           vista: vista,
@@ -182,6 +183,14 @@ class _DetalleProductoScreenState extends ConsumerState<DetalleProductoScreen> {
       _presentacionId = presentacion.id;
       _cantidad = maximo <= 0 ? 1 : _cantidad.clamp(1, maximo);
     });
+  }
+
+  /// Pone la cantidad en lo que falta para llegar al mínimo de [tramo]
+  /// (con 12 y nada en el carrito, 12). Solo si ese mínimo cabe en el stock.
+  void _elegirTramo(_Vista vista, TramoPrecio tramo) {
+    if (!_puedeLlegarATramo(tramo, vista)) return;
+    final falta = tramo.desde - vista.enCarrito;
+    setState(() => _cantidad = math.max(falta, 1));
   }
 
   void _agregar(_Vista vista) {
@@ -289,10 +298,15 @@ class _Encabezado extends StatelessWidget {
 }
 
 class _Contenido extends StatelessWidget {
-  const _Contenido({required this.vista, required this.alElegirPresentacion});
+  const _Contenido({
+    required this.vista,
+    required this.alElegirPresentacion,
+    required this.alElegirTramo,
+  });
 
   final _Vista vista;
   final ValueChanged<Presentacion> alElegirPresentacion;
+  final ValueChanged<TramoPrecio> alElegirTramo;
 
   @override
   Widget build(BuildContext context) {
@@ -374,7 +388,7 @@ class _Contenido extends StatelessWidget {
         ],
         if (vista.tramos.length > 1) ...[
           const SizedBox(height: 20),
-          _TarjetaTramos(vista: vista),
+          _TarjetaTramos(vista: vista, alElegirTramo: alElegirTramo),
         ],
         if (descripcion.isNotEmpty) ...[
           const SizedBox(height: 20),
@@ -394,9 +408,12 @@ class _Contenido extends StatelessWidget {
 }
 
 class _TarjetaTramos extends StatelessWidget {
-  const _TarjetaTramos({required this.vista});
+  const _TarjetaTramos({required this.vista, required this.alElegirTramo});
 
   final _Vista vista;
+
+  /// Toca un tramo: la cantidad pasa a su mínimo. `null` si no se puede.
+  final ValueChanged<TramoPrecio> alElegirTramo;
 
   @override
   Widget build(BuildContext context) {
@@ -425,6 +442,9 @@ class _TarjetaTramos extends StatelessWidget {
               resaltada:
                   cantidad >= tramo.desde &&
                   (tramo.hasta == null || cantidad <= tramo.hasta!),
+              alElegir: _puedeLlegarATramo(tramo, vista)
+                  ? () => alElegirTramo(tramo)
+                  : null,
             ),
           ],
         ],
@@ -435,22 +455,25 @@ class _TarjetaTramos extends StatelessWidget {
 
 /// Una fila de la tarjeta de precios por volumen: el rango y el precio por
 /// [unidad]. [resaltada] marca el tramo con el que se cobrará la línea.
+/// Con [alElegir] la fila se puede tocar (para pedir el mínimo del tramo).
 class FilaTramo extends StatelessWidget {
   const FilaTramo({
     required this.tramo,
     required this.unidad,
     required this.resaltada,
+    this.alElegir,
     super.key,
   });
 
   final TramoPrecio tramo;
   final String unidad;
   final bool resaltada;
+  final VoidCallback? alElegir;
 
   @override
   Widget build(BuildContext context) {
     final peso = resaltada ? FontWeight.w700 : FontWeight.w500;
-    return Container(
+    final fila = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: resaltada ? ColoresApp.azulSuave : Colors.white,
@@ -485,7 +508,30 @@ class FilaTramo extends StatelessWidget {
         ],
       ),
     );
+    final alTocar = alElegir;
+    if (alTocar == null) return fila;
+    return Semantics(
+      button: true,
+      label: 'Pedir ${textoTramo(tramo)} $unidad',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: alTocar,
+        // Alto mínimo de toque (48) como en el resto de los controles.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: fila,
+        ),
+      ),
+    );
   }
+}
+
+/// Si tocar [tramo] puede dejar la cantidad en su mínimo: hay stock para lo
+/// que falta (el mínimo menos lo que ya hay en el carrito).
+bool _puedeLlegarATramo(TramoPrecio tramo, _Vista vista) {
+  if (vista.maximo <= 0) return false;
+  final falta = math.max(tramo.desde - vista.enCarrito, 1);
+  return falta <= vista.maximo;
 }
 
 /// "1 – 9", "50 o más", o "Desde 1" si es el único tramo.

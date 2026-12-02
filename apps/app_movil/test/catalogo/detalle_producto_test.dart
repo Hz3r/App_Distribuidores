@@ -117,6 +117,70 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
   });
 
+  testWidgets('tocar un tramo pone la cantidad en su mínimo', (tester) async {
+    await montarCliente(
+      tester,
+      repositorio: repositorio,
+      ubicacion: AppRutas.detalleProducto('p1'),
+    );
+    expect(cantidad(tester), '1');
+
+    // Sin tocar nada antes, el mayorista (10) se elige con un toque.
+    await tester.ensureVisible(find.text('10 – 49'));
+    await tester.tap(find.text('10 – 49'));
+    await tester.pump();
+    expect(cantidad(tester), '10');
+    expect(tramoResaltado(), findsOneWidget);
+    expect(tester.widget<FilaTramo>(tramoResaltado()).tramo.desde, 10);
+
+    // Tocar el primer tramo vuelve a 1.
+    await tester.ensureVisible(find.text('1 – 9'));
+    await tester.tap(find.text('1 – 9'));
+    await tester.pump();
+    expect(cantidad(tester), '1');
+  });
+
+  testWidgets('tocar un tramo que no cabe en el stock no cambia la cantidad', (
+    tester,
+  ) async {
+    // 5 cajas (60 unidades): el mayorista de 10 cajas no cabe.
+    await montarCliente(
+      tester,
+      repositorio: CatalogoRepositorioFijo(
+        Catalogo(
+          distribuidorId: 'd1',
+          clienteNegocioId: 'cn-d1',
+          categorias: [categoria('c1', nombre: 'Cervezas')],
+          productos: [
+            producto(
+              'p1',
+              nombre: 'Cerveza Rubia 630 ml',
+              categoriaId: 'c1',
+              stockFisico: 5 * 12,
+              presentaciones: [
+                presentacion(
+                  'p1-caja',
+                  productoId: 'p1',
+                  nombre: 'Caja x 12',
+                  factor: 12,
+                  precioBase: 6290,
+                  preciosVolumen: [volumen(10, 6050)],
+                ),
+              ],
+            ),
+          ],
+          preciosLista: const {},
+        ),
+      ),
+      ubicacion: AppRutas.detalleProducto('p1'),
+    );
+
+    await tester.ensureVisible(find.text('10 o más'));
+    await tester.tap(find.text('10 o más'));
+    await tester.pump();
+    expect(cantidad(tester), '1');
+  });
+
   testWidgets('con 3 el botón dice S/ 188.70 y con 10 usa el segundo tramo', (
     tester,
   ) async {

@@ -12,6 +12,7 @@ _Perfil _$PerfilFromJson(Map<String, dynamic> json) => _Perfil(
   telefono: json['telefono'] as String?,
   esSuperAdmin: json['es_super_admin'] as bool,
   creadoEn: DateTime.parse(json['creado_en'] as String),
+  avatarRuta: json['avatar_ruta'] as String?,
 );
 
 Map<String, dynamic> _$PerfilToJson(_Perfil instance) => <String, dynamic>{
@@ -20,4 +21,5 @@ Map<String, dynamic> _$PerfilToJson(_Perfil instance) => <String, dynamic>{
   'telefono': instance.telefono,
   'es_super_admin': instance.esSuperAdmin,
   'creado_en': instance.creadoEn.toIso8601String(),
+  'avatar_ruta': instance.avatarRuta,
 };

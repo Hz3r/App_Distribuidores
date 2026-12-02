@@ -7,6 +7,8 @@ import '../features/auth/presentation/ingreso_screen.dart';
 import '../features/carrito/presentation/carrito_screen.dart';
 import '../features/catalogo/presentation/catalogo_screen.dart';
 import '../features/catalogo/presentation/detalle_producto_screen.dart';
+import '../features/direcciones/presentation/direcciones_screen.dart';
+import '../features/notificaciones/presentation/notificaciones_screen.dart';
 import '../features/perfil/presentation/datos_negocio_screen.dart';
 import '../features/perfil/presentation/perfil_screen.dart';
 import '../features/registro/domain/argumentos_registro.dart';
@@ -24,6 +26,7 @@ import '../features/seleccion_distribuidor/presentation/seleccion_distribuidor_s
 import '../features/sesion/presentation/cargando_screen.dart';
 import '../features/sesion/presentation/control_acceso.dart';
 import '../features/sesion/presentation/error_acceso_screen.dart';
+import '../features/usuarios_negocio/presentation/usuarios_negocio_screen.dart';
 import '../shared/widgets/sin_rol_screen.dart';
 import 'destino.dart';
 import 'estructura_cliente.dart';
@@ -109,6 +112,11 @@ GoRouter appRouter(Ref ref) {
               state.uri.queryParameters[AppRutas.parametroAnterior] == '1',
         ),
       ),
+      // "Notificaciones": de primer nivel, por encima de la barra inferior.
+      GoRoute(
+        path: AppRutas.notificaciones,
+        builder: (_, _) => const NotificacionesScreen(),
+      ),
       // Zona de la bodega con la barra inferior: una rama por pestaña, cada
       // una con su propia pila.
       StatefulShellRoute.indexedStack(
@@ -187,6 +195,14 @@ GoRouter appRouter(Ref ref) {
                           state.uri.queryParameters['volver'] ==
                           DatosNegocioScreen.valorVolverAlCarrito,
                     ),
+                  ),
+                  GoRoute(
+                    path: 'direcciones',
+                    builder: (_, _) => const DireccionesScreen(),
+                  ),
+                  GoRoute(
+                    path: 'usuarios',
+                    builder: (_, _) => const UsuariosNegocioScreen(),
                   ),
                 ],
               ),

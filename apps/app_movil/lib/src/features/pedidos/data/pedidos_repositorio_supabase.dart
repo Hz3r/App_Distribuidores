@@ -21,6 +21,8 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
     required CondicionPago condicion,
     required MetodoPago metodo,
     String? nota,
+    String? direccionEntregaId,
+    String? comprobanteRuta,
   }) async {
     final id = await _cliente.rpc<dynamic>(
       'crear_pedido',
@@ -32,6 +34,8 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
         condicion: condicion,
         metodo: metodo,
         nota: nota,
+        direccionEntregaId: direccionEntregaId,
+        comprobanteRuta: comprobanteRuta,
       ),
     );
     return id as String;
@@ -131,7 +135,9 @@ Map<String, dynamic> parametrosCancelarPedido({
 
 /// Parámetros de `crear_pedido`. No envía `p_cliente_id`: para una bodega la
 /// base usa la de su membresía. Los valores de los enums son los de la base
-/// (`docs/contrato.md` sección 2).
+/// (`docs/contrato.md` sección 2). La dirección elegida y el comprobante
+/// solo viajan si existen: sin ellos la base usa la dirección del negocio y
+/// no guarda comprobante.
 @visibleForTesting
 Map<String, dynamic> parametrosCrearPedido({
   required String distribuidorId,
@@ -141,6 +147,8 @@ Map<String, dynamic> parametrosCrearPedido({
   required CondicionPago condicion,
   required MetodoPago metodo,
   String? nota,
+  String? direccionEntregaId,
+  String? comprobanteRuta,
 }) {
   final texto = nota?.trim();
   return {
@@ -164,5 +172,7 @@ Map<String, dynamic> parametrosCrearPedido({
       MetodoPago.transferencia => 'transferencia',
     },
     'p_nota': texto == null || texto.isEmpty ? null : texto,
+    'p_direccion_entrega_id': ?direccionEntregaId,
+    'p_comprobante_ruta': ?comprobanteRuta,
   };
 }

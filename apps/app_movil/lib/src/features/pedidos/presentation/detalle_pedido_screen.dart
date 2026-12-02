@@ -229,6 +229,8 @@ class _Detalle extends StatelessWidget {
                 etiqueta: 'Estado del pago',
                 valor: etiquetaEstadoPago(pedido.estadoPago),
               ),
+              if (pedido.comprobanteRuta != null)
+                const _Fila(etiqueta: 'Comprobante de pago', valor: 'Enviado'),
               if (credito) ...[
                 _Fila(
                   etiqueta: 'Saldo pendiente',

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:core/core.dart';
 
 /// Lecturas y cambios del perfil de la bodega: cifras del año, el perfil de
@@ -18,6 +20,20 @@ abstract interface class PerfilRepositorio {
   /// Cambia `perfiles.nombre` de la persona con sesión. Lanza si la base no
   /// cambió ninguna fila.
   Future<void> guardarNombre(String nombre);
+
+  /// Sube la foto de perfil de la persona con sesión al bucket `avatares`,
+  /// guarda su ruta en `perfiles.avatar_ruta` y la devuelve. La foto
+  /// [rutaAnterior], si había, se borra después (si no se puede, queda sin
+  /// uso: no es un fallo).
+  Future<String> cambiarFoto({
+    required Uint8List bytes,
+    required String extension,
+    required String tipoMime,
+    String? rutaAnterior,
+  });
+
+  /// Deja a la persona sin foto: `avatar_ruta` nulo, y borra [rutaAnterior].
+  Future<void> quitarFoto({String? rutaAnterior});
 
   /// Completa los datos de la bodega de la persona en [distribuidorId]
   /// (`completar_datos_negocio`). Solo viajan los campos que no son `null`:

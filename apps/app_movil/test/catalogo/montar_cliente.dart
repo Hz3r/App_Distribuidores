@@ -1,18 +1,27 @@
 import 'package:app_movil/app.dart';
 import 'package:app_movil/src/config/rutas.dart';
+import 'package:app_movil/src/features/carrito/domain/comprobantes_repositorio.dart';
 import 'package:app_movil/src/features/carrito/domain/credito_repositorio.dart';
 import 'package:app_movil/src/features/carrito/presentation/carrito_providers.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo_repositorio.dart';
 import 'package:app_movil/src/features/catalogo/presentation/catalogo_providers.dart';
+import 'package:app_movil/src/features/direcciones/domain/direcciones_repositorio.dart';
+import 'package:app_movil/src/features/direcciones/presentation/direcciones_providers.dart';
 import 'package:app_movil/src/features/inicio/domain/pedidos_resumen_repositorio.dart';
 import 'package:app_movil/src/features/inicio/presentation/inicio_providers.dart';
+import 'package:app_movil/src/features/notificaciones/domain/notificaciones_repositorio.dart';
+import 'package:app_movil/src/features/notificaciones/presentation/notificaciones_providers.dart';
 import 'package:app_movil/src/features/pedidos/domain/pedidos_repositorio.dart';
 import 'package:app_movil/src/features/pedidos/presentation/pedidos_providers.dart';
 import 'package:app_movil/src/features/perfil/domain/perfil_repositorio.dart';
 import 'package:app_movil/src/features/perfil/presentation/perfil_providers.dart';
 import 'package:app_movil/src/features/sesion/domain/acceso.dart';
 import 'package:app_movil/src/features/sesion/presentation/control_acceso.dart';
+import 'package:app_movil/src/features/usuarios_negocio/domain/usuarios_negocio_repositorio.dart';
+import 'package:app_movil/src/features/usuarios_negocio/presentation/usuarios_negocio_providers.dart';
+import 'package:app_movil/src/shared/elegir_imagen.dart';
+import 'package:app_movil/src/shared/widgets/avatar_persona.dart';
 import 'package:app_movil/src/router/app_router.dart';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -123,8 +132,10 @@ final ahoraDePrueba = DateTime.utc(2026, 11, 26, 15);
 /// activa, [repositorio], [pedidos] (sin pedidos si no se da) y [credito]
 /// (sin deuda si no se da), [pedidosCreados] (el repositorio que crea y lee
 /// los pedidos; uno vacío si no se da), [perfil] (el repositorio del perfil;
-/// uno sin datos si no se da) y [abrirEnlace] (lo que abre "Llamar" y
-/// "WhatsApp"; no abre nada si no se da), con el reloj
+/// uno sin datos si no se da), [abrirEnlace] (lo que abre "Llamar" y
+/// "WhatsApp"; no abre nada si no se da) y los dobles de [direcciones],
+/// [notificaciones], [usuarios], [comprobantes] y [elegirImagen] (vacíos si
+/// no se dan), con el reloj
 /// en [ahoraDePrueba], y navega a [ubicacion], en un teléfono de [ancho]
 /// puntos lógicos. [control] reemplaza el acceso fijo de la bodega (por
 /// ejemplo, para cambiar de membresía durante la prueba).
@@ -140,6 +151,11 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
   PedidosRepositorio? pedidosCreados,
   PerfilRepositorio? perfil,
   Future<bool> Function(Uri)? abrirEnlace,
+  DireccionesRepositorio? direcciones,
+  NotificacionesRepositorio? notificaciones,
+  UsuariosNegocioRepositorio? usuarios,
+  ComprobantesRepositorio? comprobantes,
+  ElegirImagen? elegirImagen,
   String ubicacion = AppRutas.catalogo,
   double ancho = 390,
   ControlAcceso? control,
@@ -172,6 +188,23 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
         perfil ?? PerfilRepositorioFijo(),
       ),
       abrirEnlaceProvider.overrideWithValue(abrirEnlace ?? (_) async => true),
+      direccionesRepositorioProvider.overrideWithValue(
+        direcciones ?? DireccionesRepositorioFijo(),
+      ),
+      notificacionesRepositorioProvider.overrideWithValue(
+        notificaciones ?? NotificacionesRepositorioFijo(),
+      ),
+      usuariosNegocioRepositorioProvider.overrideWithValue(
+        usuarios ?? UsuariosNegocioRepositorioFijo(),
+      ),
+      comprobantesRepositorioProvider.overrideWithValue(
+        comprobantes ?? ComprobantesRepositorioFijo(),
+      ),
+      elegirImagenProvider.overrideWithValue(
+        elegirImagen ?? ElegirImagenFijo().call,
+      ),
+      // Sin red en las pruebas: una foto se ve como iniciales.
+      urlAvatarProvider.overrideWithValue((_) => null),
       relojProvider.overrideWithValue(() => ahoraDePrueba),
     ],
   );

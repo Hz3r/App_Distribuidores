@@ -32,6 +32,7 @@ _Pedido _$PedidoFromJson(Map<String, dynamic> json) => _Pedido(
       ? null
       : DateTime.parse(json['entregado_en'] as String),
   creadoEn: DateTime.parse(json['creado_en'] as String),
+  comprobanteRuta: json['comprobante_ruta'] as String?,
   items:
       (json['items'] as List<dynamic>?)
           ?.map((e) => PedidoItem.fromJson(e as Map<String, dynamic>))
@@ -66,6 +67,7 @@ Map<String, dynamic> _$PedidoToJson(_Pedido instance) => <String, dynamic>{
   'clave_idempotencia': instance.claveIdempotencia,
   'entregado_en': instance.entregadoEn?.toIso8601String(),
   'creado_en': instance.creadoEn.toIso8601String(),
+  'comprobante_ruta': instance.comprobanteRuta,
   'items': instance.items.map((e) => e.toJson()).toList(),
   'eventos': instance.eventos.map((e) => e.toJson()).toList(),
 };

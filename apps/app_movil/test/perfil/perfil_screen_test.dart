@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app_movil/src/config/rutas.dart';
 import 'package:app_movil/src/features/pedidos/presentation/pedidos_providers.dart';
 import 'package:app_movil/src/features/sesion/domain/acceso.dart';
+import 'package:app_movil/src/shared/elegir_imagen.dart';
 import 'package:core/core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,7 @@ import 'fabricas_perfil.dart';
 void main() {
   late PerfilRepositorioFijo perfil;
   late List<Uri> abiertos;
+  late ElegirImagenFijo elegir;
 
   setUp(() {
     perfil = PerfilRepositorioFijo(
@@ -25,6 +27,7 @@ void main() {
       perfil: perfilDePrueba(),
     );
     abiertos = [];
+    elegir = ElegirImagenFijo();
   });
 
   ControlAccesoFijo accesoCon(Membresia activa, [List<Membresia>? todas]) =>
@@ -40,6 +43,7 @@ void main() {
     repositorio: CatalogoRepositorioVacio(),
     perfil: perfil,
     control: control,
+    elegirImagen: elegir.call,
     abrirEnlace: (enlace) async {
       abiertos.add(enlace);
       return true;
@@ -98,21 +102,93 @@ void main() {
       expect(find.text('26'), findsNothing);
     });
 
-    testWidgets('las tres filas sin función dicen "Próximamente" y no '
-        'navegan', (tester) async {
+    testWidgets('direcciones, usuarios y notificaciones abren su pantalla', (
+      tester,
+    ) async {
       final montado = await montar(tester, accesoCon(bodegaConDatos()));
 
-      expect(find.text('Próximamente'), findsNWidgets(3));
-      for (final fila in [
-        'Direcciones de entrega',
-        'Usuarios del negocio',
-        'Notificaciones',
+      expect(find.text('Próximamente'), findsNothing);
+      for (final (fila, ruta) in [
+        ('Direcciones de entrega', AppRutas.direcciones),
+        ('Usuarios del negocio', AppRutas.usuariosNegocio),
+        ('Notificaciones', AppRutas.notificaciones),
       ]) {
+        await tocar(tester, find.text(fila));
+        expect(montado.router.state.matchedLocation, ruta, reason: fila);
+        // Cada pantalla lleva su título.
         expect(find.text(fila), findsOneWidget);
-        await tester.tap(find.text(fila), warnIfMissed: false);
+        montado.router.go(AppRutas.perfil);
         await tester.pumpAndSettle();
-        expect(montado.router.state.matchedLocation, AppRutas.perfil);
       }
+    });
+
+    testWidgets('tocar la foto y elegir de la galería la sube y avisa', (
+      tester,
+    ) async {
+      await montar(tester, accesoCon(bodegaConDatos()));
+
+      await tocar(tester, find.byTooltip('Cambiar foto de perfil'));
+      // Sin foto no hay nada que quitar.
+      expect(find.text('Quitar foto'), findsNothing);
+      await tocar(tester, find.text('Elegir de la galería'));
+
+      expect(elegir.origenes, [OrigenImagen.galeria]);
+      expect(perfil.fotosSubidas.single, (
+        bytes: 3,
+        extension: 'jpg',
+        tipoMime: 'image/jpeg',
+        rutaAnterior: null,
+      ));
+      expect(find.text('Foto actualizada'), findsOneWidget);
+      // Se volvió a leer el perfil, ya con la foto.
+      expect(perfil.lecturasPerfil, 2);
+      await dejarPasarAviso(tester);
+    });
+
+    testWidgets('con foto, cambiarla reemplaza la anterior y se puede quitar', (
+      tester,
+    ) async {
+      perfil.perfil = perfilDePrueba().copyWith(avatarRuta: 'p1/foto-1.jpg');
+      await montar(tester, accesoCon(bodegaConDatos()));
+
+      await tocar(tester, find.byTooltip('Cambiar foto de perfil'));
+      await tocar(tester, find.text('Tomar foto'));
+      expect(elegir.origenes, [OrigenImagen.camara]);
+      expect(perfil.fotosSubidas.single.rutaAnterior, 'p1/foto-1.jpg');
+      await dejarPasarAviso(tester);
+
+      await tocar(tester, find.byTooltip('Cambiar foto de perfil'));
+      await tocar(tester, find.text('Quitar foto'));
+      expect(perfil.fotosQuitadas, [perfil.rutaFotoNueva]);
+      expect(find.text('Foto quitada'), findsOneWidget);
+      await dejarPasarAviso(tester);
+    });
+
+    testWidgets('si la persona cancela, no se sube nada ni se avisa', (
+      tester,
+    ) async {
+      elegir.imagen = null;
+      await montar(tester, accesoCon(bodegaConDatos()));
+
+      await tocar(tester, find.byTooltip('Cambiar foto de perfil'));
+      await tocar(tester, find.text('Elegir de la galería'));
+
+      expect(perfil.fotosSubidas, isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('si la foto no se puede guardar, avisa', (tester) async {
+      perfil.errorFoto = Exception('sin red');
+      await montar(tester, accesoCon(bodegaConDatos()));
+
+      await tocar(tester, find.byTooltip('Cambiar foto de perfil'));
+      await tocar(tester, find.text('Elegir de la galería'));
+
+      expect(
+        find.text('No se pudo cambiar la foto. Inténtalo de nuevo.'),
+        findsOneWidget,
+      );
+      await dejarPasarAviso(tester);
     });
 
     testWidgets('"Datos del negocio" y el lápiz abren la edición', (

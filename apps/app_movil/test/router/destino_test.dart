@@ -52,6 +52,9 @@ final todasLasRutas = [
   AppRutas.pedidos,
   AppRutas.perfil,
   AppRutas.datosNegocio,
+  AppRutas.direcciones,
+  AppRutas.usuariosNegocio,
+  AppRutas.notificaciones,
   AppRutas.repartidor,
 ];
 

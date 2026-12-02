@@ -16,7 +16,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Perfil {
 
- String get id; String get nombre; String? get telefono; bool get esSuperAdmin; DateTime get creadoEn;
+ String get id; String get nombre; String? get telefono; bool get esSuperAdmin; DateTime get creadoEn;/// Ruta de su foto en el bucket `avatares` (`<id>/<archivo>`). Nula: se
+/// muestran sus iniciales.
+ String? get avatarRuta;
 /// Create a copy of Perfil
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +32,20 @@ $PerfilCopyWith<Perfil> get copyWith => _$PerfilCopyWithImpl<Perfil>(this as Per
 @override
 bool operator ==(Object other) {
   final _this = this as Perfil;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Perfil&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.nombre, _this.nombre) || other.nombre == _this.nombre)&&(identical(other.telefono, _this.telefono) || other.telefono == _this.telefono)&&(identical(other.esSuperAdmin, _this.esSuperAdmin) || other.esSuperAdmin == _this.esSuperAdmin)&&(identical(other.creadoEn, _this.creadoEn) || other.creadoEn == _this.creadoEn));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Perfil&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.nombre, _this.nombre) || other.nombre == _this.nombre)&&(identical(other.telefono, _this.telefono) || other.telefono == _this.telefono)&&(identical(other.esSuperAdmin, _this.esSuperAdmin) || other.esSuperAdmin == _this.esSuperAdmin)&&(identical(other.creadoEn, _this.creadoEn) || other.creadoEn == _this.creadoEn)&&(identical(other.avatarRuta, _this.avatarRuta) || other.avatarRuta == _this.avatarRuta));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Perfil;
-  return Object.hash(runtimeType,_this.id,_this.nombre,_this.telefono,_this.esSuperAdmin,_this.creadoEn);
+  return Object.hash(runtimeType,_this.id,_this.nombre,_this.telefono,_this.esSuperAdmin,_this.creadoEn,_this.avatarRuta);
 }
 
 @override
 String toString() {
   final _this = this as Perfil;
-  return 'Perfil(id: ${_this.id}, nombre: ${_this.nombre}, telefono: ${_this.telefono}, esSuperAdmin: ${_this.esSuperAdmin}, creadoEn: ${_this.creadoEn})';
+  return 'Perfil(id: ${_this.id}, nombre: ${_this.nombre}, telefono: ${_this.telefono}, esSuperAdmin: ${_this.esSuperAdmin}, creadoEn: ${_this.creadoEn}, avatarRuta: ${_this.avatarRuta})';
 }
 
 
@@ -54,7 +56,7 @@ abstract mixin class $PerfilCopyWith<$Res>  {
   factory $PerfilCopyWith(Perfil value, $Res Function(Perfil) _then) = _$PerfilCopyWithImpl;
 @useResult
 $Res call({
- String id, String nombre, String? telefono, bool esSuperAdmin, DateTime creadoEn
+ String id, String nombre, String? telefono, bool esSuperAdmin, DateTime creadoEn, String? avatarRuta
 });
 
 
@@ -71,14 +73,15 @@ class _$PerfilCopyWithImpl<$Res>
 
 /// Create a copy of Perfil
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? nombre = null,Object? telefono = freezed,Object? esSuperAdmin = null,Object? creadoEn = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? nombre = null,Object? telefono = freezed,Object? esSuperAdmin = null,Object? creadoEn = null,Object? avatarRuta = freezed,}) {
   return _then(Perfil(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,nombre: null == nombre ? _self.nombre : nombre // ignore: cast_nullable_to_non_nullable
 as String,telefono: freezed == telefono ? _self.telefono : telefono // ignore: cast_nullable_to_non_nullable
 as String?,esSuperAdmin: null == esSuperAdmin ? _self.esSuperAdmin : esSuperAdmin // ignore: cast_nullable_to_non_nullable
 as bool,creadoEn: null == creadoEn ? _self.creadoEn : creadoEn // ignore: cast_nullable_to_non_nullable
-as DateTime,
+as DateTime,avatarRuta: freezed == avatarRuta ? _self.avatarRuta : avatarRuta // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 
@@ -163,10 +166,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String nombre,  String? telefono,  bool esSuperAdmin,  DateTime creadoEn)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String nombre,  String? telefono,  bool esSuperAdmin,  DateTime creadoEn,  String? avatarRuta)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Perfil() when $default != null:
-return $default(_that.id,_that.nombre,_that.telefono,_that.esSuperAdmin,_that.creadoEn);case _:
+return $default(_that.id,_that.nombre,_that.telefono,_that.esSuperAdmin,_that.creadoEn,_that.avatarRuta);case _:
   return orElse();
 
 }
@@ -184,10 +187,10 @@ return $default(_that.id,_that.nombre,_that.telefono,_that.esSuperAdmin,_that.cr
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String nombre,  String? telefono,  bool esSuperAdmin,  DateTime creadoEn)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String nombre,  String? telefono,  bool esSuperAdmin,  DateTime creadoEn,  String? avatarRuta)  $default,) {final _that = this;
 switch (_that) {
 case _Perfil():
-return $default(_that.id,_that.nombre,_that.telefono,_that.esSuperAdmin,_that.creadoEn);case _:
+return $default(_that.id,_that.nombre,_that.telefono,_that.esSuperAdmin,_that.creadoEn,_that.avatarRuta);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -204,10 +207,10 @@ return $default(_that.id,_that.nombre,_that.telefono,_that.esSuperAdmin,_that.cr
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String nombre,  String? telefono,  bool esSuperAdmin,  DateTime creadoEn)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String nombre,  String? telefono,  bool esSuperAdmin,  DateTime creadoEn,  String? avatarRuta)?  $default,) {final _that = this;
 switch (_that) {
 case _Perfil() when $default != null:
-return $default(_that.id,_that.nombre,_that.telefono,_that.esSuperAdmin,_that.creadoEn);case _:
+return $default(_that.id,_that.nombre,_that.telefono,_that.esSuperAdmin,_that.creadoEn,_that.avatarRuta);case _:
   return null;
 
 }
@@ -219,7 +222,7 @@ return $default(_that.id,_that.nombre,_that.telefono,_that.esSuperAdmin,_that.cr
 @JsonSerializable()
 
 class _Perfil implements Perfil {
-  const _Perfil({required this.id, required this.nombre, this.telefono, required this.esSuperAdmin, required this.creadoEn});
+  const _Perfil({required this.id, required this.nombre, this.telefono, required this.esSuperAdmin, required this.creadoEn, this.avatarRuta});
   factory _Perfil.fromJson(Map<String, dynamic> json) => _$PerfilFromJson(json);
 
 @override final  String id;
@@ -227,6 +230,9 @@ class _Perfil implements Perfil {
 @override final  String? telefono;
 @override final  bool esSuperAdmin;
 @override final  DateTime creadoEn;
+/// Ruta de su foto en el bucket `avatares` (`<id>/<archivo>`). Nula: se
+/// muestran sus iniciales.
+@override final  String? avatarRuta;
 
 /// Create a copy of Perfil
 /// with the given fields replaced by the non-null parameter values.
@@ -241,18 +247,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Perfil&&(identical(other.id, id) || other.id == id)&&(identical(other.nombre, nombre) || other.nombre == nombre)&&(identical(other.telefono, telefono) || other.telefono == telefono)&&(identical(other.esSuperAdmin, esSuperAdmin) || other.esSuperAdmin == esSuperAdmin)&&(identical(other.creadoEn, creadoEn) || other.creadoEn == creadoEn));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Perfil&&(identical(other.id, id) || other.id == id)&&(identical(other.nombre, nombre) || other.nombre == nombre)&&(identical(other.telefono, telefono) || other.telefono == telefono)&&(identical(other.esSuperAdmin, esSuperAdmin) || other.esSuperAdmin == esSuperAdmin)&&(identical(other.creadoEn, creadoEn) || other.creadoEn == creadoEn)&&(identical(other.avatarRuta, avatarRuta) || other.avatarRuta == avatarRuta));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,nombre,telefono,esSuperAdmin,creadoEn);
+    return Object.hash(runtimeType,id,nombre,telefono,esSuperAdmin,creadoEn,avatarRuta);
 }
 
 @override
 String toString() {
-    return 'Perfil(id: $id, nombre: $nombre, telefono: $telefono, esSuperAdmin: $esSuperAdmin, creadoEn: $creadoEn)';
+    return 'Perfil(id: $id, nombre: $nombre, telefono: $telefono, esSuperAdmin: $esSuperAdmin, creadoEn: $creadoEn, avatarRuta: $avatarRuta)';
 }
 
 
@@ -263,7 +269,7 @@ abstract mixin class _$PerfilCopyWith<$Res> implements $PerfilCopyWith<$Res> {
   factory _$PerfilCopyWith(_Perfil value, $Res Function(_Perfil) _then) = __$PerfilCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String nombre, String? telefono, bool esSuperAdmin, DateTime creadoEn
+ String id, String nombre, String? telefono, bool esSuperAdmin, DateTime creadoEn, String? avatarRuta
 });
 
 
@@ -280,14 +286,15 @@ class __$PerfilCopyWithImpl<$Res>
 
 /// Create a copy of Perfil
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? nombre = null,Object? telefono = freezed,Object? esSuperAdmin = null,Object? creadoEn = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? nombre = null,Object? telefono = freezed,Object? esSuperAdmin = null,Object? creadoEn = null,Object? avatarRuta = freezed,}) {
   return _then(_Perfil(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,nombre: null == nombre ? _self.nombre : nombre // ignore: cast_nullable_to_non_nullable
 as String,telefono: freezed == telefono ? _self.telefono : telefono // ignore: cast_nullable_to_non_nullable
 as String?,esSuperAdmin: null == esSuperAdmin ? _self.esSuperAdmin : esSuperAdmin // ignore: cast_nullable_to_non_nullable
 as bool,creadoEn: null == creadoEn ? _self.creadoEn : creadoEn // ignore: cast_nullable_to_non_nullable
-as DateTime,
+as DateTime,avatarRuta: freezed == avatarRuta ? _self.avatarRuta : avatarRuta // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

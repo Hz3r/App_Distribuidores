@@ -81,6 +81,7 @@ class SliverTablaPanel extends StatelessWidget {
     required this.cantidadFilas,
     required this.celdasDeFila,
     this.alTocarFila,
+    this.filaSeleccionada,
     super.key,
   });
 
@@ -88,6 +89,9 @@ class SliverTablaPanel extends StatelessWidget {
   final int cantidadFilas;
   final List<Widget> Function(BuildContext context, int indice) celdasDeFila;
   final void Function(int indice)? alTocarFila;
+
+  /// Índice de la fila resaltada, o null.
+  final int? filaSeleccionada;
 
   static const _radio = Radius.circular(16);
 
@@ -99,6 +103,7 @@ class SliverTablaPanel extends StatelessWidget {
         color: ColoresPanel.blanco,
         borderRadius: const BorderRadius.all(_radio),
         border: Border.all(color: ColoresPanel.neutro200),
+        boxShadow: sombraDeCaja,
       ),
       sliver: SliverPadding(
         // Deja ver el borde de la tarjeta.
@@ -123,6 +128,7 @@ class SliverTablaPanel extends StatelessWidget {
                       columnas: columnas,
                       celdas: celdasDeFila(context, indice),
                       alTocar: alTocar == null ? null : () => alTocar(indice),
+                      seleccionada: indice == filaSeleccionada,
                       borde: ultima
                           ? const BorderRadius.vertical(bottom: _radio)
                           : null,

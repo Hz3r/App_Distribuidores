@@ -2,23 +2,26 @@ import 'package:material_ui/material_ui.dart';
 
 import 'tarjeta_indicador.dart';
 
-/// Indicadores en rejilla: cuatro por fila en escritorio y dos (compactos)
-/// en tablet y celular. Las tarjetas de una misma fila quedan del mismo
-/// alto. [ancho] es el ancho disponible.
+/// Indicadores en rejilla: [porFila] (cuatro) por fila en escritorio y dos
+/// (compactos) en tablet y celular. Las tarjetas de una misma fila quedan
+/// del mismo alto; si la última fila tiene menos, se reparten su ancho.
+/// [ancho] es el ancho disponible.
 class RejillaIndicadores extends StatelessWidget {
   const RejillaIndicadores({
     required this.tarjetas,
     required this.ancho,
+    this.porFila = 4,
     super.key,
   });
 
   final List<TarjetaIndicador> tarjetas;
   final double ancho;
+  final int porFila;
 
   @override
   Widget build(BuildContext context) {
     final columnas = ancho >= 960
-        ? 4
+        ? porFila
         : ancho >= 300
         ? 2
         : 1;
@@ -33,13 +36,13 @@ class RejillaIndicadores extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (var j = i; j < i + columnas; j++) ...[
+                for (
+                  var j = i;
+                  j < i + columnas && j < tarjetas.length;
+                  j++
+                ) ...[
                   if (j > i) SizedBox(width: hueco),
-                  Expanded(
-                    child: j < tarjetas.length
-                        ? tarjetas[j].conCompacta(compacta)
-                        : const SizedBox.shrink(),
-                  ),
+                  Expanded(child: tarjetas[j].conCompacta(compacta)),
                 ],
               ],
             ),

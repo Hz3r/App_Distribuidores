@@ -7,6 +7,7 @@ import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
 import '../../../shared/imagenes.dart';
 import '../../../shared/widgets/estados.dart';
+import '../../../shared/widgets/selector_buscable.dart';
 import '../domain/catalogo_repositorio.dart';
 import '../../configuracion/presentation/configuracion_providers.dart';
 import 'catalogo_providers.dart';
@@ -319,49 +320,32 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
                             : null,
                       ),
                       const SizedBox(height: 12),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: DropdownButtonFormField<String?>(
-                              key: ValueKey(_categoriaId),
-                              initialValue:
-                                  categorias.any((c) => c.id == _categoriaId)
-                                  ? _categoriaId
-                                  : null,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Categoría',
-                              ),
-                              items: [
-                                const DropdownMenuItem<String?>(
-                                  child: Text('Sin categoría'),
-                                ),
-                                for (final c in categorias)
-                                  DropdownMenuItem<String?>(
-                                    value: c.id,
-                                    child: Text(
-                                      c.activo
-                                          ? c.nombre
-                                          : '${c.nombre} (oculta)',
-                                    ),
-                                  ),
-                              ],
-                              onChanged: _guardando
-                                  ? null
-                                  : (v) => setState(() => _categoriaId = v),
-                            ),
+                      SelectorBuscable<String>(
+                        etiqueta: 'Categoría',
+                        valor: categorias.any((c) => c.id == _categoriaId)
+                            ? _categoriaId
+                            : null,
+                        opciones: [
+                          const OpcionSelector(
+                            valor: null,
+                            texto: 'Sin categoría',
                           ),
-                          const SizedBox(width: 8),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: TextButton.icon(
-                              onPressed: _guardando ? null : _nuevaCategoria,
-                              icon: const Icon(Icons.add, size: 18),
-                              label: const Text('Nueva categoría'),
+                          for (final c in categorias)
+                            OpcionSelector(
+                              valor: c.id,
+                              texto: c.activo
+                                  ? c.nombre
+                                  : '${c.nombre} (oculta)',
                             ),
-                          ),
                         ],
+                        // "Nueva categoría" va al pie de la lista.
+                        accion: AccionSelector(
+                          texto: 'Nueva categoría',
+                          alTocar: _nuevaCategoria,
+                        ),
+                        alCambiar: _guardando
+                            ? null
+                            : (v) => setState(() => _categoriaId = v),
                       ),
                       const SizedBox(height: 12),
                       Row(

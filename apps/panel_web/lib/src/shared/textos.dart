@@ -34,6 +34,12 @@ String estadoPedidoLegible(EstadoPedido estado) => switch (estado) {
   EstadoPedido.cancelado => 'Cancelado',
 };
 
+/// Cómo llega el pedido al cliente, para mostrar.
+String despachoLegible(DespachoPedido despacho) => switch (despacho) {
+  DespachoPedido.reparto => 'Reparto',
+  DespachoPedido.recojo => 'Recoge en tienda',
+};
+
 /// Estado de cobro de un pedido para mostrar.
 String estadoPagoLegible(EstadoPago estado) => switch (estado) {
   EstadoPago.pendiente => 'Sin pagar',

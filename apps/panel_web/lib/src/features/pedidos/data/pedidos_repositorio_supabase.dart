@@ -233,8 +233,10 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
               },
           ],
           'p_clave_idempotencia': pedido.claveIdempotencia,
-          // El MVP solo reparte a la tienda (decisión de producto).
-          'p_despacho': 'reparto',
+          'p_despacho': switch (pedido.despacho) {
+            DespachoPedido.reparto => 'reparto',
+            DespachoPedido.recojo => 'recojo',
+          },
           'p_condicion_pago': _condicion(pedido.condicionPago),
           'p_cliente_id': pedido.clienteId,
           'p_metodo_pago': switch (pedido.metodoPago) {

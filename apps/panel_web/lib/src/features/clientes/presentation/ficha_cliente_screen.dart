@@ -8,6 +8,7 @@ import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
 import '../../../shared/textos.dart';
 import '../../../shared/widgets/avatar_iniciales.dart';
+import '../../../shared/widgets/barra_degradada.dart';
 import '../../../shared/widgets/estados.dart';
 import '../../../shared/widgets/etiqueta.dart';
 import '../../../shared/widgets/grafico_barras.dart';
@@ -556,19 +557,14 @@ class _Cobro extends StatelessWidget {
             detalle: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: credito.proporcionUsada,
-                    minHeight: 6,
-                    color: credito.disponibleCentimos == 0
-                        ? ColoresPanel.aviso500
-                        : ColoresPanel.primario500,
-                    backgroundColor: ColoresPanel.neutro100,
-                    semanticsLabel:
-                        'Crédito usado: ${credito.usadoCentimos.formatoSoles} '
-                        'de ${credito.limiteCentimos.formatoSoles}',
-                  ),
+                BarraDegradada(
+                  valor: credito.proporcionUsada,
+                  etiqueta:
+                      'Crédito usado: ${credito.usadoCentimos.formatoSoles} '
+                      'de ${credito.limiteCentimos.formatoSoles}',
+                  color: credito.disponibleCentimos == 0
+                      ? ColoresPanel.aviso500
+                      : ColoresPanel.primario500,
                 ),
                 const SizedBox(height: 6),
                 Text(

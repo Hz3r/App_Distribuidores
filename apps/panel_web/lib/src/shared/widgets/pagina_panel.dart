@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../config/tema_panel.dart';
+
 /// Margen de una página del panel según su ancho: más ajustado en celular.
 double margenDePagina(double ancho) => ancho < 600 ? 16 : 32;
 
@@ -13,6 +15,7 @@ class EncabezadoPagina extends StatelessWidget {
     required this.titulo,
     this.descripcion,
     this.acciones = const [],
+    this.iconos = const [],
     this.alVolver,
     this.antesDelTitulo,
     this.juntoAlTitulo,
@@ -22,6 +25,10 @@ class EncabezadoPagina extends StatelessWidget {
   final String titulo;
   final String? descripcion;
   final List<Widget> acciones;
+
+  /// Botones de icono (por ejemplo, actualizar). A diferencia de [acciones],
+  /// nunca bajan: quedan siempre a la derecha del título.
+  final List<Widget> iconos;
   final VoidCallback? alVolver;
 
   /// Va antes del título (por ejemplo, las iniciales de un cliente).
@@ -80,14 +87,16 @@ class EncabezadoPagina extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       descripcion,
+                      // Sobre el azul del fondo, neutro500 no llega a 4.5:1.
                       style: tema.textTheme.bodyMedium?.copyWith(
-                        color: tema.colorScheme.onSurfaceVariant,
+                        color: ColoresPanel.neutro700,
                       ),
                     ),
                   ],
                 ],
               ),
             ),
+            ...iconos,
           ],
         );
         if (acciones.isEmpty) return encabezado;
@@ -128,7 +137,9 @@ class PaginaPanel extends StatelessWidget {
     required this.child,
     this.descripcion,
     this.acciones = const [],
+    this.iconos = const [],
     this.alVolver,
+    this.juntoAlTitulo,
     super.key,
   });
 
@@ -137,6 +148,10 @@ class PaginaPanel extends StatelessWidget {
 
   /// Botones de la cabecera (por ejemplo, "Nuevo producto").
   final List<Widget> acciones;
+
+  /// Botones de icono que quedan siempre junto al título.
+  final List<Widget> iconos;
+  final Widget? juntoAlTitulo;
 
   /// Contenido; ocupa el alto que queda.
   final Widget child;
@@ -156,7 +171,9 @@ class PaginaPanel extends StatelessWidget {
             titulo: titulo,
             descripcion: descripcion,
             acciones: acciones,
+            iconos: iconos,
             alVolver: alVolver,
+            juntoAlTitulo: juntoAlTitulo,
           ),
           const SizedBox(height: 20),
           Expanded(child: child),
@@ -177,6 +194,7 @@ class PaginaDeslizable extends StatelessWidget {
     required this.contenido,
     this.descripcion,
     this.acciones = const [],
+    this.iconos = const [],
     this.alVolver,
     this.antesDelTitulo,
     this.juntoAlTitulo,
@@ -186,6 +204,7 @@ class PaginaDeslizable extends StatelessWidget {
   final String titulo;
   final String? descripcion;
   final List<Widget> acciones;
+  final List<Widget> iconos;
   final VoidCallback? alVolver;
   final Widget? antesDelTitulo;
   final Widget? juntoAlTitulo;
@@ -212,6 +231,7 @@ class PaginaDeslizable extends StatelessWidget {
                   titulo: titulo,
                   descripcion: descripcion,
                   acciones: acciones,
+                  iconos: iconos,
                   alVolver: alVolver,
                   antesDelTitulo: antesDelTitulo,
                   juntoAlTitulo: juntoAlTitulo,

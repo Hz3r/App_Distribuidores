@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:panel_web/src/features/pedidos/domain/pedidos_en_vivo.dart';
 import 'package:panel_web/src/features/pedidos/domain/pedidos_repositorio.dart';
+import 'package:panel_web/src/features/pedidos/presentation/pedido_detalle.dart';
 import 'package:panel_web/src/features/pedidos/presentation/pedidos_providers.dart';
 import 'package:panel_web/src/features/pedidos/presentation/pedidos_screen.dart';
+import 'package:panel_web/src/shared/widgets/selector_buscable.dart';
 import 'package:panel_web/src/shared/widgets/tabla_panel.dart';
 
 import '../soporte/dobles.dart';
@@ -96,6 +98,14 @@ Future<PedidosDoble> montar(
   return doble;
 }
 
+/// Toca algo del detalle, que puede haber quedado más abajo de lo que se ve.
+Future<void> tocar(WidgetTester tester, Finder objetivo) async {
+  await tester.ensureVisible(objetivo);
+  await tester.pumpAndSettle();
+  await tester.tap(objetivo);
+  await tester.pumpAndSettle();
+}
+
 Future<void> abrir(WidgetTester tester, String numero) async {
   await tester.tap(find.text(numero));
   await tester.pumpAndSettle();
@@ -110,6 +120,7 @@ void main() {
     expect(find.text('Por confirmar (1)'), findsOneWidget);
     expect(find.text('Confirmados (1)'), findsOneWidget);
     expect(find.text('En camino (0)'), findsOneWidget);
+    expect(find.text('Por recoger (0)'), findsOneWidget);
     expect(find.text('Entregados (1)'), findsOneWidget);
     expect(find.text('#1043'), findsOneWidget);
     expect(find.text('Bodega El Roble'), findsOneWidget);
@@ -221,7 +232,7 @@ void main() {
     await abrir(tester, '#1043');
 
     expect(find.text('Pedido #1043'), findsOneWidget);
-    expect(find.text('Av. Los Olivos 123'), findsOneWidget);
+    expect(find.text('Reparto · Av. Los Olivos 123'), findsOneWidget);
     expect(find.text('Cel. 987654321'), findsOneWidget);
     expect(find.text('Tocar el timbre'), findsOneWidget);
     expect(find.text('Cerveza Lager'), findsOneWidget);
@@ -330,8 +341,7 @@ void main() {
     await tester.pumpAndSettle();
     await abrir(tester, '#1041');
 
-    await tester.tap(find.text('Registrar pago'));
-    await tester.pumpAndSettle();
+    await tocar(tester, find.text('Registrar pago'));
     expect(
       find.text('Pedido #1041. Falta cobrar S/ 60.00 de S/ 100.00.'),
       findsOneWidget,
@@ -368,8 +378,7 @@ void main() {
     await tester.pumpAndSettle();
     await abrir(tester, '#1041');
 
-    await tester.tap(find.byTooltip('Anular pago de S/ 40.00'));
-    await tester.pumpAndSettle();
+    await tocar(tester, find.byTooltip('Anular pago de S/ 40.00'));
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Motivo'),
       'Monto equivocado',
@@ -406,13 +415,11 @@ void main() {
     expect(find.text('Elige un producto.'), findsOneWidget);
     expect(pedidos.llamadas, isEmpty);
 
-    await tester.tap(
-      find.widgetWithText(DropdownButtonFormField<String>, 'Cliente'),
-    );
+    await tester.tap(find.widgetWithText(SelectorBuscable<String>, 'Cliente'));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
-        of: find.byType(DropdownMenuItem<String>),
+        of: find.byType(OpcionesSelector<String>),
         matching: find.text('Tienda Vieja'),
       ),
       findsNothing,
@@ -422,7 +429,7 @@ void main() {
     expect(find.text('Este cliente no tiene crédito.'), findsOneWidget);
 
     await tester.tap(
-      find.widgetWithText(DropdownButtonFormField<String>, 'Producto 1'),
+      find.widgetWithText(SelectorBuscable<String>, 'Producto 1'),
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('Ron Oculto'), findsNothing);
@@ -444,11 +451,83 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(pedidos.llamadas, [
-      'crearPedido d1 cliente=c2 cajax3 contado metodo=null nota=',
+      'crearPedido d1 cliente=c2 cajax3 reparto contado metodo=null nota=',
     ]);
     expect(find.text('Pedido registrado.'), findsOneWidget);
     // Queda elegido el pedido nuevo.
     expect(find.text('Pedido #99'), findsOneWidget);
+  });
+
+  testWidgets('nuevo pedido: se puede registrar para que el cliente pase a '
+      'recogerlo', (tester) async {
+    final pedidos = await montar(tester);
+
+    await tester.tap(find.text('Nuevo pedido'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SelectorBuscable<String>, 'Cliente'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Licorería La Esquina').last);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(SelectorBuscable<String>, 'Producto 1'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cerveza Lager · Caja x12').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.widgetWithText(SelectorBuscable<DespachoPedido>, 'Entrega'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pasa a recogerlo').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Registrar pedido'));
+    await tester.pumpAndSettle();
+
+    expect(pedidos.llamadas, [
+      'crearPedido d1 cliente=c2 cajax1 recojo contado metodo=null nota=',
+    ]);
+    // El pedido abierto dice que no hay que llevarlo.
+    expect(find.text('Pedido #99'), findsOneWidget);
+    expect(find.text('Recoge en tienda: no hay que llevarlo.'), findsOneWidget);
+  });
+
+  testWidgets('un pedido listo para recoger va en su propia etapa, no en '
+      '"En camino"', (tester) async {
+    final pedidos = pedidosDemo();
+    pedidos.pedidos = [
+      ...pedidos.pedidos,
+      pedido(
+        'r',
+        numero: 1040,
+        clienteId: 'c2',
+        estado: EstadoPedido.listoRecojo,
+        despacho: DespachoPedido.recojo,
+      ),
+    ];
+    await montar(tester, pedidos: pedidos);
+
+    expect(find.text('En camino (0)'), findsOneWidget);
+    expect(find.text('Por recoger (1)'), findsOneWidget);
+    // En la lista se ve cómo se entrega cada pedido.
+    expect(find.textContaining('Reparto · 1 producto'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Por recoger (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('#1040'), findsOneWidget);
+    expect(
+      find.text('Recoge en tienda · 1 producto · Listo para recoger'),
+      findsOneWidget,
+    );
+
+    await abrir(tester, '#1040');
+    expect(find.text('Recoge en tienda: no hay que llevarlo.'), findsOneWidget);
+    expect(find.textContaining('Av. Los Olivos 123'), findsNothing);
+    expect(
+      find.widgetWithText(FilledButton, 'Marcar entregado'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('nuevo pedido: si la base de datos lo rechaza por crédito, lo '
@@ -460,14 +539,12 @@ void main() {
 
     await tester.tap(find.text('Nuevo pedido'));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.widgetWithText(DropdownButtonFormField<String>, 'Cliente'),
-    );
+    await tester.tap(find.widgetWithText(SelectorBuscable<String>, 'Cliente'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bodega El Roble').last);
     await tester.pumpAndSettle();
     await tester.tap(
-      find.widgetWithText(DropdownButtonFormField<String>, 'Producto 1'),
+      find.widgetWithText(SelectorBuscable<String>, 'Producto 1'),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cerveza Lager · Botella').last);
@@ -523,11 +600,12 @@ void main() {
     expect(find.text('Nuevo pedido'), findsOneWidget);
   });
 
-  testWidgets('en pantalla angosta el detalle se abre en un diálogo', (
-    tester,
-  ) async {
-    await montar(tester, tamano: const Size(700, 900));
+  testWidgets('en tablet la página se desplaza entera y el detalle se abre en '
+      'una ventana', (tester) async {
+    await montar(tester, tamano: const Size(760, 900));
 
+    // Tabla, sin panel al lado.
+    expect(find.byType(SliverTablaPanel), findsOneWidget);
     expect(find.text('Elige un pedido'), findsNothing);
     await abrir(tester, '#1043');
 
@@ -535,6 +613,32 @@ void main() {
     await tester.tap(find.byTooltip('Cerrar detalle'));
     await tester.pumpAndSettle();
     expect(find.text('Pedido #1043'), findsNothing);
+  });
+
+  testWidgets('en celular cada pedido es una tarjeta con el cliente primero, '
+      'y el detalle ocupa la pantalla', (tester) async {
+    await montar(tester, tamano: const Size(390, 844));
+
+    expect(find.byType(SliverTablaPanel), findsNothing);
+    expect(find.text('#1043 · Bodega El Roble'), findsOneWidget);
+    // Las etapas siguen a la vista, en una fila.
+    expect(
+      find.widgetWithText(ChoiceChip, 'Por confirmar (1)'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('#1043 · Bodega El Roble'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pedido #1043'), findsOneWidget);
+    // A pantalla completa: tan ancho como el celular.
+    expect(tester.getSize(find.byType(PedidoDetalle)).width, 390);
+
+    await tester.tap(find.byTooltip('Cerrar detalle'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pedido #1043'), findsNothing);
+    // La lista sigue en su etapa.
+    expect(find.text('#1043 · Bodega El Roble'), findsOneWidget);
   });
 
   group('en vivo', () {

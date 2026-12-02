@@ -6,9 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../config/menu.dart';
 import '../../config/rutas.dart';
 import '../../config/tema_panel.dart';
-import '../../features/clientes/presentation/clientes_providers.dart';
 import '../../features/pedidos/domain/flujo_pedido.dart';
 import '../../features/pedidos/domain/pedidos_en_vivo.dart';
+import '../../features/pedidos/presentation/avisos_pedidos_nuevos.dart';
 import '../../features/pedidos/presentation/pedidos_providers.dart';
 import '../../features/sesion/domain/acceso.dart';
 import '../../features/sesion/presentation/cerrar_sesion.dart';
@@ -34,37 +34,6 @@ class PanelShell extends ConsumerWidget {
   /// Título de la pestaña del navegador (el mismo de `MaterialApp`).
   static const String titulo = 'Panel del distribuidor';
 
-  /// Avisa que entró un pedido; "Ver" lo abre en la pantalla Pedidos.
-  void _avisarPedidoNuevo(
-    BuildContext context,
-    WidgetRef ref,
-    PedidoNuevo pedido,
-  ) {
-    final cliente = ref
-        .read(clientesProvider)
-        .value
-        ?.where((c) => c.id == pedido.clienteId)
-        .firstOrNull;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
-        duration: const Duration(seconds: 8),
-        content: Text(
-          cliente == null
-              ? 'Llegó el pedido #${pedido.numero}.'
-              : 'Llegó el pedido #${pedido.numero} de '
-                    '${cliente.nombreNegocio}.',
-        ),
-        action: SnackBarAction(
-          label: 'Ver',
-          onPressed: () {
-            ref.read(pedidoPorAbrirProvider.notifier).abrir(pedido.id);
-            GoRouter.maybeOf(context)?.go(AppRutas.pedidos);
-          },
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final acceso = ref.watch(controlAccesoProvider);
@@ -72,18 +41,6 @@ class PanelShell extends ConsumerWidget {
     final variosDistribuidores =
         acceso is ConAcceso && acceso.membresias.length > 1;
 
-    // Escucha los pedidos en vivo mientras el panel está abierto y avisa
-    // cada pedido nuevo que llega de otra persona.
-    ref.listen(pedidosEnVivoProvider.select((e) => e.ultimoNuevo), (
-      antes,
-      nuevo,
-    ) {
-      if (nuevo != null && nuevo != antes) {
-        _avisarPedidoNuevo(context, ref, nuevo);
-      }
-    });
-    // Mantiene a mano los nombres de los clientes para el aviso.
-    ref.listen(clientesProvider, (_, _) {});
     final porConfirmar = activa == null
         ? 0
         : ref.watch(
@@ -104,7 +61,20 @@ class PanelShell extends ConsumerWidget {
       children: [
         if (activa?.distribuidor case final distribuidor?)
           _AvisoEstado(estado: distribuidor.estado),
-        Expanded(child: child),
+        Expanded(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              DecoratedBox(
+                decoration: const BoxDecoration(gradient: fondoDePagina),
+                child: child,
+              ),
+              // Escucha los pedidos en vivo mientras el panel está abierto
+              // y avisa, encima de la sección, cada uno que llega.
+              const AvisosPedidosNuevos(),
+            ],
+          ),
+        ),
       ],
     );
 

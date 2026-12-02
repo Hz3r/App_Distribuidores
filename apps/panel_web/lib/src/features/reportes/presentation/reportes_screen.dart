@@ -8,8 +8,12 @@ import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
 import '../../../shared/zona_horaria.dart';
 import '../../../shared/widgets/estados.dart';
+import '../../../shared/widgets/barra_degradada.dart';
 import '../../../shared/widgets/pagina_panel.dart';
+import '../../../shared/widgets/pastillas_filtro.dart';
+import '../../../shared/widgets/rejilla_indicadores.dart';
 import '../../../shared/widgets/tabla_panel.dart';
+import '../../../shared/widgets/tarjeta_fila.dart';
 import '../../../shared/widgets/tarjeta_indicador.dart';
 import '../../clientes/presentation/clientes_providers.dart';
 import '../../productos/presentation/catalogo_providers.dart';
@@ -109,29 +113,23 @@ class _ReportesScreenState extends ConsumerState<ReportesScreen> {
     final nombreCliente = {for (final c in clientes) c.id: c.nombreNegocio};
     final pedidos = consulta.value;
 
-    final Widget cuerpo;
-    if (pedidos == null) {
-      cuerpo = consulta.hasError
-          ? EstadoAviso.error(
-              alReintentar: () =>
-                  ref.invalidate(pedidosDelPeriodoProvider(periodo)),
-            )
-          : const EstadoCarga();
-    } else {
-      cuerpo = _Reporte(
-        reporte: armarReporte(
-          pedidos,
-          nombreCliente: nombreCliente,
-          categoriaDeProducto: {for (final p in productos) p.id: p.categoriaId},
-          nombreCategoria: {for (final c in categorias) c.id: c.nombre},
-        ),
-        unidadDeProducto: {for (final p in productos) p.id: p.unidadBase},
-        desglose: _desglose,
-        alCambiarDesglose: (d) => setState(() => _desglose = d),
-      );
-    }
+    final reporte = pedidos == null
+        ? null
+        : _Reporte(
+            reporte: armarReporte(
+              pedidos,
+              nombreCliente: nombreCliente,
+              categoriaDeProducto: {
+                for (final p in productos) p.id: p.categoriaId,
+              },
+              nombreCategoria: {for (final c in categorias) c.id: c.nombre},
+            ),
+            unidadDeProducto: {for (final p in productos) p.id: p.unidadBase},
+            desglose: _desglose,
+            alCambiarDesglose: (d) => setState(() => _desglose = d),
+          );
 
-    return PaginaPanel(
+    return PaginaDeslizable(
       titulo: 'Reportes',
       descripcion: 'Ventas del ${periodo.descripcion}.',
       acciones: [
@@ -148,36 +146,45 @@ class _ReportesScreenState extends ConsumerState<ReportesScreen> {
           label: const Text('Exportar a Excel'),
         ),
       ],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
+      contenido: (context, ancho) => [
+        SliverToBoxAdapter(
+          child: PastillasFiltro(
+            // En celular, una sola fila que se desliza de lado.
+            enUnaFila: ancho < 600,
+            pastillas: [
               for (final rapido in PeriodoRapido.values)
-                ChoiceChip(
-                  label: Text(_nombrePeriodo(rapido)),
-                  selected: periodo.rapido == rapido,
-                  onSelected: (_) =>
+                PastillaFiltro(
+                  texto: _nombrePeriodo(rapido),
+                  seleccionada: periodo.rapido == rapido,
+                  alTocar: () =>
                       setState(() => _periodo = periodoRapido(rapido, ahora)),
                 ),
-              ChoiceChip(
-                avatar: const Icon(Icons.date_range_rounded, size: 18),
-                label: Text(
-                  periodo.rapido == null
-                      ? periodo.descripcion
-                      : 'Elegir fechas',
-                ),
-                selected: periodo.rapido == null,
-                onSelected: (_) => _elegirFechas(periodo, ahora),
+              PastillaFiltro(
+                icono: Icons.date_range_rounded,
+                colorIcono: ColoresPanel.neutro700,
+                texto: periodo.rapido == null
+                    ? periodo.descripcion
+                    : 'Elegir fechas',
+                seleccionada: periodo.rapido == null,
+                alTocar: () => _elegirFechas(periodo, ahora),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Expanded(child: cuerpo),
-        ],
-      ),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+        if (reporte == null)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: consulta.hasError
+                ? EstadoAviso.error(
+                    alReintentar: () =>
+                        ref.invalidate(pedidosDelPeriodoProvider(periodo)),
+                  )
+                : const EstadoCarga(),
+          )
+        else
+          ...reporte.slivers(ancho),
+      ],
     );
   }
 }
@@ -189,7 +196,8 @@ String _nombrePeriodo(PeriodoRapido rapido) => switch (rapido) {
   PeriodoRapido.ultimos30Dias => 'Últimos 30 días',
 };
 
-class _Reporte extends StatelessWidget {
+/// El reporte ya calculado: indicadores, selector de desglose y sus filas.
+class _Reporte {
   const _Reporte({
     required this.reporte,
     required this.unidadDeProducto,
@@ -197,129 +205,173 @@ class _Reporte extends StatelessWidget {
     required this.alCambiarDesglose,
   });
 
+  /// Desde este ancho las filas son una tabla; por debajo, tarjetas.
+  static const _anchoTabla = 640.0;
+
   final ReporteVentas reporte;
   final Map<String, String> unidadDeProducto;
   final _Desglose desglose;
   final ValueChanged<_Desglose> alCambiarDesglose;
 
-  @override
-  Widget build(BuildContext context) {
+  /// Lo que va en la página, que se desplaza entera.
+  List<Widget> slivers(double ancho) {
     final filas = switch (desglose) {
       _Desglose.producto => reporte.porProducto,
       _Desglose.cliente => reporte.porCliente,
       _Desglose.categoria => reporte.porCategoria,
     };
+    final enTabla = ancho >= _anchoTabla;
+    // En celular los rótulos van cortos para que no se partan en dos líneas.
+    final corto = ancho < 480;
 
-    final indicadores = [
-      TarjetaIndicador(
-        etiqueta: 'Ventas',
-        valor: reporte.ventasCentimos.formatoSoles,
-        icono: Icons.trending_up_rounded,
-        detalle: Text(
-          reporte.porCobrarCentimos == 0
-              ? 'Todo cobrado.'
-              : 'Falta cobrar ${reporte.porCobrarCentimos.formatoSoles}.',
+    final selector = SegmentedButton<_Desglose>(
+      showSelectedIcon: false,
+      segments: [
+        ButtonSegment(
+          value: _Desglose.producto,
+          label: Text(corto ? 'Producto' : 'Por producto'),
         ),
-      ),
-      TarjetaIndicador(
-        etiqueta: 'Pedidos',
-        valor: '${reporte.pedidos}',
-        icono: Icons.receipt_long_outlined,
-        detalle: Text(
-          reporte.cancelados == 0
-              ? 'Ninguno cancelado.'
-              : reporte.cancelados == 1
-              ? '1 cancelado, que no cuenta.'
-              : '${reporte.cancelados} cancelados, que no cuentan.',
+        ButtonSegment(
+          value: _Desglose.cliente,
+          label: Text(corto ? 'Cliente' : 'Por cliente'),
         ),
-      ),
-      TarjetaIndicador(
-        etiqueta: 'Ticket promedio',
-        valor: reporte.ticketPromedioCentimos.formatoSoles,
-        icono: Icons.sell_outlined,
-        detalle: const Text('Venta promedio por pedido.'),
-      ),
-      TarjetaIndicador(
-        etiqueta: 'Clientes que compraron',
-        valor: '${reporte.clientes}',
-        icono: Icons.storefront_outlined,
-        detalle: const Text('Con al menos un pedido.'),
-      ),
-    ];
+        ButtonSegment(
+          value: _Desglose.categoria,
+          label: Text(corto ? 'Categoría' : 'Por categoría'),
+        ),
+      ],
+      selected: {desglose},
+      onSelectionChanged: (s) => alCambiarDesglose(s.first),
+    );
 
-    return LayoutBuilder(
-      builder: (context, limites) {
-        final ancho = limites.maxWidth;
-        final columnas = ancho >= 960
-            ? 4
-            : ancho >= 520
-            ? 2
-            : 1;
-        const hueco = 16.0;
-        final anchoTarjeta = (ancho - hueco * (columnas - 1)) / columnas;
-
-        // En pantallas bajas todo se desplaza junto; la tabla conserva un
-        // alto mínimo cómodo.
-        final altoTabla = (limites.maxHeight - 250).clamp(320.0, 2000.0);
-
-        return SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: hueco,
-                runSpacing: hueco,
-                children: [
-                  for (final indicador in indicadores)
-                    SizedBox(width: anchoTarjeta, child: indicador),
-                ],
+    return [
+      SliverToBoxAdapter(
+        child: RejillaIndicadores(
+          ancho: ancho,
+          tarjetas: [
+            TarjetaIndicador(
+              etiqueta: 'Ventas',
+              valor: reporte.ventasCentimos.formatoSoles,
+              icono: Icons.trending_up_rounded,
+              detalle: Text(
+                reporte.porCobrarCentimos == 0
+                    ? 'Todo cobrado.'
+                    : 'Falta cobrar ${reporte.porCobrarCentimos.formatoSoles}.',
               ),
-              const SizedBox(height: hueco),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: SegmentedButton<_Desglose>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(
-                      value: _Desglose.producto,
-                      label: Text('Por producto'),
-                    ),
-                    ButtonSegment(
-                      value: _Desglose.cliente,
-                      label: Text('Por cliente'),
-                    ),
-                    ButtonSegment(
-                      value: _Desglose.categoria,
-                      label: Text('Por categoría'),
-                    ),
-                  ],
-                  selected: {desglose},
-                  onSelectionChanged: (s) => alCambiarDesglose(s.first),
+            ),
+            TarjetaIndicador(
+              etiqueta: 'Pedidos',
+              valor: '${reporte.pedidos}',
+              icono: Icons.receipt_long_outlined,
+              detalle: Text(
+                reporte.cancelados == 0
+                    ? 'Ninguno cancelado.'
+                    : reporte.cancelados == 1
+                    ? '1 cancelado, que no cuenta.'
+                    : '${reporte.cancelados} cancelados, que no cuentan.',
+              ),
+            ),
+            TarjetaIndicador(
+              etiqueta: 'Ticket promedio',
+              valor: reporte.ticketPromedioCentimos.formatoSoles,
+              icono: Icons.sell_outlined,
+              detalle: const Text('Venta promedio por pedido.'),
+            ),
+            TarjetaIndicador(
+              etiqueta: 'Clientes que compraron',
+              valor: '${reporte.clientes}',
+              icono: Icons.storefront_outlined,
+              detalle: const Text('Con al menos un pedido.'),
+            ),
+          ],
+        ),
+      ),
+      const SliverToBoxAdapter(child: SizedBox(height: 16)),
+      SliverToBoxAdapter(
+        child: corto
+            ? SizedBox(width: double.infinity, child: selector)
+            : Align(alignment: Alignment.centerLeft, child: selector),
+      ),
+      const SliverToBoxAdapter(child: SizedBox(height: 12)),
+      if (filas.isEmpty)
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 48),
+            child: EstadoAviso(
+              icono: Icons.insights_outlined,
+              titulo: 'Sin ventas en este periodo',
+              mensaje:
+                  'Prueba con otro periodo. Los pedidos cancelados no cuentan '
+                  'como venta.',
+            ),
+          ),
+        )
+      else if (enTabla)
+        _tabla(filas)
+      else
+        SliverList.separated(
+          itemCount: filas.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
+          itemBuilder: (context, indice) => _tarjeta(filas[indice]),
+        ),
+    ];
+  }
+
+  String _cantidad(FilaReporte fila) {
+    final unidad = unidadDeProducto[fila.clave];
+    return switch (desglose) {
+      _Desglose.producto when unidad != null => cantidadConUnidad(
+        fila.cantidad,
+        unidad,
+      ),
+      _Desglose.cliente =>
+        fila.cantidad == 1 ? '1 pedido' : '${fila.cantidad} pedidos',
+      _ => fila.cantidad == 1 ? '1 unidad' : '${fila.cantidad} unidades',
+    };
+  }
+
+  Widget _barra(FilaReporte fila, int parte) => BarraDegradada(
+    valor: parte / 100,
+    etiqueta: 'Parte del total de ${fila.nombre}',
+    color: ColoresPanel.primario500,
+  );
+
+  /// Una fila del reporte como tarjeta, para celular.
+  Widget _tarjeta(FilaReporte fila) {
+    final parte = porcentajeDe(fila.centimos, reporte.ventasCentimos);
+    return TarjetaFila(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: DosLineas(
+                  fila.nombre,
+                  '${_cantidad(fila)} · $parte% del total',
                 ),
               ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: altoTabla,
-                child: filas.isEmpty
-                    ? const EstadoAviso(
-                        icono: Icons.insights_outlined,
-                        titulo: 'Sin ventas en este periodo',
-                        mensaje:
-                            'Prueba con otro periodo. Los pedidos cancelados '
-                            'no cuentan como venta.',
-                      )
-                    : _tabla(filas, ancho >= 620),
+              const SizedBox(width: 12),
+              Text(
+                fila.centimos.formatoSoles,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: ColoresPanel.neutro900,
+                ),
               ),
             ],
           ),
-        );
-      },
+          const SizedBox(height: 10),
+          _barra(fila, parte),
+        ],
+      ),
     );
   }
 
-  Widget _tabla(List<FilaReporte> filas, bool amplia) {
+  Widget _tabla(List<FilaReporte> filas) {
     final esCliente = desglose == _Desglose.cliente;
-    return TablaPanel(
+    return SliverTablaPanel(
       columnas: [
         ColumnaTabla(switch (desglose) {
           _Desglose.producto => 'Producto',
@@ -332,7 +384,7 @@ class _Reporte extends StatelessWidget {
           aLaDerecha: true,
         ),
         const ColumnaTabla('Ventas', ancho: 120, aLaDerecha: true),
-        if (amplia) const ColumnaTabla('Parte del total', ancho: 170),
+        const ColumnaTabla('Parte del total', ancho: 170),
       ],
       cantidadFilas: filas.length,
       celdasDeFila: (context, indice) {
@@ -361,34 +413,22 @@ class _Reporte extends StatelessWidget {
             maxLines: 1,
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
-          if (amplia)
-            Row(
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: LinearProgressIndicator(
-                      value: parte / 100,
-                      minHeight: 6,
-                      color: ColoresPanel.primario500,
-                      backgroundColor: ColoresPanel.neutro100,
-                      semanticsLabel: 'Parte del total de ${fila.nombre}',
-                    ),
+          Row(
+            children: [
+              Expanded(child: _barra(fila, parte)),
+              SizedBox(
+                width: 44,
+                child: Text(
+                  '$parte%',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: ColoresPanel.neutro700,
                   ),
                 ),
-                SizedBox(
-                  width: 44,
-                  child: Text(
-                    '$parte%',
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: ColoresPanel.neutro700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
+          ),
         ];
       },
     );

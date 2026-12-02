@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
 import '../../../shared/widgets/estados.dart';
+import '../../../shared/widgets/selector_buscable.dart';
 import '../../sesion/presentation/control_acceso.dart';
 import 'clientes_providers.dart';
 
@@ -134,36 +135,27 @@ class _InvitarDialogoState extends ConsumerState<InvitarDialogo> {
                   child: Text(fijo.nombreNegocio),
                 )
               else
-                DropdownButtonFormField<String>(
-                  initialValue: _clienteId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Cliente'),
-                  items: [
+                SelectorBuscable<String>(
+                  etiqueta: 'Cliente',
+                  valor: _clienteId,
+                  opciones: [
                     for (final c in widget.clientes)
-                      DropdownMenuItem(
-                        value: c.id,
-                        child: Text(
-                          c.nombreNegocio,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
+                      OpcionSelector(valor: c.id, texto: c.nombreNegocio),
                   ],
-                  onChanged: _generando
+                  alCambiar: _generando
                       ? null
                       : (v) => setState(() => _clienteId = v),
                   validator: (v) => v == null ? 'Elige un cliente.' : null,
                 ),
               const SizedBox(height: 12),
-              DropdownButtonFormField<int>(
-                initialValue: _dias,
-                decoration: const InputDecoration(
-                  labelText: 'El código vence en',
-                ),
-                items: [
+              SelectorBuscable<int>(
+                etiqueta: 'El código vence en',
+                valor: _dias,
+                opciones: [
                   for (final dias in _vigencias)
-                    DropdownMenuItem(value: dias, child: Text('$dias días')),
+                    OpcionSelector(valor: dias, texto: '$dias días'),
                 ],
-                onChanged: _generando
+                alCambiar: _generando
                     ? null
                     : (v) => setState(() => _dias = v ?? _dias),
               ),

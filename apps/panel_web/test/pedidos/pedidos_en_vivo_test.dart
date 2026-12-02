@@ -23,12 +23,28 @@ void main() {
         'cliente_id': 'c1',
         'creado_por': 'p9',
         'estado': 'recibido',
+        'total_centimos': 7268,
+        'despacho': 'recojo',
       });
 
       expect(nuevo?.id, 'x');
       expect(nuevo?.numero, 1045);
       expect(nuevo?.clienteId, 'c1');
       expect(nuevo?.creadoPor, 'p9');
+      expect(nuevo?.totalCentimos, 7268);
+      expect(nuevo?.despacho, DespachoPedido.recojo);
+    });
+
+    test('el total y el despacho son opcionales', () {
+      final nuevo = pedidoNuevoDesde({
+        'id': 'x',
+        'numero': 1,
+        'cliente_id': 'c1',
+        'despacho': 'otro',
+      });
+
+      expect(nuevo?.totalCentimos, isNull);
+      expect(nuevo?.despacho, isNull);
     });
 
     test('sin lo mínimo no hay evento', () {

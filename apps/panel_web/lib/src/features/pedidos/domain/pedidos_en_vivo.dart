@@ -1,3 +1,5 @@
+import 'package:core/core.dart';
+
 /// Algo que pasó con los pedidos del distribuidor mientras el panel está
 /// abierto (Supabase Realtime sobre la tabla `pedidos`, contrato módulo 3).
 sealed class EventoEnVivo {
@@ -11,11 +13,17 @@ final class PedidoNuevo extends EventoEnVivo {
     required this.numero,
     required this.clienteId,
     this.creadoPor,
+    this.totalCentimos,
+    this.despacho,
   });
 
   final String id;
   final int numero;
   final String clienteId;
+
+  /// Para el aviso: cuánto suma y si se reparte o lo recogen.
+  final int? totalCentimos;
+  final DespachoPedido? despacho;
 
   /// Quién lo registró: la bodega desde la app, o alguien del panel.
   final String? creadoPor;
@@ -87,11 +95,18 @@ PedidoNuevo? pedidoNuevoDesde(Map<String, dynamic> fila) {
   final clienteId = fila['cliente_id'];
   if (id is! String || numero is! num || clienteId is! String) return null;
   final creadoPor = fila['creado_por'];
+  final total = fila['total_centimos'];
   return PedidoNuevo(
     id: id,
     numero: numero.toInt(),
     clienteId: clienteId,
     creadoPor: creadoPor is String ? creadoPor : null,
+    totalCentimos: total is num ? total.toInt() : null,
+    despacho: switch (fila['despacho']) {
+      'reparto' => DespachoPedido.reparto,
+      'recojo' => DespachoPedido.recojo,
+      _ => null,
+    },
   );
 }
 

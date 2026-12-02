@@ -519,4 +519,30 @@ void main() {
     expect(categorias.top, greaterThan(titulo.bottom));
     expect(nuevo.right, lessThanOrEqualTo(600));
   });
+
+  testWidgets('en celular la ventana de Categorías deja sus botones a la '
+      'vista y se puede cerrar', (tester) async {
+    await montarSeccion(
+      tester,
+      const ProductosScreen(),
+      catalogo: catalogoDemo(),
+      // Un celular bajo: antes la lista empujaba los botones fuera.
+      tamano: const Size(390, 560),
+    );
+
+    await tester.tap(find.text('Categorías'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // Cancelar y Guardar caben en la pantalla.
+    expect(tester.getRect(find.text('Guardar')).bottom, lessThanOrEqualTo(560));
+    expect(
+      tester.getRect(find.text('Cancelar')).bottom,
+      lessThanOrEqualTo(560),
+    );
+
+    await tester.tap(find.byTooltip('Cerrar sin guardar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guardar'), findsNothing);
+  });
 }

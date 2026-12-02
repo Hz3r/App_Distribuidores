@@ -19,6 +19,7 @@ class NuevoPedido {
     required this.lineas,
     required this.condicionPago,
     required this.claveIdempotencia,
+    this.despacho = DespachoPedido.reparto,
     this.metodoPago,
     this.nota,
   });
@@ -26,6 +27,9 @@ class NuevoPedido {
   final String clienteId;
   final List<LineaPedido> lineas;
   final CondicionPago condicionPago;
+
+  /// Se le lleva a su tienda o pasa a recogerlo.
+  final DespachoPedido despacho;
 
   /// Se genera una vez por intento de pedido y se reutiliza al reintentar:
   /// así un doble clic o un reintento no crea dos pedidos.

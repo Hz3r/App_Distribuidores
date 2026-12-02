@@ -235,11 +235,17 @@ class PedidosDoble implements PedidosRepositorio {
       'crearPedido',
       '$distribuidorId cliente=${nuevo.clienteId} '
           '${nuevo.lineas.map((l) => '${l.presentacionId}x${l.cantidad}').join(',')} '
-          '${nuevo.condicionPago.name} metodo=${nuevo.metodoPago?.name} '
+          '${nuevo.despacho.name} ${nuevo.condicionPago.name} '
+          'metodo=${nuevo.metodoPago?.name} '
           'nota=${nuevo.nota}',
     );
     pedidos = [
-      pedido('nuevo', numero: 99, clienteId: nuevo.clienteId),
+      pedido(
+        'nuevo',
+        numero: 99,
+        clienteId: nuevo.clienteId,
+        despacho: nuevo.despacho,
+      ),
       ...pedidos,
     ];
     return 'nuevo';

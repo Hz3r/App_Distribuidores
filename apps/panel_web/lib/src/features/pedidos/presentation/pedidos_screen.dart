@@ -604,6 +604,8 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
             ),
           ),
           Text(
+            // El despacho va primero: si falta ancho, se corta lo demás.
+            '${despachoLegible(pedido.despacho)} · '
             '${lineas == 1 ? '1 producto' : '$lineas productos'} · '
             '${estadoPedidoLegible(pedido.estado)}',
             maxLines: 1,
@@ -653,7 +655,8 @@ class _TarjetaPedido extends StatelessWidget {
           Expanded(
             child: DosLineas(
               '#${pedido.numero} · $cliente',
-              '${fechaHoraCorta(pedido.creadoEn)} · '
+              '${despachoLegible(pedido.despacho)} · '
+                  '${fechaHoraCorta(pedido.creadoEn)} · '
                   '${lineas == 1 ? '1 producto' : '$lineas productos'}',
             ),
           ),
@@ -783,6 +786,7 @@ String nombreGrupo(GrupoPedidos grupo) => switch (grupo) {
   GrupoPedidos.porConfirmar => 'Por confirmar',
   GrupoPedidos.confirmados => 'Confirmados',
   GrupoPedidos.enCamino => 'En camino',
+  GrupoPedidos.porRecoger => 'Por recoger',
   GrupoPedidos.entregados => 'Entregados',
   GrupoPedidos.cancelados => 'Cancelados',
 };

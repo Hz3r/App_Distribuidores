@@ -14,8 +14,11 @@ enum GrupoPedidos {
   /// Aceptados: se están preparando.
   confirmados,
 
-  /// Van hacia el cliente o esperan que los recoja.
+  /// Reparto: van hacia el cliente.
   enCamino,
+
+  /// Recojo: están listos y esperan a que el cliente pase por ellos.
+  porRecoger,
 
   entregados,
   cancelados,
@@ -24,7 +27,8 @@ enum GrupoPedidos {
 GrupoPedidos grupoDe(EstadoPedido estado) => switch (estado) {
   EstadoPedido.recibido => GrupoPedidos.porConfirmar,
   EstadoPedido.confirmado => GrupoPedidos.confirmados,
-  EstadoPedido.enCamino || EstadoPedido.listoRecojo => GrupoPedidos.enCamino,
+  EstadoPedido.enCamino => GrupoPedidos.enCamino,
+  EstadoPedido.listoRecojo => GrupoPedidos.porRecoger,
   EstadoPedido.entregado => GrupoPedidos.entregados,
   EstadoPedido.cancelado => GrupoPedidos.cancelados,
 };

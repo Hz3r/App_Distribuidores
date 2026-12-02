@@ -235,14 +235,24 @@ class _PedidoDetalleState extends ConsumerState<PedidoDetalle> {
                                 color: ColoresPanel.neutro900,
                               ),
                             ),
-                            Text(
-                              pedido.direccionEntrega ??
-                                  'Sin dirección de entrega',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: ColoresPanel.neutro500,
+                            if (pedido.despacho == DespachoPedido.recojo)
+                              const Text(
+                                'Recoge en tienda: no hay que llevarlo.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: ColoresPanel.primario700,
+                                ),
+                              )
+                            else
+                              Text(
+                                'Reparto · '
+                                '${pedido.direccionEntrega ?? 'sin dirección de entrega'}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: ColoresPanel.neutro500,
+                                ),
                               ),
-                            ),
                             if (cliente?.telefono case final telefono?)
                               Text(
                                 'Cel. $telefono',

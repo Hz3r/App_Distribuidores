@@ -53,6 +53,7 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
   final _clave = nuevaClaveIdempotencia();
 
   String? _clienteId;
+  DespachoPedido _despacho = DespachoPedido.reparto;
   CondicionPago _condicion = CondicionPago.contado;
   MetodoPago? _metodo;
   bool _guardando = false;
@@ -92,6 +93,7 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
                     cantidad: parsearEntero(linea.cantidad.text)!,
                   ),
               ],
+              despacho: _despacho,
               condicionPago: _condicion,
               metodoPago: _metodo,
               nota: _nota.text,
@@ -224,6 +226,30 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
                           icon: const Icon(Icons.add, size: 18),
                           label: const Text('Agregar producto'),
                         ),
+                      ),
+                      const SizedBox(height: 12),
+                      SelectorBuscable<DespachoPedido>(
+                        etiqueta: 'Entrega',
+                        valor: _despacho,
+                        ayuda:
+                            _despacho == DespachoPedido.reparto &&
+                                cliente != null &&
+                                (cliente.direccion?.trim().isEmpty ?? true)
+                            ? 'Este cliente no tiene dirección registrada.'
+                            : null,
+                        opciones: const [
+                          OpcionSelector(
+                            valor: DespachoPedido.reparto,
+                            texto: 'Se lo llevamos (reparto)',
+                          ),
+                          OpcionSelector(
+                            valor: DespachoPedido.recojo,
+                            texto: 'Pasa a recogerlo',
+                          ),
+                        ],
+                        alCambiar: _guardando
+                            ? null
+                            : (v) => setState(() => _despacho = v ?? _despacho),
                       ),
                       const SizedBox(height: 12),
                       Row(

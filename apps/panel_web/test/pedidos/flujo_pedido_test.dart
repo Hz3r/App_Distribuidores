@@ -54,12 +54,15 @@ void main() {
     });
   });
 
-  test('grupoDe junta en camino con listo para recoger', () {
-    expect(grupoDe(EstadoPedido.recibido), GrupoPedidos.porConfirmar);
-    expect(grupoDe(EstadoPedido.enCamino), GrupoPedidos.enCamino);
-    expect(grupoDe(EstadoPedido.listoRecojo), GrupoPedidos.enCamino);
-    expect(grupoDe(EstadoPedido.cancelado), GrupoPedidos.cancelados);
-  });
+  test(
+    'grupoDe separa lo que va en camino de lo que espera a ser recogido',
+    () {
+      expect(grupoDe(EstadoPedido.recibido), GrupoPedidos.porConfirmar);
+      expect(grupoDe(EstadoPedido.enCamino), GrupoPedidos.enCamino);
+      expect(grupoDe(EstadoPedido.listoRecojo), GrupoPedidos.porRecoger);
+      expect(grupoDe(EstadoPedido.cancelado), GrupoPedidos.cancelados);
+    },
+  );
 
   group('cobro', () {
     test('pagado es el total menos el saldo', () {
@@ -135,10 +138,8 @@ void main() {
   });
 
   test('estadosDe: cada estado está en una sola etapa', () {
-    expect(estadosDe(GrupoPedidos.enCamino), [
-      EstadoPedido.enCamino,
-      EstadoPedido.listoRecojo,
-    ]);
+    expect(estadosDe(GrupoPedidos.enCamino), [EstadoPedido.enCamino]);
+    expect(estadosDe(GrupoPedidos.porRecoger), [EstadoPedido.listoRecojo]);
     expect(estadosDe(GrupoPedidos.porConfirmar), [EstadoPedido.recibido]);
     final todos = [for (final g in GrupoPedidos.values) ...estadosDe(g)];
     expect(todos.toSet(), EstadoPedido.values.toSet());

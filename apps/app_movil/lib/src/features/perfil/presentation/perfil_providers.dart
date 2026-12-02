@@ -1,8 +1,11 @@
+import 'dart:developer' as developer;
+
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../shared/elegir_imagen.dart';
 import '../../../shared/lectura_vigente.dart';
 import '../../inicio/presentation/inicio_providers.dart';
 import '../../sesion/presentation/sesion_activa.dart';
@@ -107,4 +110,76 @@ Future<Perfil?> miPerfil(Ref ref) async {
     lectura: lectura,
     perfil: lectura.valorVigente((p) => p != null && p.id == perfilId),
   );
+}
+
+/// Avisos de [FotoPerfil].
+const avisoFotoGuardada = 'Foto actualizada';
+const avisoFotoQuitada = 'Foto quitada';
+const avisoFotoFallida = 'No se pudo cambiar la foto. Inténtalo de nuevo.';
+
+/// Cambia o quita la foto de perfil de la persona. [state] es `true`
+/// mientras hay un cambio en curso; otro se ignora.
+@Riverpod(keepAlive: true)
+class FotoPerfil extends _$FotoPerfil {
+  @override
+  bool build() {
+    ref.watch(membresiaActivaProvider.select((m) => m?.perfilId));
+    return false;
+  }
+
+  /// Abre la cámara o la galería ([origen]), sube la foto y la deja como
+  /// foto de perfil en lugar de [rutaActual]. Devuelve el aviso para la
+  /// persona; `null` si canceló o ya había un cambio en curso.
+  Future<String?> cambiar(OrigenImagen origen, {String? rutaActual}) async {
+    if (state) return null;
+    state = true;
+    try {
+      final imagen = await ref.read(elegirImagenProvider)(origen);
+      if (imagen == null) return null;
+      await ref
+          .read(perfilRepositorioProvider)
+          .cambiarFoto(
+            bytes: imagen.bytes,
+            extension: imagen.extension,
+            tipoMime: imagen.tipoMime,
+            rutaAnterior: rutaActual,
+          );
+      ref.invalidate(miPerfilProvider);
+      return avisoFotoGuardada;
+    } catch (e, st) {
+      developer.log(
+        'No se pudo cambiar la foto de perfil.',
+        name: 'perfil',
+        error: e,
+        stackTrace: st,
+      );
+      return avisoFotoFallida;
+    } finally {
+      if (ref.mounted) state = false;
+    }
+  }
+
+  /// Deja a la persona sin foto. Devuelve el aviso; `null` si ya había un
+  /// cambio en curso.
+  Future<String?> quitar({String? rutaActual}) async {
+    if (state) return null;
+    state = true;
+    try {
+      await ref
+          .read(perfilRepositorioProvider)
+          .quitarFoto(rutaAnterior: rutaActual);
+      ref.invalidate(miPerfilProvider);
+      return avisoFotoQuitada;
+    } catch (e, st) {
+      developer.log(
+        'No se pudo quitar la foto de perfil.',
+        name: 'perfil',
+        error: e,
+        stackTrace: st,
+      );
+      return avisoFotoFallida;
+    } finally {
+      if (ref.mounted) state = false;
+    }
+  }
 }

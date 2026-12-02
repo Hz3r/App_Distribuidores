@@ -9,6 +9,7 @@ import '../../carrito/domain/opciones_pedido.dart';
 import '../../carrito/presentation/carrito_providers.dart';
 import '../../catalogo/domain/catalogo.dart';
 import '../../catalogo/presentation/catalogo_providers.dart';
+import '../../direcciones/presentation/direcciones_providers.dart';
 import '../../sesion/presentation/sesion_activa.dart';
 import '../domain/clave_idempotencia.dart';
 import '../domain/fallo_envio.dart';
@@ -245,6 +246,11 @@ class EnvioPedido extends _$EnvioPedido {
             condicion: opciones.condicion,
             metodo: opciones.metodo,
             nota: opciones.nota.trim().isEmpty ? null : opciones.nota.trim(),
+            direccionEntregaId: opciones.direccion?.id,
+            comprobanteRuta: comprobanteParaEnviar(
+              opciones,
+              totalCentimos: resumen.totalCentimos,
+            ),
           )
           .timeout(espera);
     } catch (e) {
@@ -267,6 +273,15 @@ class EnvioPedido extends _$EnvioPedido {
               TipoFallo.noDisponible ||
               TipoFallo.soloContado) {
         ref.invalidate(catalogoProvider);
+      }
+      // Lo que la base rechazó se quita para que la persona lo vuelva a
+      // elegir. Antes de dejar el aviso, y con el carrito ya desbloqueado
+      // (bloqueado, las opciones no cambian).
+      if (fallo.tipo == TipoFallo.comprobante) {
+        _corregirOpciones((o) => o.copyWith(comprobanteRuta: null));
+      } else if (fallo.tipo == TipoFallo.direccion) {
+        _corregirOpciones((o) => o.copyWith(direccion: null));
+        ref.invalidate(direccionesEntregaProvider);
       }
       return _noEnviado(fallo.mensaje);
     }
@@ -335,6 +350,14 @@ class EnvioPedido extends _$EnvioPedido {
       return null;
     }
     return _noEnviado(mensajeSinConexion);
+  }
+
+  /// Desbloquea el carrito y cambia las opciones del pedido en curso.
+  void _corregirOpciones(OpcionesPedido Function(OpcionesPedido) cambio) {
+    ref.read(carritoBloqueadoProvider.notifier).fijar(false);
+    ref
+        .read(opcionesPedidoActualesProvider.notifier)
+        .fijar(cambio(ref.read(opcionesPedidoActualesProvider)));
   }
 
   /// No se creó nada: deja el [aviso], desbloquea el carrito y conserva la

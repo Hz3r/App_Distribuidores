@@ -6,12 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../config/rutas.dart';
 import '../../../shared/lectura_vigente.dart';
 import '../../../shared/tema_app.dart';
-import '../../../shared/widgets/boton_circular.dart';
 import '../../../shared/widgets/texto_ajustable.dart';
 import '../../catalogo/domain/catalogo.dart';
 import '../../catalogo/domain/filtros_catalogo.dart';
 import '../../catalogo/presentation/catalogo_providers.dart';
 import '../../catalogo/presentation/widgets/tarjeta_producto.dart';
+import '../../notificaciones/presentation/campana_notificaciones.dart';
 import '../../pedidos/presentation/widgets/etiqueta_estado.dart';
 import '../../sesion/presentation/sesion_activa.dart';
 import '../domain/resumen_compras.dart';
@@ -214,8 +214,7 @@ class _Margen extends StatelessWidget {
   );
 }
 
-/// Avatar de la tienda, distribuidor, saludo y la campana (sin acción hasta
-/// que haya notificaciones).
+/// Avatar de la tienda, distribuidor, saludo y la campana de notificaciones.
 class _Encabezado extends StatelessWidget {
   const _Encabezado({required this.distribuidor, required this.saludo});
 
@@ -259,11 +258,7 @@ class _Encabezado extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        const BotonCircular(
-          icono: Icons.notifications_none,
-          tooltip: 'Notificaciones',
-          onPressed: null,
-        ),
+        const CampanaNotificaciones(),
       ],
     );
   }

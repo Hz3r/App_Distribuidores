@@ -961,8 +961,33 @@ Estado de cada app:
     reinicia todo. Si la lectura falla se conserva el estado.
   - **Repartidor:** el perfil es reducido (su nombre, "Repartidor de {distribuidor}", cambiar de
     distribuidor si tiene varios y cerrar sesión); `/perfil/datos` lo redirige a su zona.
-  - "Direcciones de entrega", "Usuarios del negocio" y "Notificaciones" aparecen como
-    "Próximamente": la base aún no tiene esos datos.
+  - **Foto de perfil:** tocar la foto abre "Tomar foto", "Elegir de la galería" y, si ya hay
+    una, "Quitar foto". La app sube la imagen (reducida a 1600 px) a
+    `avatares/<perfil_id>/foto-<marca>.<ext>`, guarda la ruta en `perfiles.avatar_ruta` y borra la
+    anterior (si no puede borrarla, queda sin uso). Sin foto se ven las iniciales.
+  - **"Direcciones de entrega"** (`/perfil/direcciones`): muestra la del negocio (se edita en
+    "Datos del negocio") y las adicionales de `direcciones_entrega`, que la bodega agrega, edita
+    y borra (máximo 10). Editar o borrar la que el pedido en curso tenía elegida la actualiza o
+    la quita de ese pedido.
+  - **"Usuarios del negocio"** (`/perfil/usuarios`): solo lectura, con `usuarios_de_mi_negocio`.
+    Explica que a una persona nueva la invita el distribuidor.
+  - **"Notificaciones"** (`/notificaciones`, por encima de la barra): los 50 avisos más
+    recientes de `notificaciones`. Tocar uno lo marca como leído y abre su pedido; "Marcar
+    leídas" las marca todas. La campana del inicio muestra cuántas hay sin leer y se actualiza
+    sola con Realtime (`insert` en `notificaciones` con `perfil_id` = la persona). No hay push.
+- **Carrito: dirección y comprobante.**
+  - "Cambiar" (junto a la dirección) abre una hoja para elegir entre la dirección del negocio y
+    las adicionales; lo elegido viaja como `p_direccion_entrega_id` (nada si es la del negocio).
+    Con una dirección elegida se puede pedir con reparto aunque el negocio no tenga la suya.
+  - Al contado con Yape/Plin o transferencia (y total mayor a 0) aparece "Comprobante de pago":
+    sin adjuntarlo, "Confirmar pedido" está deshabilitado. La imagen se sube **antes** de
+    confirmar a `comprobantes/<distribuidor_id>/<bodega>/<uuid>.<ext>` y su ruta viaja como
+    `p_comprobante_ruta`. En efectivo y a crédito no se pide ni se envía (a crédito el pedido se
+    manda directo). Es la misma regla de `crear_pedido`: la app solo la adelanta.
+  - `P0007` quita el comprobante adjunto y `P0008` la dirección elegida, para que la persona los
+    vuelva a poner. Los dos forman parte de la huella del intento (cambian la clave de
+    idempotencia).
+  - El detalle del pedido muestra "Comprobante de pago: Enviado" si lo tiene.
 - **`user_metadata.distribuidor_activo` es la preferencia de la app móvil.** El panel debe usar
   su propia clave (por ejemplo `distribuidor_activo_panel`): una persona puede ser `admin` en un
   distribuidor y `cliente` en otro, y cada app elige entre membresías distintas.
@@ -1041,6 +1066,16 @@ Termina con `TODO OK`. En CI corre en el job `sql` de `.github/workflows/ci.yml`
 ---
 
 ## 9. Pendientes
+
+- [ ] **Panel web (Jair103):** mostrar el comprobante de un pedido (`pedidos.comprobante_ruta`,
+      con una URL firmada del bucket `comprobantes`) para revisarlo antes de `registrar_pago`, y
+      las `direcciones_entrega` de una bodega. La base ya lo permite a admin y vendedor.
+- [ ] Notificaciones push (FCM): hoy los avisos son solo dentro de la app. Falta inicializar
+      Firebase (archivos de configuración que no van al repo), registrar el token con
+      `registrar_dispositivo` y una Edge Function que envíe el push al insertarse la notificación.
+- [ ] Validación sobre Supabase real de la migración 10: políticas de `storage.objects` de los
+      buckets `avatares` y `comprobantes`, que `crear_pedido` lea `storage.objects`, y Realtime
+      sobre `notificaciones`. En local se probaron contra el esquema `storage` simulado.
 
 - [ ] Proveedor de SMS para el login por celular (decisión de Hz3r y Jair103; tiene costo por
       mensaje). No cambia el esquema.

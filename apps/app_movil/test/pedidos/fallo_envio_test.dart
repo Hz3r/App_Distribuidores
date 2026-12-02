@@ -91,4 +91,19 @@ void main() {
       'No se pudo enviar el pedido. Revisa tu conexión e inténtalo de nuevo.',
     );
   });
+
+  test('P0007: el comprobante no sirvió', () {
+    final fallo = clasificarFallo(error('P0007', 'Falta el comprobante'));
+    expect(fallo.tipo, TipoFallo.comprobante);
+    expect(
+      fallo.mensaje,
+      'No pudimos usar tu comprobante de pago. Adjúntalo de nuevo.',
+    );
+  });
+
+  test('P0008: la dirección elegida ya no existe', () {
+    final fallo = clasificarFallo(error('P0008'));
+    expect(fallo.tipo, TipoFallo.direccion);
+    expect(fallo.mensaje, 'La dirección de entrega ya no existe. Elige otra.');
+  });
 }

@@ -21,6 +21,12 @@ enum TipoFallo {
   /// La cuenta perdió el acceso (`42501`).
   sinAcceso,
 
+  /// Falta el comprobante de pago, no es válido o ya se usó (`P0007`).
+  comprobante,
+
+  /// La dirección de entrega elegida ya no existe (`P0008`).
+  direccion,
+
   /// La base lo rechazó por otro motivo: el pedido no se creó.
   rechazado,
 
@@ -62,6 +68,17 @@ const mensajeSinConexion =
           tipo: TipoFallo.credito,
           mensaje:
               'No se pudo usar crédito: revisa tu límite o tus pagos vencidos.',
+        );
+      case 'P0007':
+        return (
+          tipo: TipoFallo.comprobante,
+          mensaje:
+              'No pudimos usar tu comprobante de pago. Adjúntalo de nuevo.',
+        );
+      case 'P0008':
+        return (
+          tipo: TipoFallo.direccion,
+          mensaje: 'La dirección de entrega ya no existe. Elige otra.',
         );
       case '42501':
         return (

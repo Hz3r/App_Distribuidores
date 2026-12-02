@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:app_movil/src/features/comprobantes/domain/comprobantes_repositorio.dart';
-import 'package:app_movil/src/features/comprobantes/domain/foto_comprobante.dart';
+import 'package:app_movil/src/features/comprobantes/domain/avisos_pago_repositorio.dart';
+import 'package:app_movil/src/shared/elegir_imagen.dart';
 import 'package:core/core.dart';
 
 /// Un PNG válido de 1×1, para que la vista previa se pueda dibujar.
@@ -12,9 +12,9 @@ final Uint8List pngDePrueba = base64Decode(
   '60e6kgAAAABJRU5ErkJggg==',
 );
 
-/// Foto de prueba, en PNG.
-FotoComprobante fotoDePrueba() =>
-    FotoComprobante(bytes: pngDePrueba, extension: 'png');
+/// Imagen de prueba, en PNG, como la entrega el selector de la app.
+ImagenElegida imagenDePrueba() =>
+    (bytes: pngDePrueba, extension: 'png', tipoMime: 'image/png');
 
 /// Comprobante de prueba del pedido `ped-1` de la bodega `cn-d1`: por
 /// defecto S/ 152.90 por Yape / Plin, en revisión.
@@ -41,14 +41,6 @@ ComprobantePago comprobanteDePrueba(
   creadoEn: creadoEn ?? DateTime.utc(2026, 11, 26, 14, 40),
 );
 
-/// Lo que recibió `subirFoto` en una llamada.
-typedef LlamadaSubirFoto = ({
-  String distribuidorId,
-  String clienteId,
-  String nombre,
-  String extension,
-});
-
 /// Lo que recibió `enviar` en una llamada.
 typedef LlamadaEnviarComprobante = ({
   String pedidoId,
@@ -58,23 +50,23 @@ typedef LlamadaEnviarComprobante = ({
   String? numeroOperacion,
 });
 
-/// Doble de [ComprobantesRepositorio]. `dePedido` devuelve [enviados] o
-/// lanza [errorLeer]. `subirFoto` devuelve la ruta que usaría la base o lanza
-/// [errorSubir]. `enviar` lanza [errorEnviar] si no es null; si
+/// Doble de [AvisosPagoRepositorio]. `dePedido` devuelve [enviados] o lanza
+/// [errorLeer]. `enviar` lanza [errorEnviar] si no es null; si
 /// [respuestaEnviar] no es null, espera a que la prueba lo complete; si todo
 /// va bien, suma el comprobante a [enviados]. Anota cada llamada.
-class ComprobantesRepositorioFijo implements ComprobantesRepositorio {
-  ComprobantesRepositorioFijo({List<ComprobantePago>? enviados})
+///
+/// La subida de la foto tiene su propio doble: `ComprobantesRepositorioFijo`
+/// (`test/soporte/dobles_cliente.dart`).
+class AvisosPagoRepositorioFijo implements AvisosPagoRepositorio {
+  AvisosPagoRepositorioFijo({List<ComprobantePago>? enviados})
     : enviados = enviados ?? [];
 
   List<ComprobantePago> enviados;
   Object? errorLeer;
-  Object? errorSubir;
   Object? errorEnviar;
   Completer<void>? respuestaEnviar;
 
   final lecturas = <String>[];
-  final llamadasSubir = <LlamadaSubirFoto>[];
   final llamadasEnviar = <LlamadaEnviarComprobante>[];
 
   @override
@@ -86,24 +78,6 @@ class ComprobantesRepositorioFijo implements ComprobantesRepositorio {
       for (final c in enviados)
         if (c.pedidoId == pedidoId) c,
     ];
-  }
-
-  @override
-  Future<String> subirFoto({
-    required String distribuidorId,
-    required String clienteId,
-    required String nombre,
-    required FotoComprobante foto,
-  }) async {
-    llamadasSubir.add((
-      distribuidorId: distribuidorId,
-      clienteId: clienteId,
-      nombre: nombre,
-      extension: foto.extension,
-    ));
-    final fallo = errorSubir;
-    if (fallo != null) throw fallo;
-    return '$distribuidorId/$clienteId/$nombre.${foto.extension}';
   }
 
   @override
@@ -137,23 +111,5 @@ class ComprobantesRepositorioFijo implements ComprobantesRepositorio {
       ...enviados,
     ];
     return id;
-  }
-}
-
-/// Doble de [SelectorFoto]: devuelve [foto] (`null` es "no eligió ninguna") o
-/// lanza [error]. Anota de dónde se pidió cada foto.
-class SelectorFotoFijo implements SelectorFoto {
-  SelectorFotoFijo({this.foto});
-
-  FotoComprobante? foto;
-  Object? error;
-  final origenes = <OrigenFoto>[];
-
-  @override
-  Future<FotoComprobante?> elegir(OrigenFoto origen) async {
-    origenes.add(origen);
-    final fallo = error;
-    if (fallo != null) throw fallo;
-    return foto;
   }
 }

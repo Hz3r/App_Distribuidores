@@ -35,6 +35,10 @@ abstract class Pedido with _$Pedido {
     required String claveIdempotencia,
     DateTime? entregadoEn,
     required DateTime creadoEn,
+
+    /// Ruta del comprobante de pago en el bucket privado `comprobantes`.
+    /// Nula si el pedido no llevó comprobante.
+    String? comprobanteRuta,
     @Default(<PedidoItem>[]) List<PedidoItem> items,
     @Default(<PedidoEvento>[]) List<PedidoEvento> eventos,
   }) = _Pedido;

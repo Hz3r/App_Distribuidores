@@ -230,6 +230,8 @@ class _Detalle extends StatelessWidget {
                 etiqueta: 'Estado del pago',
                 valor: etiquetaEstadoPago(pedido.estadoPago),
               ),
+              if (pedido.comprobanteRuta != null)
+                const _Fila(etiqueta: 'Comprobante de pago', valor: 'Enviado'),
               if (credito) ...[
                 _Fila(
                   etiqueta: 'Saldo pendiente',
@@ -251,7 +253,7 @@ class _Detalle extends StatelessWidget {
             ],
           ),
         ),
-        // "Ya pagué" y los comprobantes enviados (migración 10).
+        // "Ya pagué" y los comprobantes enviados (migración 11).
         SeccionAvisoPago(pedido: pedido),
         const SizedBox(height: 20),
         FilledButton(onPressed: alRepetir, child: const Text('Repetir pedido')),

@@ -4,6 +4,20 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 /// Largo máximo del número de operación (el de la base).
 const maxNumeroOperacion = 60;
 
+/// Tamaño máximo de la foto: el del bucket `comprobantes` (5 MB).
+const maxBytesFoto = 5 * 1024 * 1024;
+
+/// Por qué una foto de [bytes] bytes no sirve como comprobante, o `null` si
+/// sirve. La app ya la achica al elegirla; esto evita subir una que el bucket
+/// rechazaría.
+String? errorDeFoto(int bytes) {
+  if (bytes == 0) return 'No pudimos leer la foto. Elige otra.';
+  if (bytes > maxBytesFoto) {
+    return 'La foto pesa demasiado. Elige otra o tómala de nuevo.';
+  }
+  return null;
+}
+
 /// Métodos con los que se puede avisar un pago: el efectivo no lleva
 /// comprobante (lo cobra el distribuidor).
 const metodosConComprobante = [

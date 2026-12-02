@@ -1,8 +1,5 @@
-import 'dart:typed_data';
-
-import 'package:app_movil/src/features/comprobantes/data/comprobantes_repositorio_supabase.dart';
+import 'package:app_movil/src/features/comprobantes/data/avisos_pago_repositorio_supabase.dart';
 import 'package:app_movil/src/features/comprobantes/domain/aviso_pago.dart';
-import 'package:app_movil/src/features/comprobantes/domain/foto_comprobante.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
@@ -121,76 +118,17 @@ void main() {
     });
   });
 
-  group('foto', () {
-    final bytes = Uint8List.fromList([1, 2, 3]);
-
-    test('acepta JPG, PNG y WebP, por tipo o por nombre', () {
-      expect(
-        fotoDesdeArchivo(nombre: 'IMG_1.JPG', bytes: bytes).extension,
-        'jpg',
-      );
-      expect(
-        fotoDesdeArchivo(nombre: 'captura.jpeg', bytes: bytes).tipoContenido,
-        'image/jpeg',
-      );
-      expect(
-        fotoDesdeArchivo(nombre: 'yape.png', bytes: bytes).tipoContenido,
-        'image/png',
-      );
-      // El tipo manda sobre el nombre (hay galerías que no ponen extensión).
-      expect(
-        fotoDesdeArchivo(
-          nombre: 'image_picker_123',
-          tipoContenido: 'image/webp',
-          bytes: bytes,
-        ).tipoContenido,
-        'image/webp',
-      );
-    });
-
-    test('rechaza otros formatos, la vacía y la que pesa más de 5 MB', () {
-      expect(
-        () => fotoDesdeArchivo(nombre: 'recibo.pdf', bytes: bytes),
-        throwsA(isA<FotoNoValida>()),
-      );
-      expect(
-        () => fotoDesdeArchivo(nombre: 'foto.heic', bytes: bytes),
-        throwsA(isA<FotoNoValida>()),
-      );
-      expect(
-        () => fotoDesdeArchivo(nombre: 'foto.jpg', bytes: Uint8List(0)),
-        throwsA(isA<FotoNoValida>()),
-      );
-      expect(
-        () => fotoDesdeArchivo(
-          nombre: 'foto.jpg',
-          bytes: Uint8List(maxBytesFoto + 1),
-        ),
-        throwsA(isA<FotoNoValida>()),
-      );
-      expect(
-        fotoDesdeArchivo(
-          nombre: 'foto.jpg',
-          bytes: Uint8List(maxBytesFoto),
-        ).extension,
-        'jpg',
-      );
-    });
+  test('la foto no puede estar vacía ni pasar de 5 MB', () {
+    expect(errorDeFoto(3), isNull);
+    expect(errorDeFoto(maxBytesFoto), isNull);
+    expect(errorDeFoto(0), 'No pudimos leer la foto. Elige otra.');
+    expect(
+      errorDeFoto(maxBytesFoto + 1),
+      'La foto pesa demasiado. Elige otra o tómala de nuevo.',
+    );
   });
 
   group('lo que se manda a la base', () {
-    test('la foto va a la carpeta de la bodega', () {
-      expect(
-        rutaDeFoto(
-          distribuidorId: 'd1',
-          clienteId: 'cn-d1',
-          nombre: 'abc',
-          extension: 'png',
-        ),
-        'd1/cn-d1/abc.png',
-      );
-    });
-
     test(
       'parámetros de enviar_comprobante_pago, con los valores de la base',
       () {

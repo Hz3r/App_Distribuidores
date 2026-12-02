@@ -13,108 +13,62 @@ part of 'comprobantes_providers.dart';
 /// Es el único lugar de `presentation` de los comprobantes que construye la
 /// implementación de `data`.
 
-@ProviderFor(comprobantesRepositorio)
-final comprobantesRepositorioProvider = ComprobantesRepositorioProvider._();
+@ProviderFor(avisosPagoRepositorio)
+final avisosPagoRepositorioProvider = AvisosPagoRepositorioProvider._();
 
 /// Repositorio inyectable; las pruebas lo reemplazan con un doble.
 ///
 /// Es el único lugar de `presentation` de los comprobantes que construye la
 /// implementación de `data`.
 
-final class ComprobantesRepositorioProvider
+final class AvisosPagoRepositorioProvider
     extends
         $FunctionalProvider<
-          ComprobantesRepositorio,
-          ComprobantesRepositorio,
-          ComprobantesRepositorio
+          AvisosPagoRepositorio,
+          AvisosPagoRepositorio,
+          AvisosPagoRepositorio
         >
-    with $Provider<ComprobantesRepositorio> {
+    with $Provider<AvisosPagoRepositorio> {
   /// Repositorio inyectable; las pruebas lo reemplazan con un doble.
   ///
   /// Es el único lugar de `presentation` de los comprobantes que construye la
   /// implementación de `data`.
-  ComprobantesRepositorioProvider._()
+  AvisosPagoRepositorioProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'comprobantesRepositorioProvider',
+        name: r'avisosPagoRepositorioProvider',
         isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$comprobantesRepositorioHash();
+  String debugGetCreateSourceHash() => _$avisosPagoRepositorioHash();
 
   @$internal
   @override
-  $ProviderElement<ComprobantesRepositorio> $createElement(
+  $ProviderElement<AvisosPagoRepositorio> $createElement(
     $ProviderPointer pointer,
   ) => $ProviderElement(pointer);
 
   @override
-  ComprobantesRepositorio create(Ref ref) {
-    return comprobantesRepositorio(ref);
+  AvisosPagoRepositorio create(Ref ref) {
+    return avisosPagoRepositorio(ref);
   }
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(ComprobantesRepositorio value) {
+  Override overrideWithValue(AvisosPagoRepositorio value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<ComprobantesRepositorio>(value),
+      providerOverride: $SyncValueProvider<AvisosPagoRepositorio>(value),
     );
   }
 }
 
-String _$comprobantesRepositorioHash() =>
-    r'8e9e2a9ba6f1e9eb89b1dd22c107112c69efb821';
-
-/// Cámara y galería del teléfono; las pruebas lo reemplazan con un doble.
-
-@ProviderFor(selectorFoto)
-final selectorFotoProvider = SelectorFotoProvider._();
-
-/// Cámara y galería del teléfono; las pruebas lo reemplazan con un doble.
-
-final class SelectorFotoProvider
-    extends $FunctionalProvider<SelectorFoto, SelectorFoto, SelectorFoto>
-    with $Provider<SelectorFoto> {
-  /// Cámara y galería del teléfono; las pruebas lo reemplazan con un doble.
-  SelectorFotoProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'selectorFotoProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$selectorFotoHash();
-
-  @$internal
-  @override
-  $ProviderElement<SelectorFoto> $createElement($ProviderPointer pointer) =>
-      $ProviderElement(pointer);
-
-  @override
-  SelectorFoto create(Ref ref) {
-    return selectorFoto(ref);
-  }
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(SelectorFoto value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<SelectorFoto>(value),
-    );
-  }
-}
-
-String _$selectorFotoHash() => r'0a6fe27e5e54a2f3cfe8f0342f47a232a4e31c7f';
+String _$avisosPagoRepositorioHash() =>
+    r'6e550b29261163554364b04358de602d85246b13';
 
 /// Los comprobantes que la bodega envió por el pedido [pedidoId], del más
 /// reciente al más antiguo. Se vuelven a leer cada vez que se vuelve a leer
@@ -188,7 +142,7 @@ final class ComprobantesDePedidoProvider
 }
 
 String _$comprobantesDePedidoHash() =>
-    r'85b74a339d4722107a18c9d38ab27195776550fb';
+    r'8a41d83e44fa5a9c45d67f553fb42291b6d39a2f';
 
 /// Los comprobantes que la bodega envió por el pedido [pedidoId], del más
 /// reciente al más antiguo. Se vuelven a leer cada vez que se vuelve a leer

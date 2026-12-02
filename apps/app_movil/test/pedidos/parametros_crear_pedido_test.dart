@@ -85,4 +85,26 @@ void main() {
       },
     );
   });
+
+  test('la dirección elegida y el comprobante viajan solo si existen', () {
+    Map<String, dynamic> parametros({String? direccion, String? comprobante}) =>
+        parametrosCrearPedido(
+          distribuidorId: 'd1',
+          items: const [(presentacionId: 'pr1', cantidad: 1)],
+          claveIdempotencia: 'c',
+          despacho: DespachoPedido.reparto,
+          condicion: CondicionPago.contado,
+          metodo: MetodoPago.billeteraDigital,
+          direccionEntregaId: direccion,
+          comprobanteRuta: comprobante,
+        );
+
+    final sin = parametros();
+    expect(sin.containsKey('p_direccion_entrega_id'), isFalse);
+    expect(sin.containsKey('p_comprobante_ruta'), isFalse);
+
+    final con = parametros(direccion: 'dir-1', comprobante: 'd1/b1/pago.jpg');
+    expect(con['p_direccion_entrega_id'], 'dir-1');
+    expect(con['p_comprobante_ruta'], 'd1/b1/pago.jpg');
+  });
 }

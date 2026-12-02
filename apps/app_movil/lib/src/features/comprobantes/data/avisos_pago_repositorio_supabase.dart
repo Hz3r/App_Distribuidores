@@ -2,16 +2,13 @@ import 'package:core/core.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../domain/comprobantes_repositorio.dart';
-import '../domain/foto_comprobante.dart';
+import '../domain/avisos_pago_repositorio.dart';
 
-/// [ComprobantesRepositorio] sobre Supabase: la foto va al bucket privado
-/// `comprobantes` y el aviso, por la función `enviar_comprobante_pago`. La
-/// RLS ya limita a la bodega a sus propios comprobantes.
-class ComprobantesRepositorioSupabase implements ComprobantesRepositorio {
-  ComprobantesRepositorioSupabase(this._cliente);
-
-  static const _bucket = 'comprobantes';
+/// [AvisosPagoRepositorio] sobre Supabase: lee `comprobantes_pago` y avisa
+/// con la función `enviar_comprobante_pago`. La RLS ya limita a la bodega a
+/// sus propios comprobantes.
+class AvisosPagoRepositorioSupabase implements AvisosPagoRepositorio {
+  AvisosPagoRepositorioSupabase(this._cliente);
 
   final SupabaseClient _cliente;
 
@@ -23,30 +20,6 @@ class ComprobantesRepositorioSupabase implements ComprobantesRepositorio {
         .eq('pedido_id', pedidoId)
         .order('creado_en', ascending: false);
     return filas.map(ComprobantePago.fromJson).toList();
-  }
-
-  @override
-  Future<String> subirFoto({
-    required String distribuidorId,
-    required String clienteId,
-    required String nombre,
-    required FotoComprobante foto,
-  }) async {
-    final ruta = rutaDeFoto(
-      distribuidorId: distribuidorId,
-      clienteId: clienteId,
-      nombre: nombre,
-      extension: foto.extension,
-    );
-    await _cliente.storage
-        .from(_bucket)
-        .uploadBinary(
-          ruta,
-          foto.bytes,
-          // Nadie reemplaza una foto subida: sin `upsert`.
-          fileOptions: FileOptions(contentType: foto.tipoContenido),
-        );
-    return ruta;
   }
 
   @override
@@ -70,16 +43,6 @@ class ComprobantesRepositorioSupabase implements ComprobantesRepositorio {
     return id as String;
   }
 }
-
-/// Ruta de la foto en el bucket: `<distribuidor>/<bodega>/<nombre>.<ext>`
-/// (`docs/contrato.md`, "Comprobantes de pago").
-@visibleForTesting
-String rutaDeFoto({
-  required String distribuidorId,
-  required String clienteId,
-  required String nombre,
-  required String extension,
-}) => '$distribuidorId/$clienteId/$nombre.$extension';
 
 /// Parámetros de `enviar_comprobante_pago`. El número de operación en blanco
 /// va como `null`.

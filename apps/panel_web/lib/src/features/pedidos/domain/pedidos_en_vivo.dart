@@ -2,7 +2,7 @@ import 'package:core/core.dart';
 
 /// Algo que pasó con los pedidos del distribuidor mientras el panel está
 /// abierto (Supabase Realtime sobre las tablas `pedidos` y
-/// `comprobantes_pago`, contrato módulo 3 y migración 10).
+/// `comprobantes_pago`, contrato módulo 3 y migración 11).
 sealed class EventoEnVivo {
   const EventoEnVivo();
 }

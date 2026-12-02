@@ -46,7 +46,8 @@ Migraciones, en orden (cada una pasa sus pruebas sin las siguientes):
 | 7 | `supabase/migrations/20261125100000_registro_por_invitacion.sql` | Registro por invitación: `intentos_consulta`, `consultar_invitacion` (sin sesión), `completar_datos_negocio`. Aplicada en DEV el 2026-11-25 |
 | 8 | `supabase/migrations/20261202100000_imagen_de_categoria.sql` | Imagen de la categoría: `categorias.imagen_url` y sus permisos por columna. Aplicada en DEV el 2026-12-02 |
 | 9 | `supabase/migrations/20261202110000_producto_solo_contado.sql` | Productos que solo se venden al contado: `productos.acepta_credito`, sus permisos por columna y la regla en `crear_pedido` |
-| 10 | `supabase/migrations/20261202120000_comprobantes_de_pago.sql` | Comprobantes de pago: `comprobantes_pago`, bucket privado `comprobantes`, `enviar_comprobante_pago`, `aprobar_comprobante_pago`, `rechazar_comprobante_pago`, Realtime |
+| 10 | `supabase/migrations/20261203100000_app_cliente_comprobante_direcciones_avisos.sql` | App del cliente: foto de perfil (`perfiles.avatar_ruta`, bucket `avatares`), `direcciones_entrega`, comprobante de pago (bucket `comprobantes`, `pedidos.comprobante_ruta`), `crear_pedido` con dirección y comprobante, `notificaciones` y `usuarios_de_mi_negocio` |
+| 11 | `supabase/migrations/20261203110000_comprobantes_de_pago.sql` | Revisión de comprobantes de pago: `comprobantes_pago`, `enviar_comprobante_pago`, `aprobar_comprobante_pago`, `rechazar_comprobante_pago`, el comprobante adjunto al pedir entra a la revisión (trigger `pedidos_comprobante_al_pedir`) y Realtime. Usa el bucket `comprobantes` de la migración 10 |
 
 ### Tipos (enums)
 
@@ -62,7 +63,7 @@ Migraciones, en orden (cada una pasa sus pruebas sin las siguientes):
 | `metodo_pago` | `efectivo`, `billetera_digital` (Yape, Plin), `transferencia` | 3 |
 | `estado_pago` | `pendiente`, `parcial`, `pagado` | 3 |
 | `estado_suscripcion` | `prueba`, `activa`, `vencida`, `cancelada` | 5 |
-| `estado_comprobante` | `pendiente`, `aprobado`, `rechazado` | migración 10 |
+| `estado_comprobante` | `pendiente`, `aprobado`, `rechazado` | migración 11 |
 
 Los enums `rol_usuario` y `tipo_presentacion` del borrador ya no existen.
 
@@ -78,13 +79,15 @@ Todas tienen `creado_en` y, salvo `contadores_pedido` (su pk es `distribuidor_id
 | Tabla | Propósito | Columnas |
 |---|---|---|
 | `distribuidores` ✎ | Tenant | `nombre`, `slug` (único), `rubro?`, `documento?` (RUC), `telefono?`, `estado` (`estado_distribuidor`, def. `prueba`), `moneda` (3 letras, def. `PEN`), `zona_horaria` (def. `America/Lima`), `config_tema` (jsonb, def. `{}`; ver sección 6) |
-| `perfiles` ✎ | Persona, `id` = `auth.users.id` (borrado en cascada) | `nombre` (def. `''`), `telefono?`, `es_super_admin` (def. `false`) |
+| `perfiles` ✎ | Persona, `id` = `auth.users.id` (borrado en cascada) | `nombre` (def. `''`), `telefono?`, `es_super_admin` (def. `false`); de la migración 10: `avatar_ruta?` |
 | `clientes_negocio` ✎ | Bodega o tienda cliente | `distribuidor_id`, `nombre_negocio`, `documento?`, `direccion?`, `referencia?`, `telefono?`, `activo` (def. `true`); del módulo 2: `lista_precios_id?`; del módulo 3: `credito_habilitado` (def. `false`), `limite_credito_centimos?`, `plazo_credito_dias?` |
 | `membresias` ✎ | Vínculo persona–distribuidor | `perfil_id`, `distribuidor_id`, `rol`, `estado` (def. `activa`), `cliente_negocio_id?` |
 | `invitaciones` ✎ | Código de un solo uso | `distribuidor_id`, `codigo` (único en la plataforma), `rol`, `cliente_negocio_id?`, `creada_por?`, `vence_en`, `usada_por?`, `usada_en?`, `revocada_en?` |
 | `intentos_canje` | Freno a quien adivina códigos | `perfil_id`, `exitoso` |
 | `intentos_consulta` | Freno, por dirección de red, a quien consulta códigos sin sesión (migración 7). Sin `distribuidor_id`: el código consultado puede no existir | `direccion_red` (ver `consultar_invitacion`, máx. 64 caracteres), `exitoso`. Cada consulta borra los de su dirección con más de 1 día |
 | `dispositivos_push` ✎ | Token de notificaciones | `perfil_id`, `token` (único), `plataforma` (`android`, `ios` o `web`) |
+| `direcciones_entrega` ✎ | Otras direcciones a las que pide una bodega (migración 10) | `distribuidor_id`, `cliente_negocio_id`, `etiqueta` (no vacía, máx. 40), `direccion` (no vacía, máx. 200), `referencia?` (máx. 200). Máximo 10 por bodega (`22023`) |
+| `notificaciones` | Aviso para una persona (migración 10) | `distribuidor_id`, `perfil_id` (borrado en cascada), `pedido_id?`, `titulo`, `cuerpo` (def. `''`), `leida_en?` |
 
 Reglas:
 - `membresias` es única por (`perfil_id`, `distribuidor_id`): un solo rol por distribuidor.
@@ -100,6 +103,23 @@ Reglas:
 - **Una membresía cuenta solo si está `activa` y, si es de cliente, su bodega está activa.**
   Desactivar una bodega corta el acceso de todas sus personas.
 - Clientes del distribuidor: `clientes_negocio` no se borra (no hay `delete`); se desactiva.
+- **Foto de perfil (migración 10):** `perfiles.avatar_ruta` guarda la **ruta** dentro del bucket
+  `avatares` (`<perfil_id>/<archivo>`, `check`), nunca una URL: así nadie pone en su perfil una
+  imagen de otro sitio. La app arma la URL con `storage.from('avatares').getPublicUrl(ruta)`.
+  El bucket es de lectura pública por URL; cada persona sube, reemplaza y borra solo en su
+  carpeta. Acepta `image/jpeg`, `image/png` e `image/webp` de hasta 2 MB.
+- **Direcciones de entrega (migración 10):** la dirección del negocio sigue en
+  `clientes_negocio.direccion`; `direcciones_entrega` guarda las demás (otro local, un almacén).
+  La bodega las crea, edita y borra directo por la API (RLS); admin y vendedor las leen. El
+  pedido no las referencia: `crear_pedido` copia su texto.
+- **Notificaciones (migración 10):** las crea el trigger `pedido_eventos_notificar` (una por
+  persona): a cada persona con membresía de cliente **activa** en la bodega del pedido, salvo a
+  quien hizo el cambio (`hecho_por`). Evento de creación → "Pedido #N registrado" (le llega a los
+  compañeros de quien pidió, y a todos si lo registró el distribuidor); cada cambio de estado →
+  "Pedido #N confirmado / en camino / listo para recoger / entregado / cancelado" (el cancelado
+  lleva el motivo en `cuerpo`). Cada persona lee solo las suyas y las marca con
+  `marcar_notificaciones_leidas`. Están en la publicación `supabase_realtime`. Todavía no hay
+  push (FCM): son avisos dentro de la app.
 - Trigger de protección de `clientes_negocio` (en `insert` y `update`, solo con sesión; no aplica
   al rol de servicio): nadie cambia `id` ni `distribuidor_id`, ni siquiera el admin; solo el admin
   asigna o cambia `lista_precios_id` y las columnas de crédito, también al crear la bodega. El
@@ -157,7 +177,7 @@ los que leen la categoría.
 
 | Tabla | Propósito | Columnas |
 |---|---|---|
-| `pedidos` ✎ | Pedido de una bodega | `distribuidor_id`, `numero` (correlativo, único por distribuidor), `cliente_id` (bodega), `creado_por?`, `repartidor_id?`, `estado` (def. `recibido`), `despacho`, `direccion_entrega?`, `nota_cliente?`, `total_centimos` (≥ 0), `condicion_pago`, `metodo_pago?`, `estado_pago` (def. `pendiente`), `saldo_pendiente_centimos` (entre 0 y el total), `plazo_credito_dias?`, `vence_en?` (`date`), `motivo_cancelacion?`, `clave_idempotencia` (única por bodega), `entregado_en?` |
+| `pedidos` ✎ | Pedido de una bodega | `distribuidor_id`, `numero` (correlativo, único por distribuidor), `cliente_id` (bodega), `creado_por?`, `repartidor_id?`, `estado` (def. `recibido`), `despacho`, `direccion_entrega?`, `nota_cliente?`, `total_centimos` (≥ 0), `condicion_pago`, `metodo_pago?`, `estado_pago` (def. `pendiente`), `saldo_pendiente_centimos` (entre 0 y el total), `plazo_credito_dias?`, `vence_en?` (`date`), `motivo_cancelacion?`, `clave_idempotencia` (única por bodega), `entregado_en?`; de la migración 10: `comprobante_ruta?` (única si no es nula) |
 | `pedido_items` | Líneas del pedido | `distribuidor_id`, `pedido_id`, `presentacion_id`, `producto_id`, `nombre_producto`, `nombre_presentacion`, `factor`, `cantidad` (> 0), `precio_unitario_centimos`, `subtotal_centimos` (= precio × cantidad); una línea por presentación |
 | `pedido_eventos` | Línea de tiempo | `distribuidor_id`, `pedido_id`, `estado_anterior?` (nulo en el evento de creación), `estado_nuevo`, `hecho_por?`, `nota?` |
 | `contadores_pedido` ✎ | Correlativo por distribuidor | `distribuidor_id` (pk), `ultimo_numero`. Lo crea `crear_pedido` la primera vez. Sin acceso para nadie. |
@@ -169,15 +189,25 @@ existe el crédito sin límite.
 Reglas:
 - `pedido_items` guarda una copia del nombre, el factor y el precio del momento de la compra.
   Editar el catálogo después no altera pedidos anteriores.
-- `direccion_entrega` es una copia de `clientes_negocio.direccion` al crear el pedido;
-  `nota_cliente` es `p_nota` de `crear_pedido`.
+- `direccion_entrega` es una copia de `clientes_negocio.direccion` al crear el pedido o, desde la
+  migración 10, de la dirección elegida (`p_direccion_entrega_id`): su `direccion` y, si tiene,
+  ` (Ref.: <referencia>)`. `nota_cliente` es `p_nota` de `crear_pedido`.
+- **Comprobante de pago (migración 10):** `comprobante_ruta` es la ruta del archivo en el bucket
+  privado `comprobantes` (`<distribuidor_id>/<cliente_negocio_id>/<archivo>`). La bodega sube y
+  lee los suyos; admin y vendedor leen los de su distribuidor (para verlo, una URL firmada:
+  `storage.from('comprobantes').createSignedUrl(ruta, segundos)`). Nadie los reemplaza ni los
+  borra por la API. Acepta `image/jpeg`, `image/png` e `image/webp` de hasta 5 MB. Un comprobante
+  sirve para un solo pedido. Adjuntarlo **no registra un pago**: el distribuidor lo revisa y
+  registra el pago. Desde la migración 11 esa revisión es la de `comprobantes_pago` (módulo 4):
+  al crearse el pedido nace un comprobante `pendiente` por el total, y aprobarlo registra el
+  pago.
 - `plazo_credito_dias` es una copia del plazo de la bodega al crear un pedido a crédito (nulo en
   contado, `check`). `vence_en` se calcula con **ese** valor al entregar: si después cambia o se
   quita el crédito de la bodega, el vencimiento del pedido no cambia.
 - `metodo_pago` del pedido es solo informativo (cómo piensa pagar); los pagos reales van en `pagos`.
 - Las claves foráneas hacia catálogo y bodegas no tienen acción en cascada: se desactivan, no se
   borran.
-- **Realtime:** `pedidos`, `pedido_eventos` y (desde la migración 10) `comprobantes_pago` están en la publicación `supabase_realtime`. RLS
+- **Realtime:** `pedidos`, `pedido_eventos` y (desde la migración 11) `comprobantes_pago` están en la publicación `supabase_realtime`. RLS
   aplica igual a las suscripciones.
 
 #### Módulo 4: cobros
@@ -194,7 +224,7 @@ Reglas:
 - El saldo y el estado de pago viven en `pedidos`; solo los mueven `registrar_pago` y `anular_pago`.
   `estado_pago`: saldo 0 → `pagado`; saldo igual al total → `pendiente`; otro → `parcial`.
 
-**Comprobantes de pago (migración 10)**
+**Comprobantes de pago (migración 11)**
 
 | Tabla | Propósito | Columnas |
 |---|---|---|
@@ -205,7 +235,16 @@ Reglas:
   comprobante (lo cobra y registra el distribuidor). El aviso no mueve el saldo: baja recién
   cuando el distribuidor lo aprueba, que es lo mismo que registrar el pago.
 - Se puede enviar mientras el pedido tenga saldo y no esté `cancelado`, sea al contado o a
-  crédito, por el saldo entero o por una parte. **No es obligatorio** para hacer el pedido.
+  crédito, por el saldo entero o por una parte. Es aparte del comprobante que `crear_pedido`
+  exige al pedir al contado con Yape/Plin o transferencia (migración 10), que entra solo a esta
+  misma revisión (regla siguiente).
+- **Comprobante adjunto al pedir.** Cuando `crear_pedido` guarda `pedidos.comprobante_ruta`, el
+  trigger `pedidos_comprobante_al_pedir` crea un comprobante `pendiente` por el total del
+  pedido, con su `metodo_pago`, esa ruta como `imagen_ruta` y quien creó el pedido como
+  `enviado_por`. Solo si el método es `billetera_digital` o `transferencia` y el total es mayor
+  a 0 (en efectivo no hay nada que revisar). Repetir `crear_pedido` con la misma clave no crea
+  otro. Mientras esté `pendiente` la bodega no envía otro aviso; si el distribuidor lo rechaza,
+  puede avisar de nuevo con `enviar_comprobante_pago`.
 - Un solo comprobante `pendiente` por pedido (índice único parcial). Tras la respuesta, la bodega
   puede enviar otro.
 - Un comprobante nunca se borra ni se edita a mano. `pendiente` → `aprobado` (con `pago_id`) o
@@ -217,12 +256,11 @@ Reglas:
 - Cancelar un pedido no exige resolver su comprobante pendiente (no es un pago). Queda
   `pendiente` y solo se puede rechazar: aprobarlo da `P0006`.
 
-**Fotos (Storage):** bucket `comprobantes`, **privado** (se lee con URL firmada,
-`createSignedUrl`), con rutas `<distribuidor_id>/<cliente_id>/<archivo>`. Un cliente activo de
-esa bodega sube a su carpeta y la lee; el admin y el vendedor del distribuidor leen las de sus
-bodegas. Nadie reemplaza ni borra una foto subida. Acepta solo `image/jpeg`, `image/png` e
-`image/webp`, de hasta 5 MB. Es la misma carpeta que usaría un comprobante adjunto al crear el
-pedido, si más adelante se agrega.
+**Fotos (Storage):** el bucket privado `comprobantes` y sus políticas son de la migración 10
+(ver "Comprobante de pago" en el módulo 3): rutas `<distribuidor_id>/<cliente_id>/<archivo>`,
+se lee con URL firmada (`createSignedUrl`), nadie reemplaza ni borra una foto subida. Las fotos
+de estos avisos van a la misma carpeta que las adjuntas al pedir. Una foto sirve una sola vez:
+ni para dos comprobantes ni si ya se adjuntó a un pedido.
 
 #### Módulo 5: plataforma
 
@@ -300,16 +338,20 @@ las funciones de la sección 3.
 | `planes` | lee | lee | lee | lee | lee, crea y edita |
 | `dispositivos_push` | cada persona lee y borra solo los suyos; registra con `registrar_dispositivo` | | | | |
 | `intentos_canje`, `intentos_consulta`, `contadores_pedido` | sin acceso para nadie | | | | |
+| `direcciones_entrega` | lee las de su distribuidor | lee las de su distribuidor | no | lee, crea, edita y borra las de su bodega | lee todas |
+| `notificaciones` | cada persona lee solo las suyas; las marca con `marcar_notificaciones_leidas` | | | | |
 | Storage `catalogo` | sube, reemplaza y borra en `<su distribuidor_id>/` | lectura pública por URL | | | |
-| Storage `comprobantes` | lee `<su distribuidor_id>/...` | igual que admin | no | sube y lee en `<distribuidor_id>/<su bodega>/`; sin reemplazar ni borrar | no |
+| Storage `avatares` | cada persona sube, reemplaza y borra en `<su perfil_id>/`; lectura pública por URL | | | | |
+| Storage `comprobantes` (privado) | lee los de su distribuidor | lee los de su distribuidor | no | sube y lee los de `<distribuidor_id>/<su bodega>/`; no reemplaza ni borra | lee todos |
 
 Grants por columna (lo que la API acepta en `insert` / `update`; lo demás falla con `42501`):
 
 | Tabla | `insert` | `update` |
 |---|---|---|
 | `distribuidores` | — | `nombre`, `telefono`, `config_tema` |
-| `perfiles` | — | `nombre` |
+| `perfiles` | — | `nombre`, `avatar_ruta` |
 | `clientes_negocio` | todas | todas (el trigger protege `id`, `distribuidor_id`, lista y crédito) |
+| `direcciones_entrega` | `distribuidor_id`, `cliente_negocio_id`, `etiqueta`, `direccion`, `referencia` (el `id` lo pone la base) | `etiqueta`, `direccion`, `referencia` |
 | `categorias` | `id`, `distribuidor_id`, `nombre`, `orden`, `activo`, `imagen_url` | `nombre`, `orden`, `activo`, `imagen_url` |
 | `productos` | `id`, `distribuidor_id`, `categoria_id`, `nombre`, `descripcion`, `marca`, `sku`, `imagen_url`, `unidad_base`, `activo`, `acepta_credito` | las mismas salvo `id` y `distribuidor_id` |
 | `presentaciones` | `id`, `distribuidor_id`, `producto_id`, `nombre`, `factor`, `precio_base_centimos`, `orden`, `activo` | `nombre`, `factor`, `precio_base_centimos`, `orden`, `activo` |
@@ -344,6 +386,8 @@ Los parámetros con valor por defecto van al final: **la app los pasa por nombre
 | `P0004` | Crédito no habilitado, producto que solo se vende al contado, límite excedido o deuda vencida |
 | `P0005` | Demasiados intentos: de canje en `canjear_invitacion` (por cuenta) o de consulta en `consultar_invitacion` (por dirección de red). Solo esas dos |
 | `P0006` | Operación no válida para el estado actual: transición de pedido inválida, pago sobre pedido cancelado, pago ya anulado, cancelar con pagos activos, revocar una invitación usada, dejar a un distribuidor sin admin activo, pagar una suscripción cancelada o que dejaría dos vigentes |
+| `P0007` | Comprobante de pago: falta, no es un archivo de la carpeta de la bodega o ya se usó en otro pedido (`crear_pedido`, migración 10) |
+| `P0008` | La dirección de entrega elegida no existe o no es de la bodega (`crear_pedido`, migración 10) |
 
 > **Ojo con `P0004`:** coincide con el SQLSTATE de `assert_failure` de PL/pgSQL. Un bloque
 > `exception when others` **no** lo captura; hay que nombrarlo (`when others or assert_failure`).
@@ -440,6 +484,21 @@ Los mensajes están en español y pueden cambiar; la app decide por el código, 
   cuenta en el mismo dispositivo), lo reasigna.
 - Errores: `22023` token vacío o plataforma distinta de `android`, `ios`, `web`.
 
+**`marcar_notificaciones_leidas(p_distribuidor_id uuid, p_ids uuid[] default null) returns integer`** (migración 10)
+- Quién: cualquier persona con sesión, sobre sus propias notificaciones de ese distribuidor.
+  Marca como leídas (`leida_en = now()`) las que estén sin leer: todas, o solo las de `p_ids`.
+  Devuelve cuántas cambió (0 si ya estaban leídas o no son suyas).
+
+**`usuarios_de_mi_negocio(p_distribuidor_id uuid) returns table (perfil_id uuid, nombre text, telefono text, avatar_ruta text, estado estado_membresia, desde timestamptz)`** (migración 10)
+- Quién: una persona con membresía de cliente activa (y bodega activa) en ese distribuidor.
+  Devuelve las personas con membresía de cliente en **su** bodega, activas y suspendidas, de la
+  más antigua a la más nueva (`desde` = cuándo se creó la membresía). Existe porque la RLS de
+  `perfiles` y `membresias` no deja a un cliente leer a sus compañeros.
+- Para sumar a otra persona, el distribuidor crea una invitación de rol `cliente` para esa bodega
+  (`crear_invitacion`); la bodega no invita por su cuenta.
+- Errores: `42501` sin sesión o sin bodega en ese distribuidor (admin, vendedor y repartidor
+  incluidos).
+
 ### Módulo 2: catálogo e inventario
 
 **`registrar_movimiento_stock(p_producto_id uuid, p_tipo tipo_movimiento_stock, p_cantidad integer, p_nota text default null) returns void`**
@@ -452,8 +511,10 @@ Los mensajes están en español y pueden cambiar; la app decide por el código, 
 
 ### Módulo 3: pedidos
 
-**`crear_pedido(p_distribuidor_id uuid, p_items jsonb, p_clave_idempotencia uuid, p_despacho despacho_pedido, p_condicion_pago condicion_pago, p_cliente_id uuid default null, p_metodo_pago metodo_pago default null, p_nota text default null) returns uuid`**
+**`crear_pedido(p_distribuidor_id uuid, p_items jsonb, p_clave_idempotencia uuid, p_despacho despacho_pedido, p_condicion_pago condicion_pago, p_cliente_id uuid default null, p_metodo_pago metodo_pago default null, p_nota text default null, p_direccion_entrega_id uuid default null, p_comprobante_ruta text default null) returns uuid`**
 
+- Desde la migración 10 tiene dos parámetros más, opcionales y al final (la firma anterior ya no
+  existe; las llamadas por nombre que no los envían siguen funcionando).
 - `p_despacho` y `p_condicion_pago` son **obligatorios** (sin valor por defecto): una llamada que
   omite alguno no encuentra la función (`42883`; por la Data API, error de función inexistente).
   Pasarlos explícitamente en `null` da `22023`.
@@ -476,12 +537,15 @@ Los mensajes están en español y pueden cambiar; la app decide por el código, 
   3. **Idempotencia:** si la bodega ya tiene un pedido con esa clave, devuelve su id sin revisar los
      ítems ni crear otro. La app genera la clave una vez por intento de compra y la reutiliza en los
      reintentos.
+  3b. Dirección: con `p_direccion_entrega_id`, debe ser una dirección de esa bodega (`P0008` si
+     no) y su texto es la `direccion_entrega` del pedido; sin él, la del negocio.
   4. Valida la forma de `p_items` y bloquea los productos involucrados por id ascendente.
   5. Valida que cada presentación exista, sea de ese distribuidor y esté activa, igual que su
      producto.
   6. Por línea: unidades base = `cantidad × factor`, contra el disponible (acumulando lo reservado
      por otras presentaciones del mismo producto); precio según la regla de abajo.
   7. Si es a crédito, aplica las reglas de crédito.
+  7b. Comprobante (regla de abajo).
   8. Asigna el `numero`, crea el pedido en `recibido` con `saldo_pendiente_centimos = total` y
      `estado_pago = pendiente` (`pagado` si el total es 0), sus líneas, un movimiento `reserva`
      por línea (sube el comprometido) y el primer evento.
@@ -495,7 +559,9 @@ Los mensajes están en español y pueden cambiar; la app decide por el código, 
   un producto sin categoría vale) o de otro distribuidor; `P0001` stock
   insuficiente (el mensaje nombra el producto); `P0003` distribuidor fuera de `prueba`/`activo` o
   bodega inactiva en un pedido a su nombre (admin o vendedor); `P0004` crédito no habilitado, producto que solo se vende al contado
-  (el mensaje lo nombra: `<producto> solo se vende al contado`), límite excedido o deuda vencida.
+  (el mensaje lo nombra: `<producto> solo se vende al contado`), límite excedido o deuda vencida;
+  `P0007` comprobante faltante, inválido o ya usado; `P0008` dirección de entrega inexistente o de
+  otra bodega.
 - Notas:
   - Lee el estado del distribuidor **sin bloquear su fila**: una suspensión confirmada en el mismo
     instante puede dejar pasar un pedido.
@@ -503,6 +569,19 @@ Los mensajes están en español y pueden cambiar; la app decide por el código, 
     el distribuidor ya suspendido recibe `P0003` aunque el pedido exista.
   - Un pedido de total 0 (presentaciones a precio 0) nace con `estado_pago = pagado` y saldo 0:
     no hay nada que cobrar (`registrar_pago` rechaza todo monto por superar el saldo).
+
+**Comprobante de pago** (migración 10):
+- Es **obligatorio** cuando se cumplen las cuatro: quien pide es la **bodega** (rol cliente), la
+  condición es `contado`, `p_metodo_pago` es `billetera_digital` o `transferencia`, y el total es
+  mayor a 0. Sin él: `P0007` (`Falta el comprobante de pago`).
+- No se exige en `efectivo` (se paga al recibir), ni a **crédito** (el pedido se envía directo; si
+  llega un comprobante, no se guarda), ni cuando admin o vendedor crean el pedido a nombre de la
+  bodega.
+- Si viene (al contado), debe ser un archivo ya subido al bucket `comprobantes` dentro de
+  `<p_distribuidor_id>/<bodega>/` y no estar en otro pedido; si no, `P0007`. Una ruta en blanco
+  cuenta como ausente.
+- Flujo de la app: sube la foto, llama a `crear_pedido` con la ruta. Un intento rechazado (por
+  stock, por ejemplo) no gasta el comprobante: se puede reenviar con la misma ruta.
 
 **Regla de precio** (por línea, `privado.precio_para`):
 1. Precio de partida: el de `precios_lista` si la bodega tiene una lista **activa** y la
@@ -560,7 +639,7 @@ Los mensajes están en español y pueden cambiar; la app decide por el código, 
 - Errores: `P0002` pago inexistente o de un pedido que no puede ver; `42501` no es admin; `22023`
   nota nula o vacía; `P0006` ya anulado.
 
-**`enviar_comprobante_pago(p_pedido_id uuid, p_monto_centimos bigint, p_metodo metodo_pago, p_imagen_ruta text, p_numero_operacion text default null) returns uuid`** (migración 10)
+**`enviar_comprobante_pago(p_pedido_id uuid, p_monto_centimos bigint, p_metodo metodo_pago, p_imagen_ruta text, p_numero_operacion text default null) returns uuid`** (migración 11)
 - Quién: un cliente activo de la bodega del pedido. Nadie más (admin, vendedor y repartidor
   registran el pago con `registrar_pago`).
 - Antes hay que subir la foto al bucket `comprobantes`, a
@@ -570,9 +649,9 @@ Los mensajes están en español y pueden cambiar; la app decide por el código, 
   que no puede ver; `P0006` pedido cancelado, ya pagado (saldo 0) o con un comprobante en
   revisión; `22023` método nulo o `efectivo`, monto nulo, ≤ 0 o mayor al saldo, número de
   operación de más de 60 caracteres, o foto fuera de la carpeta de su bodega, que no existe en
-  el bucket o que ya se usó en otro comprobante ("Comprobante inválido").
+  el bucket o que ya se usó en otro comprobante o al crear un pedido ("Comprobante inválido").
 
-**`aprobar_comprobante_pago(p_comprobante_id uuid, p_monto_centimos bigint default null) returns uuid`** (migración 10)
+**`aprobar_comprobante_pago(p_comprobante_id uuid, p_monto_centimos bigint default null) returns uuid`** (migración 11)
 - Quién: admin o vendedor del distribuidor.
 - Registra el pago con `registrar_pago` (método y número de operación del comprobante como
   `referencia`, nota "Comprobante enviado por la bodega", `registrado_por` quien aprueba), baja
@@ -582,7 +661,7 @@ Los mensajes están en español y pueden cambiar; la app decide por el código, 
   ni vendedor (la bodega); `P0006` comprobante ya revisado o pedido cancelado; `22023` monto ≤ 0
   o mayor al saldo. Si falla, el comprobante sigue `pendiente`.
 
-**`rechazar_comprobante_pago(p_comprobante_id uuid, p_motivo text) returns void`** (migración 10)
+**`rechazar_comprobante_pago(p_comprobante_id uuid, p_motivo text) returns void`** (migración 11)
 - Quién: admin o vendedor del distribuidor. Deja el comprobante `rechazado` con el motivo (sin
   espacios sobrantes), que la bodega lee. No toca el pedido ni el saldo.
 - Errores: `P0002` comprobante inexistente o de otro distribuidor; `42501` lo ve pero no es admin
@@ -694,6 +773,9 @@ funciones de la sección 3 o mandan solo las columnas que cambian.
 | `Plan` | `planes` |
 | `Suscripcion` | `suscripciones` |
 | `PagoSuscripcion` | `pagos_suscripcion` |
+| `DireccionEntrega` | `direcciones_entrega` (migración 10) |
+| `Notificacion` | `notificaciones` (migración 10; `leida`: ya tiene `leidaEn`) |
+| `UsuarioNegocio` | una fila de `usuarios_de_mi_negocio` (migración 10) |
 
 Enums (`enums.dart`, con `@JsonValue` del valor de la BD): `EstadoPedido`, `RolMembresia`,
 `EstadoMembresia`, `EstadoDistribuidor`, `TipoMovimientoStock`, `DespachoPedido`,
@@ -922,28 +1004,29 @@ Estado de cada app:
     cada línea del pedido que siga disponible, acotada por el stock (descontando lo que el carrito
     ya reserva del mismo producto) y a los precios actuales. Las líneas que ya no existen o no
     tienen stock no entran, y la app dice cuántas se ajustaron y cuántas no están.
-- **`app_movil`: aviso de pago con comprobante ("Ya pagué", migración 10).**
+- **`app_movil`: aviso de pago con comprobante ("Ya pagué", migración 11).**
   - **Dónde.** En el detalle del pedido, la tarjeta "Aviso de pago" (`features/comprobantes`).
     Ofrece "Ya pagué" mientras el pedido tenga saldo, no esté `cancelado` y no tenga un
     comprobante `pendiente`; debajo lista los enviados (`comprobantes_pago` filtrando por
     `pedido_id`, del más reciente al más antiguo) con su estado: "En revisión", "Pago confirmado"
     o "Rechazado" con el `motivo_rechazo`. Un pedido pagado o cancelado y sin avisos no muestra la
     tarjeta. Se vuelve a leer con el pedido (al entrar y al deslizar hacia abajo); no hay
-    Realtime.
-  - **Cómo envía.** La bodega elige la foto (cámara o galería; la app la achica a 1600 px y solo
-    acepta JPG, PNG o WebP de hasta 5 MB), el monto (propone el saldo; mayor a 0 y hasta el
-    saldo), el método (`billetera_digital` o `transferencia`; propone el del pedido, nunca
-    `efectivo`) y, si quiere, el número de operación (hasta 60). Primero sube la foto al bucket
-    `comprobantes`, a `<distribuidor_id>/<cliente_id>/<uuid v4>.<ext>`, **sin `upsert`**, y después
-    llama `enviar_comprobante_pago` con esa ruta. Si el aviso falla, al reintentar reutiliza la
-    foto ya subida; si lo que falló fue la subida, sube de nuevo con otro nombre (una foto subida
-    no se reemplaza ni se borra, así que puede quedar alguna sin comprobante).
+    Realtime. El comprobante adjunto al pedir (carrito, migración 10) aparece aquí como un
+    aviso "En revisión" por el total: mientras no lo respondan no se ofrece "Ya pagué".
+  - **Cómo envía.** La bodega elige la foto con la misma hoja y el mismo selector del carrito
+    (`shared/elegir_imagen.dart`: cámara o galería, achicada a 1600 px; la app no acepta una de
+    más de 5 MB), el monto (propone el saldo; mayor a 0 y hasta el saldo), el método
+    (`billetera_digital` o `transferencia`; propone el del pedido, nunca `efectivo`) y, si
+    quiere, el número de operación (hasta 60). Primero sube la foto con el `ComprobantesRepositorio`
+    del carrito (bucket `comprobantes`, `<distribuidor_id>/<cliente_id>/<uuid v4>.<ext>`, **sin
+    `upsert`**) y después llama `enviar_comprobante_pago` con esa ruta. Si el aviso falla, al
+    reintentar reutiliza la foto ya subida; si lo que falló fue la subida, sube de nuevo con otro
+    nombre (una foto subida no se reemplaza ni se borra, así que puede quedar alguna sin
+    comprobante).
   - **Fallos.** `P0006` (pedido cancelado, ya pagado o con un comprobante en revisión): lo dice y
     vuelve a leer el pedido; `22023`: pide revisar el monto; `42501` y `P0002`: la cuenta no puede
     avisar pagos de ese pedido; cualquier otro (o la subida): pide revisar la conexión. El pago
     no se registra hasta que el distribuidor lo confirma.
-  - **iOS:** `Info.plist` declara `NSCameraUsageDescription` y `NSPhotoLibraryUsageDescription`
-    (los exige `image_picker`).
 - **`app_movil`: perfil y datos del negocio.**
   - **Cifras del perfil:** `pedidos` con `select('total_centimos')`, filtrando por
     `distribuidor_id`, `cliente_id`, `estado <> 'cancelado'` y `creado_en >=` el 1 de enero
@@ -976,8 +1059,33 @@ Estado de cada app:
     reinicia todo. Si la lectura falla se conserva el estado.
   - **Repartidor:** el perfil es reducido (su nombre, "Repartidor de {distribuidor}", cambiar de
     distribuidor si tiene varios y cerrar sesión); `/perfil/datos` lo redirige a su zona.
-  - "Direcciones de entrega", "Usuarios del negocio" y "Notificaciones" aparecen como
-    "Próximamente": la base aún no tiene esos datos.
+  - **Foto de perfil:** tocar la foto abre "Tomar foto", "Elegir de la galería" y, si ya hay
+    una, "Quitar foto". La app sube la imagen (reducida a 1600 px) a
+    `avatares/<perfil_id>/foto-<marca>.<ext>`, guarda la ruta en `perfiles.avatar_ruta` y borra la
+    anterior (si no puede borrarla, queda sin uso). Sin foto se ven las iniciales.
+  - **"Direcciones de entrega"** (`/perfil/direcciones`): muestra la del negocio (se edita en
+    "Datos del negocio") y las adicionales de `direcciones_entrega`, que la bodega agrega, edita
+    y borra (máximo 10). Editar o borrar la que el pedido en curso tenía elegida la actualiza o
+    la quita de ese pedido.
+  - **"Usuarios del negocio"** (`/perfil/usuarios`): solo lectura, con `usuarios_de_mi_negocio`.
+    Explica que a una persona nueva la invita el distribuidor.
+  - **"Notificaciones"** (`/notificaciones`, por encima de la barra): los 50 avisos más
+    recientes de `notificaciones`. Tocar uno lo marca como leído y abre su pedido; "Marcar
+    leídas" las marca todas. La campana del inicio muestra cuántas hay sin leer y se actualiza
+    sola con Realtime (`insert` en `notificaciones` con `perfil_id` = la persona). No hay push.
+- **Carrito: dirección y comprobante.**
+  - "Cambiar" (junto a la dirección) abre una hoja para elegir entre la dirección del negocio y
+    las adicionales; lo elegido viaja como `p_direccion_entrega_id` (nada si es la del negocio).
+    Con una dirección elegida se puede pedir con reparto aunque el negocio no tenga la suya.
+  - Al contado con Yape/Plin o transferencia (y total mayor a 0) aparece "Comprobante de pago":
+    sin adjuntarlo, "Confirmar pedido" está deshabilitado. La imagen se sube **antes** de
+    confirmar a `comprobantes/<distribuidor_id>/<bodega>/<uuid>.<ext>` y su ruta viaja como
+    `p_comprobante_ruta`. En efectivo y a crédito no se pide ni se envía (a crédito el pedido se
+    manda directo). Es la misma regla de `crear_pedido`: la app solo la adelanta.
+  - `P0007` quita el comprobante adjunto y `P0008` la dirección elegida, para que la persona los
+    vuelva a poner. Los dos forman parte de la huella del intento (cambian la clave de
+    idempotencia).
+  - El detalle del pedido muestra "Comprobante de pago: Enviado" si lo tiene.
 - **`user_metadata.distribuidor_activo` es la preferencia de la app móvil.** El panel debe usar
   su propia clave (por ejemplo `distribuidor_activo_panel`): una persona puede ser `admin` en un
   distribuidor y `cliente` en otro, y cada app elige entre membresías distintas.
@@ -990,8 +1098,9 @@ Estado de cada app:
   **`user_metadata.distribuidor_activo_panel`**. La sección Configuración es solo del `admin`.
   Si el distribuidor está `suspendido` o `cancelado`, el panel sigue abierto y muestra un aviso
   fijo (la BD ya rechaza los pedidos nuevos con `P0003`).
-- **`panel_web`: revisión de comprobantes de pago (migración 10), en la sección Pedidos.**
-  Admin y vendedor.
+- **`panel_web`: revisión de comprobantes de pago (migración 11), en la sección Pedidos.**
+  Admin y vendedor. Incluye el comprobante adjunto al pedir (`pedidos.comprobante_ruta`,
+  migración 10), que llega como un comprobante más.
   - **Qué lee.** Los que esperan revisión: `comprobantes_pago` con
     `select('*, pedido:pedidos!inner(numero, estado, saldo_pendiente_centimos)')` filtrando por
     `distribuidor_id` y `estado = 'pendiente'`, del más antiguo al más nuevo (tope 200). Con eso
@@ -1006,9 +1115,10 @@ Estado de cada app:
     el motivo (obligatorio). De un pedido cancelado o ya pagado solo se ofrece rechazar. `P0006`
     se avisa como "ya fue revisado" y `22023` como monto mayor al saldo; en los dos casos se
     vuelve a leer.
-  - **En vivo.** El mismo canal de Realtime de los pedidos escucha `insert` y `update` de
+  - **En vivo.** Un canal de Realtime aparte del de los pedidos escucha `insert` y `update` de
     `comprobantes_pago` filtrando por `distribuidor_id`: un comprobante que llega o que revisa
-    otra persona aparece sin actualizar.
+    otra persona aparece sin actualizar. Va aparte para que un fallo ahí no corte los pedidos en
+    vivo.
 
 ---
 
@@ -1070,11 +1180,25 @@ Termina con `TODO OK`. En CI corre en el job `sql` de `.github/workflows/ci.yml`
 | `07_registro_test.sql` | `consultar_invitacion` (datos, casos nulos, freno por dirección, orden de cabeceras y `x-forwarded-for` falsificado, cabecera ausente, limpieza de intentos viejos), `completar_datos_negocio` |
 | `08_categorias_test.sql` | `categorias.imagen_url`: el admin la pone, la cambia y la quita; la bodega la lee; vendedor, cliente y admin de otro distribuidor no la escriben |
 | `09_solo_contado_test.sql` | `productos.acepta_credito`: por defecto `true`, solo el admin lo cambia, la bodega lo lee; `crear_pedido` rechaza a crédito (`P0004`, nombrando el producto) sin dejar pedido ni reserva, y al contado pide normal |
-| `10_comprobantes_test.sql` | Bucket `comprobantes` (privado; quién sube y quién lee; nadie reemplaza ni borra); `enviar_comprobante_pago` (solo la bodega del pedido, validaciones, uno en revisión por pedido, foto propia y sin reusar); lectura por rol; `aprobar_comprobante_pago` (registra el pago, monto corregido, pedido cancelado o saldo insuficiente) y `rechazar_comprobante_pago` (motivo); pago anulado; crédito en partes; bodega inactiva; Realtime y permisos |
+| `10_app_cliente_test.sql` | Foto de perfil (ruta propia, Storage `avatares`), `direcciones_entrega` (aislamiento, columnas, tope), Storage `comprobantes`, `crear_pedido` con comprobante (`P0007`) y dirección (`P0008`), notificaciones (quién las recibe, lectura, marcado) y `usuarios_de_mi_negocio` |
+| `11_comprobantes_test.sql` | Bucket `comprobantes` (privado; quién sube y quién lee; nadie reemplaza ni borra); `enviar_comprobante_pago` (solo la bodega del pedido, validaciones, uno en revisión por pedido, foto propia y sin reusar); lectura por rol; `aprobar_comprobante_pago` (registra el pago, monto corregido, pedido cancelado o saldo insuficiente) y `rechazar_comprobante_pago` (motivo); pago anulado; crédito en partes; bodega inactiva; Realtime y permisos; comprobante adjunto al pedir (nace pendiente por el total, no se duplica al repetir la clave, se aprueba como los demás, en efectivo no entra y su foto no sirve para otro aviso) |
 
 ---
 
 ## 9. Pendientes
+
+- [ ] **Panel web (Jair103):** mostrar las `direcciones_entrega` de una bodega. La base ya lo
+      permite a admin y vendedor. (El comprobante de un pedido ya se revisa en el panel desde la
+      migración 11.)
+- [ ] Validación sobre Supabase real de la migración 11: que `enviar_comprobante_pago` y el
+      trigger `pedidos_comprobante_al_pedir` funcionen con el `storage.objects` real, y Realtime
+      sobre `comprobantes_pago`.
+- [ ] Notificaciones push (FCM): hoy los avisos son solo dentro de la app. Falta inicializar
+      Firebase (archivos de configuración que no van al repo), registrar el token con
+      `registrar_dispositivo` y una Edge Function que envíe el push al insertarse la notificación.
+- [ ] Validación sobre Supabase real de la migración 10: políticas de `storage.objects` de los
+      buckets `avatares` y `comprobantes`, que `crear_pedido` lea `storage.objects`, y Realtime
+      sobre `notificaciones`. En local se probaron contra el esquema `storage` simulado.
 
 - [ ] Proveedor de SMS para el login por celular (decisión de Hz3r y Jair103; tiene costo por
       mensaje). No cambia el esquema.

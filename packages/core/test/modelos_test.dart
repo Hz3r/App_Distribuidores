@@ -642,4 +642,94 @@ void main() {
       expect(pago.periodoFin, DateTime(2026, 12, 21));
     });
   });
+
+  group('App del cliente (migración 10)', () {
+    test('Perfil lee la ruta de su foto', () {
+      final perfil = Perfil.fromJson(<String, dynamic>{
+        'id': 'u1',
+        'nombre': 'Rosa',
+        'telefono': null,
+        'es_super_admin': false,
+        'avatar_ruta': 'u1/foto-1.jpg',
+        'creado_en': '2026-11-22T18:00:00Z',
+      });
+
+      expect(perfil.avatarRuta, 'u1/foto-1.jpg');
+    });
+
+    test('DireccionEntrega lee una fila de direcciones_entrega', () {
+      final direccion = DireccionEntrega.fromJson(<String, dynamic>{
+        'id': 'dir1',
+        'distribuidor_id': 'd1',
+        'cliente_negocio_id': 'b1',
+        'etiqueta': 'Almacén',
+        'direccion': 'Jr. Unión 456, Comas',
+        'referencia': null,
+        'creado_en': '2026-12-03T15:00:00Z',
+        'actualizado_en': '2026-12-03T15:00:00Z',
+      });
+
+      expect(direccion.etiqueta, 'Almacén');
+      expect(direccion.clienteNegocioId, 'b1');
+      expect(direccion.referencia, isNull);
+    });
+
+    test('Notificacion sin leer y leída', () {
+      final fila = <String, dynamic>{
+        'id': 'n1',
+        'distribuidor_id': 'd1',
+        'perfil_id': 'u1',
+        'pedido_id': 'p1',
+        'titulo': 'Pedido #7 confirmado',
+        'cuerpo': 'Tu distribuidor confirmó tu pedido.',
+        'leida_en': null,
+        'creado_en': '2026-12-03T15:00:00Z',
+      };
+      final nueva = Notificacion.fromJson(fila);
+      final leida = Notificacion.fromJson({
+        ...fila,
+        'leida_en': '2026-12-03T16:00:00Z',
+      });
+
+      expect(nueva.leida, isFalse);
+      expect(nueva.pedidoId, 'p1');
+      expect(leida.leida, isTrue);
+    });
+
+    test('UsuarioNegocio lee una fila de usuarios_de_mi_negocio', () {
+      final usuario = UsuarioNegocio.fromJson(<String, dynamic>{
+        'perfil_id': 'u2',
+        'nombre': 'José Ramírez',
+        'telefono': '51987654321',
+        'avatar_ruta': null,
+        'estado': 'suspendida',
+        'desde': '2026-11-25T10:00:00Z',
+      });
+
+      expect(usuario.estado, EstadoMembresia.suspendida);
+      expect(usuario.desde, DateTime.utc(2026, 11, 25, 10));
+      expect(usuario.avatarRuta, isNull);
+    });
+
+    test('Pedido lee la ruta de su comprobante', () {
+      final pedido = Pedido.fromJson(<String, dynamic>{
+        'id': 'p1',
+        'distribuidor_id': 'd1',
+        'numero': 7,
+        'cliente_id': 'b1',
+        'estado': 'recibido',
+        'despacho': 'recojo',
+        'total_centimos': 4200,
+        'condicion_pago': 'contado',
+        'metodo_pago': 'billetera_digital',
+        'estado_pago': 'pendiente',
+        'saldo_pendiente_centimos': 4200,
+        'clave_idempotencia': 'k1',
+        'comprobante_ruta': 'd1/b1/pago-1.jpg',
+        'creado_en': '2026-12-03T15:00:00Z',
+      });
+
+      expect(pedido.comprobanteRuta, 'd1/b1/pago-1.jpg');
+    });
+  });
 }

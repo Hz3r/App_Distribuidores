@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:app_movil/src/config/rutas.dart';
-import 'package:app_movil/src/features/comprobantes/domain/foto_comprobante.dart';
+import 'package:app_movil/src/features/comprobantes/domain/aviso_pago.dart';
 import 'package:app_movil/src/features/comprobantes/presentation/enviar_comprobante_screen.dart';
 import 'package:app_movil/src/features/comprobantes/presentation/seccion_aviso_pago.dart';
+import 'package:app_movil/src/shared/elegir_imagen.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,30 +34,40 @@ void main() {
   Future<
     ({
       PedidosRepositorioFijo pedidos,
-      ComprobantesRepositorioFijo comprobantes,
-      SelectorFotoFijo selector,
+      AvisosPagoRepositorioFijo avisos,
+      ComprobantesRepositorioFijo fotos,
+      ElegirImagenFijo elegir,
     })
   >
   montar(
     WidgetTester tester, {
     Pedido? pedido,
-    ComprobantesRepositorioFijo? comprobantes,
-    SelectorFotoFijo? selector,
+    AvisosPagoRepositorioFijo? avisos,
+    ComprobantesRepositorioFijo? fotos,
+    ElegirImagen? elegirImagen,
     double ancho = 390,
   }) async {
     final pedidos = PedidosRepositorioFijo(pedido: pedido ?? pedidoPorPagar());
-    final avisos = comprobantes ?? ComprobantesRepositorioFijo();
-    final fotos = selector ?? SelectorFotoFijo(foto: fotoDePrueba());
+    final losAvisos = avisos ?? AvisosPagoRepositorioFijo();
+    // La subida de la foto y el selector son los mismos del carrito.
+    final lasFotos = fotos ?? ComprobantesRepositorioFijo();
+    final elegir = ElegirImagenFijo()..imagen = imagenDePrueba();
     await montarCliente(
       tester,
       repositorio: CatalogoRepositorioFijo(catalogoDePrueba()),
       pedidosCreados: pedidos,
-      comprobantes: avisos,
-      selectorFoto: fotos,
+      avisosPago: losAvisos,
+      comprobantes: lasFotos,
+      elegirImagen: elegirImagen ?? elegir.call,
       ubicacion: AppRutas.detallePedido('ped-1'),
       ancho: ancho,
     );
-    return (pedidos: pedidos, comprobantes: avisos, selector: fotos);
+    return (
+      pedidos: pedidos,
+      avisos: losAvisos,
+      fotos: lasFotos,
+      elegir: elegir,
+    );
   }
 
   /// Lleva a la vista algo del detalle o del formulario y lo toca.
@@ -99,12 +111,12 @@ void main() {
 
   group('en el detalle del pedido', () {
     testWidgets('con saldo por pagar ofrece "Ya pagué"', (tester) async {
-      final (:comprobantes, pedidos: _, selector: _) = await montar(tester);
+      final m = await montar(tester);
       await verSeccion(tester);
 
       expect(find.widgetWithText(OutlinedButton, 'Ya pagué'), findsOneWidget);
       expect(find.textContaining('¿Ya pagaste por Yape, Plin'), findsOneWidget);
-      expect(comprobantes.lecturas, ['ped-1']);
+      expect(m.avisos.lecturas, ['ped-1']);
     });
 
     testWidgets('pagado o cancelado, y sin avisos, no muestra la tarjeta', (
@@ -133,7 +145,7 @@ void main() {
     ) async {
       await montar(
         tester,
-        comprobantes: ComprobantesRepositorioFijo(
+        avisos: AvisosPagoRepositorioFijo(
           enviados: [comprobanteDePrueba('cp-1', operacion: '00123')],
         ),
       );
@@ -154,7 +166,7 @@ void main() {
       await montar(
         tester,
         pedido: pedidoPorPagar(saldo: 5290),
-        comprobantes: ComprobantesRepositorioFijo(
+        avisos: AvisosPagoRepositorioFijo(
           enviados: [
             comprobanteDePrueba(
               'cp-2',
@@ -185,8 +197,8 @@ void main() {
     testWidgets('si no se pueden leer los avisos, lo dice y deja reintentar', (
       tester,
     ) async {
-      final avisos = ComprobantesRepositorioFijo()..errorLeer = Exception('x');
-      await montar(tester, comprobantes: avisos);
+      final avisos = AvisosPagoRepositorioFijo()..errorLeer = Exception('x');
+      await montar(tester, avisos: avisos);
       await verSeccion(tester);
 
       expect(
@@ -204,10 +216,10 @@ void main() {
     testWidgets('al deslizar para actualizar se vuelven a leer los avisos', (
       tester,
     ) async {
-      final avisos = ComprobantesRepositorioFijo(
+      final avisos = AvisosPagoRepositorioFijo(
         enviados: [comprobanteDePrueba('cp-1')],
       );
-      await montar(tester, comprobantes: avisos);
+      await montar(tester, avisos: avisos);
 
       // El distribuidor lo confirmó mientras tanto.
       avisos.enviados = [
@@ -259,7 +271,7 @@ void main() {
     testWidgets('exige la foto y un monto que no pase del saldo', (
       tester,
     ) async {
-      final (:comprobantes, pedidos: _, selector: _) = await montar(tester);
+      final m = await montar(tester);
       await abrirYaPague(tester);
 
       await tocar(tester, find.text('Enviar comprobante'));
@@ -272,36 +284,37 @@ void main() {
       await tester.enterText(campo('Monto que pagaste (S/)'), '200');
       await tocar(tester, find.text('Enviar comprobante'));
       expect(find.text('Lo que falta pagar es S/ 152.90.'), findsOneWidget);
-      expect(comprobantes.llamadasSubir, isEmpty);
-      expect(comprobantes.llamadasEnviar, isEmpty);
+      expect(m.fotos.subidas, isEmpty);
+      expect(m.avisos.llamadasEnviar, isEmpty);
     });
 
     testWidgets('sube la foto a la carpeta de la bodega, avisa el pago y '
         'vuelve al pedido con el aviso en revisión', (tester) async {
-      final (:comprobantes, :selector, pedidos: _) = await montar(tester);
+      final m = await montar(tester);
       await abrirYaPague(tester);
 
-      await elegirFoto(tester, origen: 'Tomar una foto');
+      await elegirFoto(tester, origen: 'Tomar foto');
       await tester.enterText(campo('Monto que pagaste (S/)'), '100');
       await tocar(tester, find.widgetWithText(ChoiceChip, 'Transferencia'));
       await tester.enterText(campo('N.º de operación (opcional)'), '00123');
       await tocar(tester, find.text('Enviar comprobante'));
 
-      expect(selector.origenes, [OrigenFoto.camara]);
-      final subida = comprobantes.llamadasSubir.single;
-      expect(subida.distribuidorId, 'd1');
-      expect(subida.clienteId, 'cn-d1');
-      expect(subida.extension, 'png');
-      expect(
-        subida.nombre,
-        matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-')),
-      );
-      expect(comprobantes.llamadasEnviar, [
+      expect(m.elegir.origenes, [OrigenImagen.camara]);
+      expect(m.fotos.subidas, [
+        (
+          distribuidorId: 'd1',
+          clienteId: 'cn-d1',
+          bytes: pngDePrueba.length,
+          extension: 'png',
+          tipoMime: 'image/png',
+        ),
+      ]);
+      expect(m.avisos.llamadasEnviar, [
         (
           pedidoId: 'ped-1',
           montoCentimos: 10000,
           metodo: MetodoPago.transferencia,
-          imagenRuta: 'd1/cn-d1/${subida.nombre}.png',
+          imagenRuta: m.fotos.ruta,
           numeroOperacion: '00123',
         ),
       ]);
@@ -316,9 +329,9 @@ void main() {
     });
 
     testWidgets('mientras envía no deja enviar dos veces', (tester) async {
-      final avisos = ComprobantesRepositorioFijo()
+      final avisos = AvisosPagoRepositorioFijo()
         ..respuestaEnviar = Completer<void>();
-      await montar(tester, comprobantes: avisos);
+      await montar(tester, avisos: avisos);
       await abrirYaPague(tester);
       await elegirFoto(tester);
 
@@ -339,18 +352,15 @@ void main() {
 
     testWidgets('si el pedido ya no admite el aviso, lo explica, relee el '
         'pedido y al reintentar no sube la foto otra vez', (tester) async {
-      final avisos = ComprobantesRepositorioFijo()
+      final avisos = AvisosPagoRepositorioFijo()
         ..errorEnviar = const PostgrestException(
           message: 'El pedido ya tiene un comprobante en revisión',
           code: 'P0006',
         );
-      final (:pedidos, comprobantes: _, selector: _) = await montar(
-        tester,
-        comprobantes: avisos,
-      );
+      final m = await montar(tester, avisos: avisos);
       await abrirYaPague(tester);
       await elegirFoto(tester);
-      final lecturasAntes = pedidos.llamadasPorId.length;
+      final lecturasAntes = m.pedidos.llamadasPorId.length;
 
       await tocar(tester, find.text('Enviar comprobante'));
 
@@ -363,7 +373,7 @@ void main() {
       avisos.errorEnviar = null;
       await tocar(tester, find.text('Enviar comprobante'));
 
-      expect(avisos.llamadasSubir, hasLength(1));
+      expect(m.fotos.subidas, hasLength(1));
       expect(avisos.llamadasEnviar, hasLength(2));
       expect(
         avisos.llamadasEnviar.last.imagenRuta,
@@ -371,14 +381,14 @@ void main() {
       );
       expect(find.byType(EnviarComprobanteScreen), findsNothing);
       // De vuelta en el detalle, el pedido se leyó otra vez: había cambiado.
-      expect(pedidos.llamadasPorId.length, greaterThan(lecturasAntes));
+      expect(m.pedidos.llamadasPorId.length, greaterThan(lecturasAntes));
       await dejarPasarAviso(tester);
     });
 
     testWidgets('si la foto no sube, pide revisar la conexión y no avisa el '
         'pago', (tester) async {
-      final avisos = ComprobantesRepositorioFijo()..errorSubir = Exception('x');
-      await montar(tester, comprobantes: avisos);
+      final fotos = ComprobantesRepositorioFijo()..error = Exception('x');
+      final m = await montar(tester, fotos: fotos);
       await abrirYaPague(tester);
       await elegirFoto(tester);
 
@@ -388,43 +398,56 @@ void main() {
         find.textContaining('No pudimos enviar el comprobante'),
         findsOneWidget,
       );
-      expect(avisos.llamadasEnviar, isEmpty);
+      expect(m.avisos.llamadasEnviar, isEmpty);
 
-      // Al reintentar sube de nuevo, con otro nombre.
-      avisos.errorSubir = null;
+      // Al reintentar sube la foto de nuevo.
+      fotos.error = null;
       await tocar(tester, find.text('Enviar comprobante'));
 
-      expect(avisos.llamadasSubir, hasLength(2));
-      expect(
-        avisos.llamadasSubir.last.nombre,
-        isNot(avisos.llamadasSubir.first.nombre),
-      );
-      expect(avisos.llamadasEnviar, hasLength(1));
+      expect(fotos.subidas, hasLength(2));
+      expect(m.avisos.llamadasEnviar, hasLength(1));
       await dejarPasarAviso(tester);
     });
 
-    testWidgets(
-      'una foto que no sirve se explica; sin elegir, no cambia nada',
-      (tester) async {
-        final selector = SelectorFotoFijo()
-          ..error = const FotoNoValida('Elige una foto en formato JPG o PNG.');
-        await montar(tester, selector: selector);
-        await abrirYaPague(tester);
+    testWidgets('una foto que no sirve o que no se pudo abrir se explica; sin '
+        'elegir, no cambia nada', (tester) async {
+      // Lo que devuelve el selector en cada intento.
+      Future<ImagenElegida?> Function() respuesta = () async => (
+        bytes: Uint8List(maxBytesFoto + 1),
+        extension: 'jpg',
+        tipoMime: 'image/jpeg',
+      );
+      var veces = 0;
+      await montar(
+        tester,
+        elegirImagen: (_) {
+          veces++;
+          return respuesta();
+        },
+      );
+      await abrirYaPague(tester);
 
-        await elegirFoto(tester);
-        expect(
-          find.text('Elige una foto en formato JPG o PNG.'),
-          findsOneWidget,
-        );
-        expect(find.text('Cambiar foto'), findsNothing);
+      await elegirFoto(tester);
+      expect(
+        find.text('La foto pesa demasiado. Elige otra o tómala de nuevo.'),
+        findsOneWidget,
+      );
+      expect(find.text('Cambiar foto'), findsNothing);
 
-        // Abre la galería y vuelve sin elegir.
-        selector.error = null;
-        await elegirFoto(tester);
-        expect(find.text('Agregar foto'), findsOneWidget);
-        expect(selector.origenes, hasLength(2));
-      },
-    );
+      // Sin permiso para la cámara o la galería.
+      respuesta = () async => throw Exception('sin permiso');
+      await elegirFoto(tester);
+      expect(
+        find.textContaining('No pudimos abrir la cámara ni la galería'),
+        findsOneWidget,
+      );
+
+      // Abre la galería y vuelve sin elegir.
+      respuesta = () async => null;
+      await elegirFoto(tester);
+      expect(find.text('Agregar foto'), findsOneWidget);
+      expect(veces, 3);
+    });
 
     testWidgets('en un teléfono angosto todo entra en la pantalla', (
       tester,

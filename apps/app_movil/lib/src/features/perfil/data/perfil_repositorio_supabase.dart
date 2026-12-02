@@ -1,7 +1,11 @@
+import 'dart:developer' as developer;
+import 'dart:typed_data';
+
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/widgets/avatar_persona.dart' show bucketAvatares;
 import '../domain/perfil_repositorio.dart';
 
 /// [PerfilRepositorio] sobre Supabase. La RLS ya limita a la bodega a sus
@@ -71,6 +75,66 @@ class PerfilRepositorioSupabase implements PerfilRepositorio {
   }
 
   @override
+  Future<String> cambiarFoto({
+    required Uint8List bytes,
+    required String extension,
+    required String tipoMime,
+    String? rutaAnterior,
+  }) async {
+    final usuario = _usuarioId();
+    // Un nombre nuevo cada vez: la URL cambia y nadie ve la foto vieja en
+    // caché.
+    final ruta = rutaAvatar(
+      perfilId: usuario,
+      marca: DateTime.now().toUtc().millisecondsSinceEpoch,
+      extension: extension,
+    );
+    await _cliente.storage
+        .from(bucketAvatares)
+        .uploadBinary(
+          ruta,
+          bytes,
+          fileOptions: FileOptions(contentType: tipoMime),
+        );
+    await _guardarRutaFoto(usuario, ruta);
+    await _borrarFoto(rutaAnterior);
+    return ruta;
+  }
+
+  @override
+  Future<void> quitarFoto({String? rutaAnterior}) async {
+    await _guardarRutaFoto(_usuarioId(), null);
+    await _borrarFoto(rutaAnterior);
+  }
+
+  Future<void> _guardarRutaFoto(String usuario, String? ruta) async {
+    final filas = await _cliente
+        .from('perfiles')
+        .update({'avatar_ruta': ruta})
+        .eq('id', usuario)
+        .select('id');
+    if (filas.isEmpty) {
+      throw StateError('La base no cambió la foto del perfil.');
+    }
+  }
+
+  /// La foto anterior ya no se usa. Si no se puede borrar, queda huérfana en
+  /// la carpeta de la persona: no afecta a nadie.
+  Future<void> _borrarFoto(String? ruta) async {
+    if (ruta == null) return;
+    try {
+      await _cliente.storage.from(bucketAvatares).remove([ruta]);
+    } catch (e, st) {
+      developer.log(
+        'No se pudo borrar la foto de perfil anterior.',
+        name: 'perfil',
+        error: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  @override
   Future<void> completarDatos({
     required String distribuidorId,
     String? documento,
@@ -113,3 +177,12 @@ Map<String, dynamic> parametrosCompletarDatosNegocio({
   'p_referencia': ?referencia,
   'p_telefono': ?telefono,
 };
+
+/// Ruta de una foto de perfil: `<perfil>/foto-<marca>.<extension>`. La base
+/// solo acepta rutas dentro de la carpeta de la propia persona.
+@visibleForTesting
+String rutaAvatar({
+  required String perfilId,
+  required int marca,
+  required String extension,
+}) => '$perfilId/foto-$marca.$extension';

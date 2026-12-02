@@ -1,4 +1,8 @@
--- Comprobantes de pago.
+-- Migración 11: revisión de los comprobantes de pago.
+-- Sigue a 20261203100000_app_cliente_comprobante_direcciones_avisos.sql (la
+-- 10), que ya creó el bucket privado comprobantes con sus políticas y
+-- pedidos.comprobante_ruta: aquí no se repiten.
+--
 -- La bodega avisa que ya pagó un pedido por Yape/Plin o transferencia: sube la
 -- foto del comprobante, dice cuánto pagó y con qué. El distribuidor lo revisa
 -- en el panel: si lo aprueba, se registra el pago (registrar_pago) y baja el
@@ -9,8 +13,13 @@
 -- tenga saldo y no esté cancelado (al contado o a crédito). Solo puede haber
 -- uno en revisión por pedido.
 --
--- Orden: tipos, tabla, índices, triggers, permisos, políticas, storage,
--- funciones públicas, realtime.
+-- El comprobante que la bodega adjunta al pedir (pedidos.comprobante_ruta,
+-- migración 10) entra a la misma revisión: al crearse el pedido nace su
+-- comprobante pendiente por el total. Así el distribuidor lo ve en el panel
+-- con los demás y, al aprobarlo, queda registrado el pago.
+--
+-- Orden: tipos, tabla, índices, triggers, permisos, políticas, funciones
+-- públicas, comprobante adjunto al pedir, realtime.
 
 -- ---------------------------------------------------------------------------
 -- Tipos
@@ -36,7 +45,7 @@ create table public.comprobantes_pago (
   monto_centimos bigint not null check (monto_centimos > 0),
   metodo public.metodo_pago not null check (metodo <> 'efectivo'),
   numero_operacion text check (char_length(numero_operacion) between 1 and 60),
-  -- Ruta de la foto en el bucket privado comprobantes:
+  -- Ruta de la foto en el bucket privado comprobantes (migración 10):
   -- <distribuidor_id>/<cliente_id>/<archivo>. Una foto sirve una sola vez.
   imagen_ruta text not null unique,
   estado public.estado_comprobante not null default 'pendiente',
@@ -116,36 +125,6 @@ create policy comprobantes_pago_select on public.comprobantes_pago
   );
 
 -- ---------------------------------------------------------------------------
--- Storage: bucket comprobantes, privado (se lee con URL firmada), con rutas
--- <distribuidor_id>/<cliente_id>/<archivo>. La bodega sube a su carpeta y la
--- lee; el admin y el vendedor del distribuidor leen las de sus bodegas. Nadie
--- cambia ni borra una foto ya subida. Solo imágenes jpeg, png o webp de hasta
--- 5 MB.
--- ---------------------------------------------------------------------------
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('comprobantes', 'comprobantes', false, 5242880, '{image/jpeg,image/png,image/webp}');
-
-create policy comprobantes_select on storage.objects
-  for select to authenticated
-  using (
-    bucket_id = 'comprobantes'
-    and (
-      (select privado.tiene_rol(privado.uuid_o_nulo((storage.foldername(name))[1]),
-                                '{admin,vendedor}'))
-      or (select privado.mi_cliente_en(privado.uuid_o_nulo((storage.foldername(name))[1])))
-         = privado.uuid_o_nulo((storage.foldername(name))[2])
-    )
-  );
-
-create policy comprobantes_insert on storage.objects
-  for insert to authenticated
-  with check (
-    bucket_id = 'comprobantes'
-    and (select privado.mi_cliente_en(privado.uuid_o_nulo((storage.foldername(name))[1])))
-        = privado.uuid_o_nulo((storage.foldername(name))[2])
-  );
-
--- ---------------------------------------------------------------------------
 -- Funciones públicas
 -- ---------------------------------------------------------------------------
 
@@ -162,7 +141,8 @@ create policy comprobantes_insert on storage.objects
 -- cancelado, ya pagado o con un comprobante en revisión;
 -- 22023 método nulo o efectivo, monto nulo, menor o igual a cero o mayor al
 -- saldo, número de operación de más de 60 caracteres, o foto que no está en
--- la carpeta de su bodega, no existe o ya se usó.
+-- la carpeta de su bodega, no existe o ya se usó (en otro comprobante o al
+-- crear un pedido).
 create function public.enviar_comprobante_pago(
   p_pedido_id uuid,
   p_monto_centimos bigint,
@@ -248,7 +228,9 @@ begin
        select 1 from storage.objects o
        where o.bucket_id = 'comprobantes' and o.name = p_imagen_ruta)
      or exists (
-       select 1 from public.comprobantes_pago c where c.imagen_ruta = p_imagen_ruta) then
+       select 1 from public.comprobantes_pago c where c.imagen_ruta = p_imagen_ruta)
+     or exists (
+       select 1 from public.pedidos p where p.comprobante_ruta = p_imagen_ruta) then
     raise exception 'Comprobante inválido' using errcode = '22023';
   end if;
 
@@ -418,6 +400,45 @@ end $$;
 revoke execute on function public.rechazar_comprobante_pago(uuid, text) from public, anon;
 
 grant execute on function public.rechazar_comprobante_pago(uuid, text) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Comprobante adjunto al pedir
+-- crear_pedido (migración 10) guarda en pedidos.comprobante_ruta la foto que
+-- la bodega adjuntó; ya validó que está en su carpeta y que ningún otro
+-- pedido la usa. Este trigger la pone en revisión: un comprobante pendiente
+-- por el total del pedido, con su método de pago.
+--
+-- No debe hacer fallar la creación del pedido, así que solo actúa cuando el
+-- comprobante es válido para la tabla: método billetera digital o
+-- transferencia (en efectivo no hay nada que revisar), total mayor a 0 y foto
+-- sin usar en otro comprobante.
+-- ---------------------------------------------------------------------------
+create function privado.tg_comprobante_al_pedir() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.comprobante_ruta is not null
+     and new.metodo_pago in ('billetera_digital', 'transferencia')
+     and new.saldo_pendiente_centimos > 0
+     and not exists (
+       select 1 from public.comprobantes_pago c
+       where c.imagen_ruta = new.comprobante_ruta) then
+    insert into public.comprobantes_pago
+      (distribuidor_id, pedido_id, cliente_id, monto_centimos, metodo, imagen_ruta,
+       enviado_por)
+    values
+      (new.distribuidor_id, new.id, new.cliente_id, new.saldo_pendiente_centimos,
+       new.metodo_pago, new.comprobante_ruta, new.creado_por);
+  end if;
+  return null;
+end $$;
+
+revoke execute on function privado.tg_comprobante_al_pedir() from public, anon, authenticated;
+
+create trigger pedidos_comprobante_al_pedir after insert on public.pedidos
+  for each row execute function privado.tg_comprobante_al_pedir();
 
 -- ---------------------------------------------------------------------------
 -- Realtime: el panel se entera de un comprobante nuevo y la bodega de la

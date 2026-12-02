@@ -4,12 +4,14 @@ import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/elegir_imagen.dart';
 import '../../../shared/tema_app.dart';
 import '../../../shared/widgets/campo_etiquetado.dart';
-import '../../pedidos/domain/clave_idempotencia.dart';
+import '../../../shared/widgets/hoja_origen_imagen.dart';
+import '../../carrito/presentation/carrito_providers.dart'
+    show comprobantesRepositorioProvider;
 import '../../pedidos/presentation/pedidos_providers.dart';
 import '../domain/aviso_pago.dart';
-import '../domain/foto_comprobante.dart';
 import 'comprobantes_providers.dart';
 
 /// "Ya pagué": la bodega avisa que pagó [pedido] por Yape, Plin o
@@ -33,7 +35,7 @@ class _EnviarComprobanteScreenState
   final _operacion = TextEditingController();
   late MetodoPago _metodo;
 
-  FotoComprobante? _foto;
+  ImagenElegida? _foto;
 
   /// Ruta de [_foto] en el bucket, una vez subida: si después falla el
   /// aviso, al reintentar no se vuelve a subir.
@@ -61,40 +63,23 @@ class _EnviarComprobanteScreenState
 
   Future<void> _elegirFoto() async {
     if (_eligiendo || _enviando) return;
-    final origen = await showModalBottomSheet<OrigenFoto>(
-      context: context,
-      showDragHandle: true,
-      builder: (contexto) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Tomar una foto'),
-              onTap: () => Navigator.of(contexto).pop(OrigenFoto.camara),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Elegir de la galería'),
-              onTap: () => Navigator.of(contexto).pop(OrigenFoto.galeria),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-    if (origen == null || !mounted) return;
+    // La misma hoja y el mismo selector que el comprobante del carrito.
+    final eleccion = await mostrarHojaOrigenImagen(context);
+    if (eleccion is! ElegirDesde || !mounted) return;
     setState(() => _eligiendo = true);
     try {
-      final foto = await ref.read(selectorFotoProvider).elegir(origen);
+      final foto = await ref.read(elegirImagenProvider)(eleccion.origen);
       if (!mounted || foto == null) return;
+      final problema = errorDeFoto(foto.bytes.length);
+      if (problema != null) {
+        setState(() => _errorFoto = problema);
+        return;
+      }
       setState(() {
         _foto = foto;
         _rutaSubida = null;
         _errorFoto = null;
       });
-    } on FotoNoValida catch (e) {
-      if (mounted) setState(() => _errorFoto = e.mensaje);
     } catch (e, st) {
       developer.log(
         'No se pudo elegir la foto del comprobante.',
@@ -124,20 +109,23 @@ class _EnviarComprobanteScreenState
     }
     if (!datosValidos) return;
     final pedido = widget.pedido;
-    final repositorio = ref.read(comprobantesRepositorioProvider);
+    // La foto se sube con el repositorio del carrito (mismo bucket y misma
+    // carpeta de la bodega); cada subida lleva un nombre nuevo.
+    final fotos = ref.read(comprobantesRepositorioProvider);
+    final avisos = ref.read(avisosPagoRepositorioProvider);
     setState(() {
       _enviando = true;
       _error = null;
     });
     try {
-      final ruta = _rutaSubida ??= await repositorio.subirFoto(
+      final ruta = _rutaSubida ??= await fotos.subir(
         distribuidorId: pedido.distribuidorId,
         clienteId: pedido.clienteId,
-        // Un nombre nuevo en cada subida: una foto ya subida no se reemplaza.
-        nombre: nuevaClaveIdempotencia(),
-        foto: foto,
+        bytes: foto.bytes,
+        extension: foto.extension,
+        tipoMime: foto.tipoMime,
       );
-      await repositorio.enviar(
+      await avisos.enviar(
         pedidoId: pedido.id,
         montoCentimos: montoEnCentimos(_monto.text)!,
         metodo: _metodo,
@@ -298,7 +286,7 @@ class _CampoFoto extends StatelessWidget {
     required this.alElegir,
   });
 
-  final FotoComprobante? foto;
+  final ImagenElegida? foto;
   final bool ocupado;
   final String? error;
   final VoidCallback alElegir;

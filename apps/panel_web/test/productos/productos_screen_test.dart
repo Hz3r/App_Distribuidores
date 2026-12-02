@@ -290,4 +290,83 @@ void main() {
     expect(find.byType(Switch), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('en celular el formulario apila sus campos: la presentación se '
+      'lee entera y su interruptor no se sale', (tester) async {
+    await montarSeccion(
+      tester,
+      const ProductosScreen(),
+      catalogo: catalogoDemo(),
+      tamano: const Size(390, 844),
+    );
+
+    // En celular la tarjeta entera abre el formulario.
+    await tester.tap(find.text('Cerveza Lager'));
+    await tester.pumpAndSettle();
+    expect(find.text('Editar producto'), findsOneWidget);
+    // Nada se desborda (antes el interruptor de la presentación se salía).
+    expect(tester.takeException(), isNull);
+
+    final marca = tester.getRect(campoCon('Marca (opcional)'));
+    final sku = tester.getRect(campoCon('SKU o código (opcional)'));
+    expect(sku.top, greaterThan(marca.bottom));
+    expect(sku.width, marca.width);
+
+    // El nombre de la presentación ocupa su propia línea; "Trae", el precio
+    // y el interruptor van debajo, dentro de la ventana.
+    final nombre = tester.getRect(campoCon('Presentación 1'));
+    final trae = tester.getRect(campoCon('Trae').first);
+    final precio = tester.getRect(campoCon('Precio').first);
+    expect(nombre.width, marca.width);
+    expect(trae.top, greaterThan(nombre.bottom));
+    expect(precio.top, trae.top);
+    expect(precio.left, greaterThan(trae.right));
+    final interruptor = tester.getRect(
+      find
+          .descendant(of: find.byType(Dialog), matching: find.byType(Switch))
+          .first,
+    );
+    expect(interruptor.left, greaterThan(precio.right));
+    expect(interruptor.right, lessThanOrEqualTo(nombre.right));
+  });
+
+  testWidgets('en celular, al crear, "Se cuenta en" y "Cuánto puedes ofrecer" '
+      'van uno debajo del otro', (tester) async {
+    await montarSeccion(
+      tester,
+      const ProductosScreen(),
+      catalogo: catalogoDemo(),
+      tamano: const Size(390, 844),
+    );
+
+    await tester.tap(find.text('Nuevo producto'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final unidad = tester.getRect(campoCon('Se cuenta en'));
+    final ofrecer = tester.getRect(campoCon('Cuánto puedes ofrecer'));
+    expect(ofrecer.top, greaterThan(unidad.bottom));
+    expect(ofrecer.width, unidad.width);
+  });
+
+  testWidgets('en escritorio el formulario sigue con sus campos lado a lado', (
+    tester,
+  ) async {
+    await montarSeccion(
+      tester,
+      const ProductosScreen(),
+      catalogo: catalogoDemo(),
+    );
+
+    await tester.tap(find.byTooltip('Editar Cerveza Lager'));
+    await tester.pumpAndSettle();
+
+    final marca = tester.getRect(campoCon('Marca (opcional)'));
+    final sku = tester.getRect(campoCon('SKU o código (opcional)'));
+    expect(sku.top, marca.top);
+    final nombre = tester.getRect(campoCon('Presentación 1'));
+    final trae = tester.getRect(campoCon('Trae').first);
+    expect(trae.top, nombre.top);
+    expect(trae.width, 96);
+  });
 }

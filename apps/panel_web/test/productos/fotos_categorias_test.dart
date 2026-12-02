@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:core/core.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -676,5 +677,33 @@ void main() {
     await tester.tap(find.byTooltip('Cerrar sin guardar'));
     await tester.pumpAndSettle();
     expect(find.text('Guardar'), findsNothing);
+  });
+
+  testWidgets('en celular "N productos visibles" se lee entero bajo cada '
+      'categoría', (tester) async {
+    await montarSeccion(
+      tester,
+      const ProductosScreen(),
+      catalogo: catalogoDemo(),
+      tamano: const Size(390, 844),
+    );
+
+    await tester.tap(find.text('Categorías'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // Antes iba alineado con el nombre y se cortaba a "2 produc…".
+    final texto = find.text('2 productos visibles');
+    expect(texto, findsOneWidget);
+    // Con la letra ancha de las pruebas ocupa dos líneas, pero entero.
+    expect(
+      tester.renderObject<RenderParagraph>(texto).didExceedMaxLines,
+      isFalse,
+    );
+    // Arranca junto al borde de la fila, no bajo el nombre.
+    final nombre = tester.getRect(
+      find.widgetWithText(TextField, 'Nombre').first,
+    );
+    expect(tester.getRect(texto).left, lessThan(nombre.left - 60));
   });
 }

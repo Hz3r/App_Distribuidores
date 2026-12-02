@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
 import '../../../shared/imagenes.dart';
+import '../../../shared/widgets/campos_en_fila.dart';
 import '../../../shared/widgets/estados.dart';
 import '../../../shared/widgets/selector_buscable.dart';
 import '../domain/catalogo_repositorio.dart';
@@ -242,9 +243,12 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
         ref.watch(categoriasProvider).value ?? const <Categoria>[];
     final error = _error;
     final unidad = _unidad.text.trim().isEmpty ? 'unidad' : _unidad.text.trim();
+    // En celular la ventana aprovecha casi todo el ancho.
+    final angosto = MediaQuery.sizeOf(context).width < 600;
+    final margen = angosto ? 16.0 : 24.0;
 
     return Dialog(
-      insetPadding: const EdgeInsets.all(24),
+      insetPadding: EdgeInsets.all(angosto ? 12 : 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
@@ -258,7 +262,7 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 12, 8),
+                padding: EdgeInsets.fromLTRB(margen, 20, 12, 8),
                 child: Row(
                   children: [
                     Expanded(
@@ -281,7 +285,7 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
               ),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                  padding: EdgeInsets.fromLTRB(margen, 8, margen, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -353,26 +357,20 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
                             : (v) => setState(() => _categoriaId = v),
                       ),
                       const SizedBox(height: 12),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: _marca,
-                              enabled: !_guardando,
-                              decoration: const InputDecoration(
-                                labelText: 'Marca (opcional)',
-                              ),
+                      CamposEnFila(
+                        campos: [
+                          TextFormField(
+                            controller: _marca,
+                            enabled: !_guardando,
+                            decoration: const InputDecoration(
+                              labelText: 'Marca (opcional)',
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextFormField(
-                              controller: _sku,
-                              enabled: !_guardando,
-                              decoration: const InputDecoration(
-                                labelText: 'SKU o código (opcional)',
-                              ),
+                          TextFormField(
+                            controller: _sku,
+                            enabled: !_guardando,
+                            decoration: const InputDecoration(
+                              labelText: 'SKU o código (opcional)',
                             ),
                           ),
                         ],
@@ -387,48 +385,41 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: _unidad,
+                      CamposEnFila(
+                        campos: [
+                          TextFormField(
+                            controller: _unidad,
+                            enabled: !_guardando,
+                            onChanged: (_) => setState(() {}),
+                            decoration: const InputDecoration(
+                              labelText: 'Se cuenta en',
+                              helperText: 'botella, unidad, kg…',
+                            ),
+                            validator: (v) => (v == null || v.trim().isEmpty)
+                                ? 'Escribe en qué se cuenta.'
+                                : null,
+                          ),
+                          if (_esNuevo)
+                            TextFormField(
+                              controller: _disponibilidad,
                               enabled: !_guardando,
-                              onChanged: (_) => setState(() {}),
-                              decoration: const InputDecoration(
-                                labelText: 'Se cuenta en',
-                                helperText: 'botella, unidad, kg…',
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              decoration: InputDecoration(
+                                labelText: 'Cuánto puedes ofrecer',
+                                helperText:
+                                    'En ${pluralDe(unidad)}. '
+                                    'Puedes dejarlo vacío.',
                               ),
-                              validator: (v) => (v == null || v.trim().isEmpty)
-                                  ? 'Escribe en qué se cuenta.'
+                              validator: (v) =>
+                                  (v != null &&
+                                      v.trim().isNotEmpty &&
+                                      parsearEntero(v) == null)
+                                  ? 'Escribe un número entero.'
                                   : null,
                             ),
-                          ),
-                          if (_esNuevo) ...[
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: TextFormField(
-                                controller: _disponibilidad,
-                                enabled: !_guardando,
-                                keyboardType: TextInputType.number,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.digitsOnly,
-                                ],
-                                decoration: InputDecoration(
-                                  labelText: 'Cuánto puedes ofrecer',
-                                  helperText:
-                                      'En ${pluralDe(unidad)}. '
-                                      'Puedes dejarlo vacío.',
-                                ),
-                                validator: (v) =>
-                                    (v != null &&
-                                        v.trim().isNotEmpty &&
-                                        parsearEntero(v) == null)
-                                    ? 'Escribe un número entero.'
-                                    : null,
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                       const SizedBox(height: 20),
@@ -495,9 +486,14 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                padding: EdgeInsets.fromLTRB(margen, 12, margen, 20),
+                // Si no caben en una fila (celular con letra grande), se
+                // apilan en vez de salirse.
+                child: OverflowBar(
+                  alignment: MainAxisAlignment.end,
+                  spacing: 12,
+                  overflowSpacing: 8,
+                  overflowAlignment: OverflowBarAlignment.end,
                   children: [
                     TextButton(
                       onPressed: _guardando
@@ -505,7 +501,6 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
                           : () => Navigator.of(context).pop(false),
                       child: const Text('Cancelar'),
                     ),
-                    const SizedBox(width: 12),
                     FilledButton(
                       onPressed: _guardando ? null : _guardar,
                       child: _guardando
@@ -529,78 +524,95 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
 
   Widget _filaPresentacion(int indice, _FilaPresentacion fila) {
     final numero = indice + 1;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          flex: 3,
-          child: TextFormField(
-            controller: fila.nombre,
-            enabled: !_guardando,
-            decoration: InputDecoration(
-              labelText: 'Presentación $numero',
-              hintText: 'Caja x12',
+    final nombre = TextFormField(
+      controller: fila.nombre,
+      enabled: !_guardando,
+      decoration: InputDecoration(
+        labelText: 'Presentación $numero',
+        hintText: 'Caja x12',
+      ),
+      validator: (v) =>
+          (v == null || v.trim().isEmpty) ? 'Ponle un nombre.' : null,
+    );
+    final trae = TextFormField(
+      controller: fila.factor,
+      enabled: !_guardando,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      decoration: const InputDecoration(labelText: 'Trae'),
+      validator: (v) {
+        final valor = parsearEntero(v ?? '');
+        return (valor == null || valor < 1) ? 'Mínimo 1.' : null;
+      },
+    );
+    final precio = TextFormField(
+      controller: fila.precio,
+      enabled: !_guardando,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: const InputDecoration(labelText: 'Precio', prefixText: 'S/ '),
+      validator: (v) => parsearSoles(v ?? '') == null ? 'Ej.: 62.90' : null,
+    );
+    final control = Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: fila.id == null
+          ? IconButton(
+              tooltip: 'Quitar presentación $numero',
+              onPressed: _guardando || _presentaciones.length == 1
+                  ? null
+                  : () => setState(() {
+                      _presentaciones.removeAt(indice).dispose();
+                    }),
+              icon: const Icon(Icons.delete_outline),
+            )
+          : Tooltip(
+              message: fila.activo
+                  ? 'Se vende. Apágala para dejar de venderla.'
+                  : 'No se vende. Enciéndela para volver a venderla.',
+              child: Switch(
+                value: fila.activo,
+                onChanged: _guardando
+                    ? null
+                    : (v) => setState(() => fila.activo = v),
+              ),
             ),
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'Ponle un nombre.' : null,
-          ),
-        ),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 96,
-          child: TextFormField(
-            controller: fila.factor,
-            enabled: !_guardando,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(labelText: 'Trae'),
-            validator: (v) {
-              final valor = parsearEntero(v ?? '');
-              return (valor == null || valor < 1) ? 'Mínimo 1.' : null;
-            },
-          ),
-        ),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 132,
-          child: TextFormField(
-            controller: fila.precio,
-            enabled: !_guardando,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'Precio',
-              prefixText: 'S/ ',
-            ),
-            validator: (v) =>
-                parsearSoles(v ?? '') == null ? 'Ej.: 62.90' : null,
-          ),
-        ),
-        const SizedBox(width: 4),
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: fila.id == null
-              ? IconButton(
-                  tooltip: 'Quitar presentación $numero',
-                  onPressed: _guardando || _presentaciones.length == 1
-                      ? null
-                      : () => setState(() {
-                          _presentaciones.removeAt(indice).dispose();
-                        }),
-                  icon: const Icon(Icons.delete_outline),
-                )
-              : Tooltip(
-                  message: fila.activo
-                      ? 'Se vende. Apágala para dejar de venderla.'
-                      : 'No se vende. Enciéndela para volver a venderla.',
-                  child: Switch(
-                    value: fila.activo,
-                    onChanged: _guardando
-                        ? null
-                        : (v) => setState(() => fila.activo = v),
-                  ),
-                ),
-        ),
-      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, limites) {
+        // En celular el nombre se quedaba sin ancho y el interruptor se
+        // salía: el nombre va en su propia línea y lo demás, debajo.
+        if (limites.maxWidth < anchoFormularioAngosto) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              nombre,
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 2, child: trae),
+                  const SizedBox(width: 8),
+                  Expanded(flex: 3, child: precio),
+                  const SizedBox(width: 4),
+                  control,
+                ],
+              ),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 3, child: nombre),
+            const SizedBox(width: 8),
+            SizedBox(width: 96, child: trae),
+            const SizedBox(width: 8),
+            SizedBox(width: 132, child: precio),
+            const SizedBox(width: 4),
+            control,
+          ],
+        );
+      },
     );
   }
 }

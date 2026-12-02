@@ -527,6 +527,80 @@ void main() {
     ]);
   });
 
+  testWidgets('nuevo pedido en celular: el producto y la forma de pago van a '
+      'todo el ancho, con la cantidad y el método debajo', (tester) async {
+    await montar(tester, tamano: const Size(390, 844));
+
+    await tester.tap(find.text('Nuevo pedido'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final cliente = tester.getRect(
+      find.widgetWithText(SelectorBuscable<String>, 'Cliente'),
+    );
+    // Antes el producto compartía línea con la cantidad y quedaba en "Prod…".
+    final producto = tester.getRect(
+      find.widgetWithText(SelectorBuscable<String>, 'Producto 1'),
+    );
+    final cantidad = tester.getRect(
+      find.widgetWithText(TextFormField, 'Cantidad'),
+    );
+    expect(producto.width, cliente.width);
+    expect(cantidad.top, greaterThan(producto.bottom));
+    expect(
+      tester.getRect(find.byTooltip('Quitar producto 1')).right,
+      lessThanOrEqualTo(cliente.right),
+    );
+
+    final formaDePago = tester.getRect(
+      find.widgetWithText(SelectorBuscable<CondicionPago>, 'Forma de pago'),
+    );
+    final metodo = tester.getRect(
+      find.widgetWithText(
+        SelectorBuscable<MetodoPago>,
+        'Piensa pagar con (opcional)',
+      ),
+    );
+    expect(formaDePago.width, cliente.width);
+    expect(metodo.width, cliente.width);
+    expect(metodo.top, greaterThan(formaDePago.bottom));
+  });
+
+  testWidgets('nuevo pedido en escritorio: producto y cantidad siguen en la '
+      'misma línea', (tester) async {
+    await montar(tester);
+
+    await tester.tap(find.text('Nuevo pedido'));
+    await tester.pumpAndSettle();
+
+    final producto = tester.getRect(
+      find.widgetWithText(SelectorBuscable<String>, 'Producto 1'),
+    );
+    final cantidad = tester.getRect(
+      find.widgetWithText(TextFormField, 'Cantidad'),
+    );
+    expect(cantidad.top, producto.top);
+    expect(cantidad.width, 110);
+    expect(
+      tester
+          .getRect(
+            find.widgetWithText(
+              SelectorBuscable<MetodoPago>,
+              'Piensa pagar con (opcional)',
+            ),
+          )
+          .top,
+      tester
+          .getRect(
+            find.widgetWithText(
+              SelectorBuscable<CondicionPago>,
+              'Forma de pago',
+            ),
+          )
+          .top,
+    );
+  });
+
   testWidgets('nuevo pedido: se puede registrar para que el cliente pase a '
       'recogerlo', (tester) async {
     final pedidos = await montar(tester);

@@ -1,5 +1,6 @@
 import 'package:core/core.dart';
 
+import 'comprobantes.dart';
 import 'flujo_pedido.dart';
 
 /// Una línea de un pedido nuevo.
@@ -176,4 +177,24 @@ abstract interface class PedidosRepositorio {
 
   /// `anular_pago` (solo admin). Devuelve el monto al saldo.
   Future<void> anularPago(String pagoId, String motivo);
+
+  /// Comprobantes de pago que esperan revisión, del más antiguo al más
+  /// nuevo (el que más lleva esperando, primero). Tope: 200.
+  Future<List<ComprobantePorRevisar>> listarComprobantesPendientes(
+    String distribuidorId,
+  );
+
+  /// Todos los comprobantes que la bodega envió por un pedido.
+  Future<List<ComprobantePago>> listarComprobantes(String pedidoId);
+
+  /// Dirección temporal para ver la foto de un comprobante (el bucket es
+  /// privado). Vence en una hora.
+  Future<String> urlComprobante(String imagenRuta);
+
+  /// `aprobar_comprobante_pago`: registra el pago y baja el saldo. Con
+  /// [montoCentimos] se corrige lo que dijo la bodega.
+  Future<void> aprobarComprobante(String comprobanteId, {int? montoCentimos});
+
+  /// `rechazar_comprobante_pago`. La bodega lee el [motivo].
+  Future<void> rechazarComprobante(String comprobanteId, String motivo);
 }

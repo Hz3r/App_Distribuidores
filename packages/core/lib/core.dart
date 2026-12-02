@@ -4,6 +4,7 @@ library;
 export 'src/config/app_env.dart';
 export 'src/models/categoria.dart';
 export 'src/models/cliente_negocio.dart';
+export 'src/models/comprobante_pago.dart';
 export 'src/models/config_tema.dart';
 export 'src/models/distribuidor.dart';
 export 'src/models/enums.dart';

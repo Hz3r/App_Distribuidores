@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:core/core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../domain/comprobantes.dart';
 import '../domain/flujo_pedido.dart';
 import '../domain/pedidos_repositorio.dart';
 
@@ -298,6 +299,72 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
     });
   }
 
+  /// Segundos que vale la dirección firmada de una foto.
+  static const _vigenciaFoto = 3600;
+  static const _maximoPorRevisar = 200;
+
+  @override
+  Future<List<ComprobantePorRevisar>> listarComprobantesPendientes(
+    String distribuidorId,
+  ) {
+    return _intentar(() async {
+      final filas = await _cliente
+          .from('comprobantes_pago')
+          .select(
+            '*, pedido:pedidos!inner(numero, estado, saldo_pendiente_centimos)',
+          )
+          .eq('distribuidor_id', distribuidorId)
+          .eq('estado', 'pendiente')
+          .order('creado_en', ascending: true)
+          .limit(_maximoPorRevisar);
+      return [for (final fila in filas) ?porRevisarDesde(fila)];
+    });
+  }
+
+  @override
+  Future<List<ComprobantePago>> listarComprobantes(String pedidoId) {
+    return _intentar(() async {
+      final filas = await _cliente
+          .from('comprobantes_pago')
+          .select()
+          .eq('pedido_id', pedidoId)
+          .order('creado_en', ascending: false);
+      return filas.map(ComprobantePago.fromJson).toList();
+    });
+  }
+
+  @override
+  Future<String> urlComprobante(String imagenRuta) {
+    return _intentar(
+      () => _cliente.storage
+          .from('comprobantes')
+          .createSignedUrl(imagenRuta, _vigenciaFoto),
+    );
+  }
+
+  @override
+  Future<void> aprobarComprobante(String comprobanteId, {int? montoCentimos}) {
+    return _intentar(() async {
+      await _cliente.rpc<void>(
+        'aprobar_comprobante_pago',
+        params: {
+          'p_comprobante_id': comprobanteId,
+          'p_monto_centimos': montoCentimos,
+        },
+      );
+    });
+  }
+
+  @override
+  Future<void> rechazarComprobante(String comprobanteId, String motivo) {
+    return _intentar(() async {
+      await _cliente.rpc<void>(
+        'rechazar_comprobante_pago',
+        params: {'p_comprobante_id': comprobanteId, 'p_motivo': motivo.trim()},
+      );
+    });
+  }
+
   // Valores de los enums tal como están en la BD (snake_case).
 
   String _estado(EstadoPedido estado) => switch (estado) {
@@ -369,4 +436,30 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
       stackTrace: pila,
     );
   }
+}
+
+/// Convierte una fila de `comprobantes_pago` con su pedido embebido
+/// (`pedido: {numero, estado, saldo_pendiente_centimos}`). Null si el pedido
+/// no vino (no debería pasar: se pide con `!inner`).
+ComprobantePorRevisar? porRevisarDesde(Map<String, dynamic> fila) {
+  final pedido = fila['pedido'];
+  if (pedido is! Map<String, dynamic>) return null;
+  final numero = pedido['numero'];
+  final saldo = pedido['saldo_pendiente_centimos'];
+  final estado = switch (pedido['estado']) {
+    'recibido' => EstadoPedido.recibido,
+    'confirmado' => EstadoPedido.confirmado,
+    'en_camino' => EstadoPedido.enCamino,
+    'listo_recojo' => EstadoPedido.listoRecojo,
+    'entregado' => EstadoPedido.entregado,
+    'cancelado' => EstadoPedido.cancelado,
+    _ => null,
+  };
+  if (numero is! num || saldo is! num || estado == null) return null;
+  return ComprobantePorRevisar(
+    comprobante: ComprobantePago.fromJson(fila),
+    numeroPedido: numero.toInt(),
+    estadoPedido: estado,
+    saldoPendienteCentimos: saldo.toInt(),
+  );
 }

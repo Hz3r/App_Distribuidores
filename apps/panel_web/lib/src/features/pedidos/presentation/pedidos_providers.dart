@@ -11,6 +11,7 @@ import '../../productos/presentation/catalogo_providers.dart';
 import '../../sesion/presentation/control_acceso.dart';
 import '../data/avisos_pedidos_supabase.dart';
 import '../data/pedidos_repositorio_supabase.dart';
+import '../domain/comprobantes.dart';
 import '../domain/flujo_pedido.dart';
 import '../domain/pedidos_en_vivo.dart';
 import '../domain/pedidos_repositorio.dart';
@@ -296,6 +297,10 @@ class PedidosEnVivo extends _$PedidosEnVivo {
         }
       case PedidoCambiado(:final id):
         acciones.refrescar(pedidoId: id, conDisponibilidad: true);
+      case ComprobanteCambiado(:final pedidoId):
+        // Aprobarlo también cambia el pedido, pero eso llega aparte como
+        // `PedidoCambiado`.
+        acciones.refrescarComprobantes(pedidoId);
     }
   }
 }
@@ -304,6 +309,45 @@ class PedidosEnVivo extends _$PedidosEnVivo {
 @riverpod
 Future<List<Pago>> pagosDePedido(Ref ref, String pedidoId) {
   return ref.watch(pedidosRepositorioProvider).listarPagos(pedidoId);
+}
+
+/// Comprobantes de pago que esperan revisión, del más antiguo al más nuevo.
+@riverpod
+Future<List<ComprobantePorRevisar>> comprobantesPendientes(Ref ref) async {
+  final distribuidorId = _distribuidorId(ref);
+  if (distribuidorId == null) return const [];
+  return ref
+      .watch(pedidosRepositorioProvider)
+      .listarComprobantesPendientes(distribuidorId);
+}
+
+/// Ids de los pedidos que tienen un comprobante esperando revisión.
+@riverpod
+Set<String> pedidosConComprobante(Ref ref) {
+  final pendientes = ref.watch(comprobantesPendientesProvider).value;
+  return {
+    for (final p in pendientes ?? const <ComprobantePorRevisar>[])
+      p.comprobante.pedidoId,
+  };
+}
+
+/// Comprobantes que la bodega envió por un pedido: el que espera revisión
+/// primero.
+@riverpod
+Future<List<ComprobantePago>> comprobantesDePedido(
+  Ref ref,
+  String pedidoId,
+) async {
+  final comprobantes = await ref
+      .watch(pedidosRepositorioProvider)
+      .listarComprobantes(pedidoId);
+  return ordenarComprobantes(comprobantes);
+}
+
+/// Dirección temporal de la foto de un comprobante.
+@riverpod
+Future<String> urlComprobante(Ref ref, String imagenRuta) {
+  return ref.watch(pedidosRepositorioProvider).urlComprobante(imagenRuta);
 }
 
 /// Escrituras de pedidos y pagos. Cada una vuelve a leer lo que cambió.
@@ -335,6 +379,15 @@ class AccionesPedidos {
       ..invalidate(pagosDeClienteProvider);
     if (pedidoId != null) _ref.invalidate(detallePedidoProvider(pedidoId));
     if (conDisponibilidad) _ref.invalidate(productosProvider);
+    // "Actualizar" (sin pedido) también vuelve a leer lo que hay por revisar.
+    if (pedidoId == null) _ref.invalidate(comprobantesPendientesProvider);
+  }
+
+  /// Vuelve a leer los comprobantes por revisar y los de [pedidoId].
+  void refrescarComprobantes(String pedidoId) {
+    _ref
+      ..invalidate(comprobantesPendientesProvider)
+      ..invalidate(comprobantesDePedidoProvider(pedidoId));
   }
 
   /// Toma un pedido a nombre de un cliente. Devuelve el id del pedido.
@@ -390,6 +443,52 @@ class AccionesPedidos {
       _ref.invalidate(pagosDePedidoProvider(pago.pedidoId));
     }
   }
+
+  /// Confirma el pago que avisó la bodega: queda registrado y baja el saldo.
+  Future<void> aprobarComprobante(
+    ComprobantePago comprobante, {
+    int? montoCentimos,
+  }) async {
+    try {
+      await _repositorio.aprobarComprobante(
+        comprobante.id,
+        montoCentimos: montoCentimos,
+      );
+    } finally {
+      // Si falló porque otro ya lo revisó, lo que se veía estaba viejo.
+      refrescar(pedidoId: comprobante.pedidoId);
+      _ref.invalidate(pagosDePedidoProvider(comprobante.pedidoId));
+      refrescarComprobantes(comprobante.pedidoId);
+    }
+  }
+
+  Future<void> rechazarComprobante(
+    ComprobantePago comprobante,
+    String motivo,
+  ) async {
+    try {
+      await _repositorio.rechazarComprobante(comprobante.id, motivo);
+    } finally {
+      refrescarComprobantes(comprobante.pedidoId);
+    }
+  }
+}
+
+/// Mensaje al fallar la revisión de un comprobante: lo propio de los
+/// comprobantes y, para lo demás, [mensajeDePedidos].
+String mensajeDeComprobante(Object error) {
+  final motivo = error is ErrorPedidos ? error.motivo : null;
+  return switch (motivo) {
+    MotivoErrorPedidos.noEncontrado =>
+      'Ese comprobante ya no está disponible. Actualiza la lista.',
+    MotivoErrorPedidos.estadoNoPermite =>
+      'Este comprobante ya fue revisado o el pedido ya no admite cobros. '
+          'Actualiza para ver cómo quedó.',
+    MotivoErrorPedidos.datoInvalido =>
+      'El monto es mayor a lo que falta cobrar del pedido. Corrígelo e '
+          'inténtalo de nuevo.',
+    _ => mensajeDePedidos(error),
+  };
 }
 
 /// Mensaje para la persona según por qué falló la operación.

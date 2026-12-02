@@ -45,5 +45,9 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Para tomar la foto del comprobante de pago que envías a tu distribuidor.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Para elegir de tu galería la foto del comprobante de pago que envías a tu distribuidor.</string>
 </dict>
 </plist>

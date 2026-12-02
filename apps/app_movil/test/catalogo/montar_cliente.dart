@@ -5,6 +5,9 @@ import 'package:app_movil/src/features/carrito/presentation/carrito_providers.da
 import 'package:app_movil/src/features/catalogo/domain/catalogo.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo_repositorio.dart';
 import 'package:app_movil/src/features/catalogo/presentation/catalogo_providers.dart';
+import 'package:app_movil/src/features/comprobantes/domain/comprobantes_repositorio.dart';
+import 'package:app_movil/src/features/comprobantes/domain/foto_comprobante.dart';
+import 'package:app_movil/src/features/comprobantes/presentation/comprobantes_providers.dart';
 import 'package:app_movil/src/features/inicio/domain/pedidos_resumen_repositorio.dart';
 import 'package:app_movil/src/features/inicio/presentation/inicio_providers.dart';
 import 'package:app_movil/src/features/pedidos/domain/pedidos_repositorio.dart';
@@ -21,6 +24,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:material_ui/material_ui.dart';
 
+import '../comprobantes/dobles_comprobantes.dart';
 import '../registro/dobles.dart';
 import '../soporte/dobles_cliente.dart';
 import 'fabricas.dart';
@@ -123,7 +127,9 @@ final ahoraDePrueba = DateTime.utc(2026, 11, 26, 15);
 /// activa, [repositorio], [pedidos] (sin pedidos si no se da) y [credito]
 /// (sin deuda si no se da), [pedidosCreados] (el repositorio que crea y lee
 /// los pedidos; uno vacío si no se da), [perfil] (el repositorio del perfil;
-/// uno sin datos si no se da) y [abrirEnlace] (lo que abre "Llamar" y
+/// uno sin datos si no se da), [comprobantes] (los avisos de pago; ninguno si
+/// no se da), [selectorFoto] (la cámara y la galería; sin foto si no se da) y
+/// [abrirEnlace] (lo que abre "Llamar" y
 /// "WhatsApp"; no abre nada si no se da), con el reloj
 /// en [ahoraDePrueba], y navega a [ubicacion], en un teléfono de [ancho]
 /// puntos lógicos. [control] reemplaza el acceso fijo de la bodega (por
@@ -139,6 +145,8 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
   CreditoRepositorio? credito,
   PedidosRepositorio? pedidosCreados,
   PerfilRepositorio? perfil,
+  ComprobantesRepositorio? comprobantes,
+  SelectorFoto? selectorFoto,
   Future<bool> Function(Uri)? abrirEnlace,
   String ubicacion = AppRutas.catalogo,
   double ancho = 390,
@@ -170,6 +178,12 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
       ),
       perfilRepositorioProvider.overrideWithValue(
         perfil ?? PerfilRepositorioFijo(),
+      ),
+      comprobantesRepositorioProvider.overrideWithValue(
+        comprobantes ?? ComprobantesRepositorioFijo(),
+      ),
+      selectorFotoProvider.overrideWithValue(
+        selectorFoto ?? SelectorFotoFijo(),
       ),
       abrirEnlaceProvider.overrideWithValue(abrirEnlace ?? (_) async => true),
       relojProvider.overrideWithValue(() => ahoraDePrueba),

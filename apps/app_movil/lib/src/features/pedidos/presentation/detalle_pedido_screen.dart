@@ -8,6 +8,7 @@ import '../../../shared/fechas.dart';
 import '../../../shared/lectura_vigente.dart';
 import '../../../shared/tema_app.dart';
 import '../../catalogo/presentation/widgets/mensaje_estado.dart';
+import '../../comprobantes/presentation/seccion_aviso_pago.dart';
 import '../../inicio/presentation/inicio_providers.dart';
 import '../../sesion/presentation/sesion_activa.dart';
 import '../domain/linea_tiempo.dart';
@@ -250,6 +251,8 @@ class _Detalle extends StatelessWidget {
             ],
           ),
         ),
+        // "Ya pagué" y los comprobantes enviados (migración 10).
+        SeccionAvisoPago(pedido: pedido),
         const SizedBox(height: 20),
         FilledButton(onPressed: alRepetir, child: const Text('Repetir pedido')),
         if (pedido.estado == EstadoPedido.recibido) ...[

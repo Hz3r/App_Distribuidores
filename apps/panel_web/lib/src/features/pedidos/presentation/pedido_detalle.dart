@@ -13,6 +13,7 @@ import '../../clientes/presentation/clientes_providers.dart';
 import '../../reportes/presentation/reportes_providers.dart';
 import '../../sesion/presentation/control_acceso.dart';
 import '../domain/flujo_pedido.dart';
+import 'comprobantes_pago.dart';
 import 'pedido_dialogos.dart';
 import 'pedidos_providers.dart';
 
@@ -588,6 +589,7 @@ class _Cobro extends ConsumerWidget {
               ],
             ),
           ),
+        ComprobantesDePedido(pedido: pedido),
         if (alCobrar != null) ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(

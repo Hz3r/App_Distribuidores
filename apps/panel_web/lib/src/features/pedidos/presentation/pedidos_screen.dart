@@ -15,8 +15,10 @@ import '../../../shared/widgets/pastillas_filtro.dart';
 import '../../../shared/widgets/tabla_panel.dart';
 import '../../../shared/widgets/tarjeta_fila.dart';
 import '../../clientes/presentation/clientes_providers.dart';
+import '../domain/comprobantes.dart';
 import '../domain/flujo_pedido.dart';
 import '../domain/pedidos_en_vivo.dart';
+import 'comprobantes_pago.dart';
 import 'nuevo_pedido_dialogo.dart';
 import 'pedido_detalle.dart';
 import 'pedidos_providers.dart';
@@ -124,9 +126,16 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
     avisos?.showSnackBar(const SnackBar(content: Text('Pedido registrado.')));
   }
 
-  void _abrir(Pedido pedido, {required bool alLado}) {
+  /// Abre el pedido del comprobante que se eligió revisar, en su etapa.
+  void _revisar(ComprobantePorRevisar elegido, {required bool alLado}) {
+    final pedidoId = elegido.comprobante.pedidoId;
+    _mostrar(pedidoId, grupoDe(elegido.estadoPedido));
+    if (!alLado) _abrir(pedidoId, alLado: false);
+  }
+
+  void _abrir(String pedidoId, {required bool alLado}) {
     setState(() {
-      _seleccionadoId = pedido.id;
+      _seleccionadoId = pedidoId;
       _panelAbierto = true;
     });
     if (alLado) return;
@@ -136,7 +145,7 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
       context: context,
       builder: (contexto) {
         final detalle = PedidoDetalle(
-          pedidoId: pedido.id,
+          pedidoId: pedidoId,
           alCerrar: () => Navigator.of(contexto).pop(),
         );
         if (pantallaCompleta) {
@@ -326,6 +335,11 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
     }
 
     return [
+      SliverToBoxAdapter(
+        child: AvisoComprobantes(
+          alRevisar: (elegido) => _revisar(elegido, alLado: false),
+        ),
+      ),
       SliverToBoxAdapter(child: _buscador()),
       const SliverToBoxAdapter(child: SizedBox(height: 12)),
       SliverToBoxAdapter(child: _etapas(cuentas, enUnaFila: !enTabla)),
@@ -348,7 +362,7 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
             return _TarjetaPedido(
               pedido: pedido,
               cliente: nombreCliente[pedido.clienteId] ?? 'Cliente',
-              alTocar: () => _abrir(pedido, alLado: false),
+              alTocar: () => _abrir(pedido.id, alLado: false),
             );
           },
         ),
@@ -427,6 +441,9 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            AvisoComprobantes(
+              alRevisar: (elegido) => _revisar(elegido, alLado: alLado),
+            ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -544,7 +561,7 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
       columnas: _columnas,
       cantidadFilas: pedidos.length,
       filaSeleccionada: seleccion < 0 ? null : seleccion,
-      alTocarFila: (indice) => _abrir(pedidos[indice], alLado: alLado),
+      alTocarFila: (indice) => _abrir(pedidos[indice].id, alLado: alLado),
       celdasDeFila: (context, indice) =>
           _celdas(pedidos[indice], nombreCliente),
     );
@@ -555,7 +572,7 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
     return SliverTablaPanel(
       columnas: _columnas,
       cantidadFilas: pedidos.length,
-      alTocarFila: (indice) => _abrir(pedidos[indice], alLado: false),
+      alTocarFila: (indice) => _abrir(pedidos[indice].id, alLado: false),
       celdasDeFila: (context, indice) =>
           _celdas(pedidos[indice], nombreCliente),
     );
@@ -622,11 +639,31 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
       if (pedido.estado == EstadoPedido.cancelado)
         const Text('—', style: TextStyle(color: ColoresPanel.neutro500))
       else
-        Etiqueta(
-          estadoPagoLegible(pedido.estadoPago),
-          tono: tonoDePago(pedido.estadoPago),
-        ),
+        _EtiquetaCobro(pedido),
     ];
+  }
+}
+
+/// La etiqueta de cobro de un pedido en la lista: "Por revisar" si tiene un
+/// comprobante de pago esperando y, si no, su estado de pago.
+class _EtiquetaCobro extends ConsumerWidget {
+  const _EtiquetaCobro(this.pedido);
+
+  final Pedido pedido;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final porRevisar = ref.watch(
+      pedidosConComprobanteProvider.select((ids) => ids.contains(pedido.id)),
+    );
+    if (porRevisar) {
+      final (texto, tono) = etiquetaDeComprobante(EstadoComprobante.pendiente);
+      return Etiqueta(texto, tono: tono);
+    }
+    return Etiqueta(
+      estadoPagoLegible(pedido.estadoPago),
+      tono: tonoDePago(pedido.estadoPago),
+    );
   }
 }
 
@@ -674,10 +711,7 @@ class _TarjetaPedido extends StatelessWidget {
               ),
               if (pedido.estado != EstadoPedido.cancelado) ...[
                 const SizedBox(height: 4),
-                Etiqueta(
-                  estadoPagoLegible(pedido.estadoPago),
-                  tono: tonoDePago(pedido.estadoPago),
-                ),
+                _EtiquetaCobro(pedido),
               ],
             ],
           ),

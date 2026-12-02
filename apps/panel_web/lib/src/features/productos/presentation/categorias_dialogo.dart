@@ -578,13 +578,15 @@ class _FilaCategoria extends StatelessWidget {
               ),
               if (angosta)
                 Padding(
-                  padding: const EdgeInsets.only(left: 102, top: 2),
+                  // Desde el borde, bajo el asa y la foto: alineado con el
+                  // nombre no quedaba sitio y se cortaba a "6 produc…".
+                  padding: const EdgeInsets.only(left: 12, top: 2),
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(
                           cuantos,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 12,
@@ -598,7 +600,7 @@ class _FilaCategoria extends StatelessWidget {
                 ),
               if (aviso != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(102, 2, 8, 4),
+                  padding: EdgeInsets.fromLTRB(angosta ? 12 : 102, 2, 8, 4),
                   child: Row(
                     children: [
                       const Icon(

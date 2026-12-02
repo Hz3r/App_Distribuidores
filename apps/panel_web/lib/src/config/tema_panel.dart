@@ -144,11 +144,22 @@ ThemeData temaPanel() {
         textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
     ),
-    // Aviso flotante y angosto: a todo lo ancho tapaba el menú lateral.
-    snackBarTheme: const SnackBarThemeData(
+    // Aviso corto: tarjeta blanca, flotante y angosta (a todo lo ancho
+    // tapaba el menú lateral). Se desvanece sola.
+    snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       width: 420,
-      backgroundColor: ColoresPanel.neutro900,
+      backgroundColor: ColoresPanel.blanco,
+      elevation: 8,
+      contentTextStyle: base.textTheme.bodyMedium?.copyWith(
+        fontWeight: FontWeight.w500,
+        color: ColoresPanel.neutro900,
+      ),
+      closeIconColor: ColoresPanel.neutro500,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: ColoresPanel.neutro200),
+      ),
     ),
     dividerTheme: const DividerThemeData(
       color: ColoresPanel.neutro200,

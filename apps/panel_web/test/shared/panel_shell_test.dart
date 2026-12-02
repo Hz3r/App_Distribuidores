@@ -8,6 +8,7 @@ import 'package:panel_web/src/config/rutas.dart';
 import 'package:panel_web/src/config/tema_panel.dart';
 import 'package:panel_web/src/features/clientes/presentation/clientes_providers.dart';
 import 'package:panel_web/src/features/pedidos/domain/pedidos_en_vivo.dart';
+import 'package:panel_web/src/features/pedidos/presentation/avisos_pedidos_nuevos.dart';
 import 'package:panel_web/src/features/pedidos/presentation/pedidos_providers.dart';
 import 'package:panel_web/src/features/sesion/domain/acceso.dart';
 import 'package:panel_web/src/features/sesion/presentation/control_acceso.dart';
@@ -309,29 +310,31 @@ void main() {
       expect(tituloDePestana(tester), 'Panel del distribuidor');
     });
 
-    testWidgets('un pedido de una bodega se avisa con su nombre y "Ver" lo '
-        'abre en Pedidos', (tester) async {
+    const pedidoDeBodega = PedidoNuevo(
+      id: 'n',
+      numero: 1045,
+      clienteId: 'c1',
+      creadoPor: 'bodega',
+      totalCentimos: 7268,
+      despacho: DespachoPedido.recojo,
+    );
+
+    testWidgets('un pedido de una bodega se avisa con su nombre, su total y '
+        'cómo se entrega; "Ver pedido" lo abre en Pedidos', (tester) async {
       final pedidos = PedidosDoble();
       final (router, avisos) = await montarConRutas(tester, pedidos: pedidos);
 
       pedidos.pedidos = [pedido('n', numero: 1045)];
-      avisos.emitir(
-        const PedidoNuevo(
-          id: 'n',
-          numero: 1045,
-          clienteId: 'c1',
-          creadoPor: 'bodega',
-        ),
-      );
-      await tester.pumpAndSettle();
+      avisos.emitir(pedidoDeBodega);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-      expect(
-        find.text('Llegó el pedido #1045 de Bodega El Roble.'),
-        findsOneWidget,
-      );
+      expect(find.text('Pedido nuevo #1045'), findsOneWidget);
+      expect(find.text('Bodega El Roble'), findsOneWidget);
+      expect(find.text('S/ 72.68 · Recoge en tienda'), findsOneWidget);
       expect(tituloDePestana(tester), '(1) Panel del distribuidor');
 
-      await tester.tap(find.widgetWithText(SnackBarAction, 'Ver'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Ver pedido'));
       await tester.pumpAndSettle();
 
       expect(find.text('sección ${AppRutas.pedidos}'), findsOneWidget);
@@ -339,6 +342,75 @@ void main() {
         tester.element(find.byType(PanelShell)),
       );
       expect(contenedor.read(pedidoPorAbrirProvider)?.id, 'n');
+      // Atendido: el aviso ya no hace falta.
+      expect(find.text('Pedido nuevo #1045'), findsNothing);
+    });
+
+    testWidgets('el aviso se desvanece solo a los pocos segundos, aunque '
+        'tenga un botón', (tester) async {
+      final (_, avisos) = await montarConRutas(tester, pedidos: PedidosDoble());
+
+      avisos.emitir(pedidoDeBodega);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Pedido nuevo #1045'), findsOneWidget);
+
+      // Sigue ahí justo antes de cumplirse el tiempo.
+      await tester.pump(
+        AvisosPedidosNuevos.duracion - const Duration(seconds: 1),
+      );
+      expect(find.text('Pedido nuevo #1045'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Pedido nuevo #1045'), findsNothing);
+    });
+
+    testWidgets('cerrar el aviso lo quita sin cambiar de sección', (
+      tester,
+    ) async {
+      final (router, avisos) = await montarConRutas(
+        tester,
+        pedidos: PedidosDoble(),
+      );
+
+      avisos.emitir(pedidoDeBodega);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.byTooltip('Cerrar aviso'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pedido nuevo #1045'), findsNothing);
+      // Cerrarlo no lleva a ningún lado.
+      expect(find.text('sección ${AppRutas.dashboard}'), findsOneWidget);
+      expect(router.state.matchedLocation, AppRutas.dashboard);
+    });
+
+    testWidgets('si llegan muchos pedidos juntos, se ven los tres más '
+        'recientes', (tester) async {
+      final (_, avisos) = await montarConRutas(tester, pedidos: PedidosDoble());
+
+      for (var n = 1; n <= 4; n++) {
+        avisos.emitir(
+          PedidoNuevo(
+            id: 'n$n',
+            numero: 1000 + n,
+            clienteId: 'c1',
+            creadoPor: 'bodega',
+          ),
+        );
+        await tester.pump();
+      }
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Pedido nuevo #1001'), findsNothing);
+      expect(find.text('Pedido nuevo #1002'), findsOneWidget);
+      expect(find.text('Pedido nuevo #1004'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pump(AvisosPedidosNuevos.duracion);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Pedido nuevo'), findsNothing);
     });
 
     testWidgets('el pedido que registró uno mismo no se avisa', (tester) async {
@@ -354,7 +426,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Llegó el pedido'), findsNothing);
+      expect(find.textContaining('Pedido nuevo'), findsNothing);
     });
   });
 }

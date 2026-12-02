@@ -27,6 +27,40 @@ Carrito carritoCon(Map<String, int> cantidades) {
 }
 
 void main() {
+  group('productosSoloContado', () {
+    final catalogo = catalogoCon([
+      producto('p1', nombre: 'Cerveza'),
+      producto(
+        'p2',
+        nombre: 'Cigarros',
+        aceptaCredito: false,
+        presentaciones: [
+          presentacion('p2-u', productoId: 'p2'),
+          presentacion('p2-c', productoId: 'p2', nombre: 'Cartón', factor: 10),
+        ],
+      ),
+      producto('p3', nombre: 'Hielo', aceptaCredito: false),
+    ]);
+
+    test('sin productos solo contado en el carrito, vacío', () {
+      final resumen = resumirCarrito(catalogo, carritoCon({'p1-u': 2}));
+      expect(resumen.productosSoloContado, isEmpty);
+    });
+
+    test('nombra cada producto una vez, en el orden de las líneas', () {
+      final resumen = resumirCarrito(
+        catalogo,
+        carritoCon({'p3-u': 1, 'p2-c': 1, 'p1-u': 1, 'p2-u': 3}),
+      );
+      expect(resumen.productosSoloContado, ['Cigarros', 'Hielo']);
+    });
+
+    test('una línea que ya no está en el catálogo no cuenta', () {
+      final resumen = resumirCarrito(catalogo, carritoCon({'fantasma': 1}));
+      expect(resumen.productosSoloContado, isEmpty);
+    });
+  });
+
   group('resumirCarrito', () {
     test('línea normal: el precio por volumen se aplica a la cantidad', () {
       final catalogo = catalogoCon([

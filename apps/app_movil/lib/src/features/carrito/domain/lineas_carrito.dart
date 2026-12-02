@@ -69,6 +69,15 @@ class ResumenCarrito {
 
   bool get tieneProblemas => lineas.any((l) => l.problema != null);
   bool get vacio => lineas.isEmpty;
+
+  /// Nombres de los productos del carrito que solo se venden al contado
+  /// (`acepta_credito = false`), sin repetir y en el orden de [lineas]. Con
+  /// alguno, el pedido no puede ir a crédito.
+  List<String> get productosSoloContado => {
+    for (final linea in lineas)
+      if (linea.producto case final producto? when !producto.aceptaCredito)
+        producto.nombre,
+  }.toList();
 }
 
 /// Las presentaciones que están en el catálogo, por id, con su producto: la

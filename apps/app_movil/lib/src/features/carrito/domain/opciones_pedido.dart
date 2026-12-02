@@ -77,6 +77,11 @@ String? motivoBloqueo({
     return 'Agrega la dirección de tu negocio para pedir con reparto.';
   }
   if (opciones.condicion == CondicionPago.credito) {
+    final soloContado = resumen.productosSoloContado;
+    if (soloContado.isNotEmpty) {
+      return '${avisoSoloContado(soloContado)} Elige Contado o '
+          '${soloContado.length == 1 ? 'quítalo' : 'quítalos'} del carrito.';
+    }
     if (creditoDisponible == null) {
       return 'No pudimos consultar tu crédito. Inténtalo de nuevo.';
     }
@@ -87,14 +92,23 @@ String? motivoBloqueo({
   return null;
 }
 
+/// Por qué un carrito con [nombres] (ver
+/// [ResumenCarrito.productosSoloContado]) no se puede pagar a crédito.
+String avisoSoloContado(List<String> nombres) => nombres.length == 1
+    ? '${nombres.single} solo se vende al contado.'
+    : '${nombres.length} productos de tu carrito solo se venden al contado.';
+
 /// Las [opciones] tal como se envían y se muestran: si la bodega ya no tiene
-/// crédito habilitado, se pide al contado. La vista y el envío usan esta
-/// misma función para no discrepar.
+/// crédito habilitado, o el carrito que la persona ve tiene un producto que
+/// solo se vende al contado ([hayProductosSoloContado]), se pide al contado.
+/// La vista y el envío usan esta misma función para no discrepar.
 OpcionesPedido normalizarOpciones(
   OpcionesPedido opciones, {
   required bool creditoHabilitado,
+  bool hayProductosSoloContado = false,
 }) {
-  if (!creditoHabilitado && opciones.condicion == CondicionPago.credito) {
+  if ((!creditoHabilitado || hayProductosSoloContado) &&
+      opciones.condicion == CondicionPago.credito) {
     return opciones.copyWith(condicion: CondicionPago.contado);
   }
   return opciones;

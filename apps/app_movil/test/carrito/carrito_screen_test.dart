@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app_movil/src/config/rutas.dart';
+import 'package:app_movil/src/features/carrito/domain/opciones_pedido.dart';
 import 'package:app_movil/src/features/carrito/presentation/carrito_providers.dart';
 import 'package:app_movil/src/features/carrito/presentation/carrito_screen.dart';
 import 'package:app_movil/src/features/carrito/presentation/widgets/tarjeta_entrega_pago.dart';
@@ -292,6 +293,58 @@ void main() {
     expect(find.text('Crédito'), findsOneWidget);
     expect(find.text('Disponible S/ 320.00'), findsOneWidget);
     expect(credito.lecturas, [(distribuidorId: 'd1', clienteId: 'cn-d1')]);
+  });
+
+  testWidgets('con un producto solo contado, "Crédito" se ve pero no se puede '
+      'elegir, y vuelve al quitarlo', (tester) async {
+    final base = catalogoDelCarrito();
+    final catalogo = Catalogo(
+      distribuidorId: base.distribuidorId,
+      clienteNegocioId: base.clienteNegocioId,
+      categorias: base.categorias,
+      productos: [
+        for (final p in base.productos)
+          p.id == 'p3' ? p.copyWith(aceptaCredito: false) : p,
+      ],
+      preciosLista: base.preciosLista,
+    );
+    await montar(
+      tester,
+      lineas: {'p2-caja': 1, 'p3-bot': 1},
+      control: accesoDe(credito: true, limite: 500000),
+      catalogos: CatalogoRepositorioFijo(catalogo),
+    );
+    // La bodega había elegido crédito antes de sumar el ron.
+    container
+        .read(opcionesPedidoActualesProvider.notifier)
+        .fijar(const OpcionesPedido(condicion: CondicionPago.credito));
+    await tester.pumpAndSettle();
+
+    ChoiceChip chip(String texto) =>
+        tester.widget(find.widgetWithText(ChoiceChip, texto));
+
+    expect(chip('Crédito').onSelected, isNull);
+    expect(chip('Crédito').selected, isFalse);
+    expect(chip('Contado').selected, isTrue);
+    expect(
+      find.text(
+        'Ron Añejo 750 ml solo se vende al contado. Para pagar a crédito, '
+        'quítalo del carrito.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Disponible S/'), findsNothing);
+    // Al contado se puede confirmar.
+    expect(botonConfirmar(tester).onPressed, isNotNull);
+
+    container.read(carritoActualProvider.notifier).quitar('p3-bot');
+    await tester.pumpAndSettle();
+
+    // Sin el ron vuelve lo que había elegido.
+    expect(chip('Crédito').onSelected, isNotNull);
+    expect(chip('Crédito').selected, isTrue);
+    expect(find.textContaining('solo se vende al contado'), findsNothing);
+    expect(find.text('Disponible S/ 5,000.00'), findsOneWidget);
   });
 
   testWidgets('crédito: el total que supera lo disponible bloquea confirmar', (

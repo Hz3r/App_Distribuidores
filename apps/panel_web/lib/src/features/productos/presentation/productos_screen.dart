@@ -358,6 +358,7 @@ class _CeldaProducto extends StatelessWidget {
     final detalle = [
       ?producto.marca,
       if (producto.sku case final sku?) 'SKU $sku',
+      if (!producto.aceptaCredito) 'Solo contado',
     ].join(' · ');
 
     const icono = Icon(

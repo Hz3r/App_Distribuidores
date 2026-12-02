@@ -20,6 +20,7 @@ _Producto _$ProductoFromJson(Map<String, dynamic> json) => _Producto(
   stockComprometido: (json['stock_comprometido'] as num).toInt(),
   activo: json['activo'] as bool,
   creadoEn: DateTime.parse(json['creado_en'] as String),
+  aceptaCredito: json['acepta_credito'] as bool? ?? true,
   presentaciones:
       (json['presentaciones'] as List<dynamic>?)
           ?.map((e) => Presentacion.fromJson(e as Map<String, dynamic>))
@@ -41,5 +42,6 @@ Map<String, dynamic> _$ProductoToJson(_Producto instance) => <String, dynamic>{
   'stock_comprometido': instance.stockComprometido,
   'activo': instance.activo,
   'creado_en': instance.creadoEn.toIso8601String(),
+  'acepta_credito': instance.aceptaCredito,
   'presentaciones': instance.presentaciones.map((e) => e.toJson()).toList(),
 };

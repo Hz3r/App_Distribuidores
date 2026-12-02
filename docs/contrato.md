@@ -44,7 +44,8 @@ Migraciones, en orden (cada una pasa sus pruebas sin las siguientes):
 | 5 | `supabase/migrations/20261122140000_plataforma.sql` | Planes, suscripciones, alta de distribuidores |
 | 6 | `supabase/migrations/20261122150000_ajustes_post_revision.sql` | Ajustes tras la revisión: catálogo visible para cliente y repartidor, `crear_pedido` rechaza categorías inactivas, `execute` de `public.rls_auto_enable()` |
 | 7 | `supabase/migrations/20261125100000_registro_por_invitacion.sql` | Registro por invitación: `intentos_consulta`, `consultar_invitacion` (sin sesión), `completar_datos_negocio`. Aplicada en DEV el 2026-11-25 |
-| 8 | `supabase/migrations/20261202100000_imagen_de_categoria.sql` | Imagen de la categoría: `categorias.imagen_url` y sus permisos por columna |
+| 8 | `supabase/migrations/20261202100000_imagen_de_categoria.sql` | Imagen de la categoría: `categorias.imagen_url` y sus permisos por columna. Aplicada en DEV el 2026-12-02 |
+| 9 | `supabase/migrations/20261202110000_producto_solo_contado.sql` | Productos que solo se venden al contado: `productos.acepta_credito`, sus permisos por columna y la regla en `crear_pedido` |
 
 ### Tipos (enums)
 
@@ -107,7 +108,7 @@ Reglas:
 | Tabla | Propósito | Columnas |
 |---|---|---|
 | `categorias` ✎ | Agrupa productos | `distribuidor_id`, `nombre`, `orden` (def. 0), `activo`; de la migración 8: `imagen_url?` |
-| `productos` ✎ | Lo que se inventaría | `distribuidor_id`, `categoria_id?`, `nombre`, `descripcion?`, `marca?`, `sku?` (único por distribuidor; nulo o no vacío), `imagen_url?`, `unidad_base` (texto libre, def. `unidad`), `stock_fisico` (def. 0), `stock_comprometido` (def. 0), `activo` |
+| `productos` ✎ | Lo que se inventaría | `distribuidor_id`, `categoria_id?`, `nombre`, `descripcion?`, `marca?`, `sku?` (único por distribuidor; nulo o no vacío), `imagen_url?`, `unidad_base` (texto libre, def. `unidad`), `stock_fisico` (def. 0), `stock_comprometido` (def. 0), `activo`; de la migración 9: `acepta_credito` (def. `true`) |
 | `presentaciones` ✎ | Lo que se vende | `distribuidor_id`, `producto_id`, `nombre`, `factor` (> 0), `precio_base_centimos` (≥ 0), `orden`, `activo` |
 | `precios_volumen` ✎ | Precio desde cierta cantidad | `distribuidor_id`, `presentacion_id`, `cantidad_minima` (> 0), `precio_centimos` (≥ 0); único por (`presentacion_id`, `cantidad_minima`) |
 | `listas_precios` ✎ | Lista opcional por tipo de cliente | `distribuidor_id`, `nombre`, `activo` |
@@ -276,7 +277,7 @@ Grants por columna (lo que la API acepta en `insert` / `update`; lo demás falla
 | `perfiles` | — | `nombre` |
 | `clientes_negocio` | todas | todas (el trigger protege `id`, `distribuidor_id`, lista y crédito) |
 | `categorias` | `id`, `distribuidor_id`, `nombre`, `orden`, `activo`, `imagen_url` | `nombre`, `orden`, `activo`, `imagen_url` |
-| `productos` | `id`, `distribuidor_id`, `categoria_id`, `nombre`, `descripcion`, `marca`, `sku`, `imagen_url`, `unidad_base`, `activo` | las mismas salvo `id` y `distribuidor_id` |
+| `productos` | `id`, `distribuidor_id`, `categoria_id`, `nombre`, `descripcion`, `marca`, `sku`, `imagen_url`, `unidad_base`, `activo`, `acepta_credito` | las mismas salvo `id` y `distribuidor_id` |
 | `presentaciones` | `id`, `distribuidor_id`, `producto_id`, `nombre`, `factor`, `precio_base_centimos`, `orden`, `activo` | `nombre`, `factor`, `precio_base_centimos`, `orden`, `activo` |
 | `precios_volumen` | `id`, `distribuidor_id`, `presentacion_id`, `cantidad_minima`, `precio_centimos` | `cantidad_minima`, `precio_centimos` |
 | `listas_precios` | `id`, `distribuidor_id`, `nombre`, `activo` | `nombre`, `activo` |
@@ -306,7 +307,7 @@ Los parámetros con valor por defecto van al final: **la app los pasa por nombre
 | `P0001` | Stock insuficiente (o un ajuste que deja el físico por debajo del comprometido) |
 | `P0002` | No existe, o quien llama no puede verlo (pedido, pago, presentación, suscripción, distribuidor) |
 | `P0003` | Distribuidor que no está en `prueba` ni `activo`, o bodega inactiva en un pedido que admin o vendedor crean a su nombre (un cliente con la bodega inactiva recibe `42501`: su membresía ya no cuenta) |
-| `P0004` | Crédito no habilitado, límite excedido o deuda vencida |
+| `P0004` | Crédito no habilitado, producto que solo se vende al contado, límite excedido o deuda vencida |
 | `P0005` | Demasiados intentos: de canje en `canjear_invitacion` (por cuenta) o de consulta en `consultar_invitacion` (por dirección de red). Solo esas dos |
 | `P0006` | Operación no válida para el estado actual: transición de pedido inválida, pago sobre pedido cancelado, pago ya anulado, cancelar con pagos activos, revocar una invitación usada, dejar a un distribuidor sin admin activo, pagar una suscripción cancelada o que dejaría dos vigentes |
 
@@ -459,7 +460,8 @@ Los mensajes están en español y pueden cambiar; la app decide por el código, 
   `P0002` presentación inexistente, inactiva (o su producto, o la categoría de su producto;
   un producto sin categoría vale) o de otro distribuidor; `P0001` stock
   insuficiente (el mensaje nombra el producto); `P0003` distribuidor fuera de `prueba`/`activo` o
-  bodega inactiva en un pedido a su nombre (admin o vendedor); `P0004` crédito no habilitado, límite excedido o deuda vencida.
+  bodega inactiva en un pedido a su nombre (admin o vendedor); `P0004` crédito no habilitado, producto que solo se vende al contado
+  (el mensaje lo nombra: `<producto> solo se vende al contado`), límite excedido o deuda vencida.
 - Notas:
   - Lee el estado del distribuidor **sin bloquear su fila**: una suspensión confirmada en el mismo
     instante puede dejar pasar un pedido.
@@ -476,6 +478,11 @@ Los mensajes están en español y pueden cambiar; la app decide por el código, 
 
 **Reglas de crédito** (solo con `p_condicion_pago = 'credito'`, con la bodega bloqueada):
 - La bodega debe tener `credito_habilitado`.
+- Desde la migración 9: todos los productos del pedido deben tener `acepta_credito = true`. Si
+  alguno no, se rechaza nombrando uno (el primero por nombre). Vale también para los pedidos que
+  admin o vendedor crean a nombre de la bodega. Al contado ese producto se pide sin restricción, y
+  los pedidos a crédito anteriores al cambio no se tocan. `acepta_credito` lo escribe solo el admin
+  (políticas de `productos`) y lo leen todos los que leen el producto.
 - Si tiene un pedido a crédito no cancelado con saldo > 0 y `vence_en` anterior a hoy (fecha en la
   zona horaria del distribuidor), se rechaza.
 - Deuda actual = suma de `saldo_pendiente_centimos` de sus pedidos a crédito no cancelados
@@ -806,7 +813,8 @@ Estado de cada app:
     disponible del producto (compartido entre sus presentaciones). Además elige entrega
     (`recojo` o `reparto`), condición de pago (`contado` o `credito`), método de pago y una nota
     (hasta 300 caracteres). `reparto` exige que la bodega tenga `direccion`. `credito` solo se
-    ofrece si la bodega tiene `credito_habilitado`; el crédito disponible es
+    ofrece si la bodega tiene `credito_habilitado`, y queda deshabilitado (la app dice por qué
+    producto) mientras el carrito tenga alguno con `acepta_credito = false`; el crédito disponible es
     `limite_credito_centimos` menos la deuda, que la app calcula sumando
     `saldo_pendiente_centimos` de los pedidos a crédito no cancelados con saldo (leídos de a 1000
     filas, el máximo de PostgREST). La base repite todas estas reglas (`crear_pedido`); las de la
@@ -954,6 +962,7 @@ Termina con `TODO OK`. En CI corre en el job `sql` de `.github/workflows/ci.yml`
 | `06_seguridad_test.sql` | Barrido: RLS, grants, `search_path`, políticas, montos `bigint`; `anon` ejecuta solo `consultar_invitacion` |
 | `07_registro_test.sql` | `consultar_invitacion` (datos, casos nulos, freno por dirección, orden de cabeceras y `x-forwarded-for` falsificado, cabecera ausente, limpieza de intentos viejos), `completar_datos_negocio` |
 | `08_categorias_test.sql` | `categorias.imagen_url`: el admin la pone, la cambia y la quita; la bodega la lee; vendedor, cliente y admin de otro distribuidor no la escriben |
+| `09_solo_contado_test.sql` | `productos.acepta_credito`: por defecto `true`, solo el admin lo cambia, la bodega lo lee; `crear_pedido` rechaza a crédito (`P0004`, nombrando el producto) sin dejar pedido ni reserva, y al contado pide normal |
 
 ---
 

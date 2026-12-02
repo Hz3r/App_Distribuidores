@@ -43,6 +43,18 @@ void main() {
     );
   });
 
+  test('P0004 por un producto solo contado: lo nombra y dice qué hacer', () {
+    final fallo = clasificarFallo(
+      error('P0004', 'Cigarros solo se vende al contado'),
+    );
+    expect(fallo.tipo, TipoFallo.soloContado);
+    expect(
+      fallo.mensaje,
+      'Cigarros solo se vende al contado. Elige Contado o quítalo del '
+      'carrito.',
+    );
+  });
+
   test('42501: sin acceso', () {
     final fallo = clasificarFallo(error('42501'));
     expect(fallo.tipo, TipoFallo.sinAcceso);

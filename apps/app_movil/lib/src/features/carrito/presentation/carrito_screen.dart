@@ -153,10 +153,13 @@ _Vista? _armarVista(WidgetRef ref) {
   final membresia = ref.watch(membresiaActivaProvider);
   final bodega = membresia?.clienteNegocio;
   final creditoHabilitado = bodega?.creditoHabilitado ?? false;
-  // Las mismas opciones que usa el envío: sin crédito, se pide al contado.
+  final resumen = resumirCarrito(catalogo, carrito);
+  // Las mismas opciones que usa el envío: sin crédito, o con un producto que
+  // solo se vende al contado, se pide al contado.
   final opciones = normalizarOpciones(
     ref.watch(opcionesPedidoActualesProvider),
     creditoHabilitado: creditoHabilitado,
+    hayProductosSoloContado: resumen.productosSoloContado.isNotEmpty,
   );
 
   final distribuidorId = membresia?.distribuidorId;
@@ -167,7 +170,7 @@ _Vista? _armarVista(WidgetRef ref) {
   }
   final valorDeuda = deuda?.value;
   return _Vista(
-    resumen: resumirCarrito(catalogo, carrito),
+    resumen: resumen,
     opciones: opciones,
     bodega: bodega,
     distribuidorId: distribuidorId,
@@ -247,6 +250,7 @@ class _Detalle extends ConsumerWidget {
           alCambiarDireccion: () =>
               context.go(AppRutas.datosNegocioDesdeCarrito),
           creditoHabilitado: bodega?.creditoHabilitado ?? false,
+          productosSoloContado: vista.resumen.productosSoloContado,
           creditoDisponible: vista.creditoDisponible,
           consultandoCredito: vista.consultandoCredito,
           falloCredito: vista.falloCredito,

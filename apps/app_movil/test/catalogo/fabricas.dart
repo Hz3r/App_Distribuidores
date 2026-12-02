@@ -43,6 +43,7 @@ Producto producto(
   int stockFisico = 120,
   int stockComprometido = 0,
   bool activo = true,
+  bool aceptaCredito = true,
   List<Presentacion>? presentaciones,
 }) => Producto(
   id: id,
@@ -55,6 +56,7 @@ Producto producto(
   stockComprometido: stockComprometido,
   activo: activo,
   creadoEn: _creado,
+  aceptaCredito: aceptaCredito,
   presentaciones: presentaciones ?? [presentacion('$id-u', productoId: id)],
 );
 

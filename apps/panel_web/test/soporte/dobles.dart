@@ -153,6 +153,7 @@ Producto producto(
   int fisico = 100,
   int comprometido = 0,
   bool activo = true,
+  bool aceptaCredito = true,
   List<Presentacion> presentaciones = const [],
 }) {
   return Producto(
@@ -167,6 +168,7 @@ Producto producto(
     stockComprometido: comprometido,
     activo: activo,
     creadoEn: DateTime.utc(2026),
+    aceptaCredito: aceptaCredito,
     presentaciones: presentaciones,
   );
 }
@@ -311,7 +313,8 @@ class CatalogoDoble implements CatalogoRepositorio {
       'crearProducto',
       '$distribuidorId ${datos.nombre} unidad=${datos.unidadBase} '
           'categoria=${datos.categoriaId} activo=${datos.activo}'
-          '${datos.imagenUrl == null ? '' : ' foto=${datos.imagenUrl}'}',
+          '${datos.imagenUrl == null ? '' : ' foto=${datos.imagenUrl}'}'
+          '${datos.aceptaCredito ? '' : ' soloContado'}',
     );
     return 'p-nuevo';
   }
@@ -324,7 +327,8 @@ class CatalogoDoble implements CatalogoRepositorio {
     _anotar(
       'actualizarProducto',
       '$productoId ${datos.nombre}'
-          '${datos.imagenUrl == null ? '' : ' foto=${datos.imagenUrl}'}',
+          '${datos.imagenUrl == null ? '' : ' foto=${datos.imagenUrl}'}'
+          '${datos.aceptaCredito ? '' : ' soloContado'}',
     );
   }
 

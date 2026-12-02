@@ -128,7 +128,15 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
     ];
     final porId = {for (final o in opciones) o.presentacion.id: o};
     final cliente = clientes.where((c) => c.id == _clienteId).firstOrNull;
-    final puedeCredito = cliente?.creditoHabilitado ?? false;
+    final clienteConCredito = cliente?.creditoHabilitado ?? false;
+    // Productos elegidos que solo se venden al contado, sin repetir.
+    final soloContado = <String>{
+      for (final linea in _lineas)
+        if (porId[linea.presentacionId] case final o?
+            when !o.producto.aceptaCredito)
+          o.producto.nombre,
+    };
+    final puedeCredito = clienteConCredito && soloContado.isEmpty;
     final error = _error;
 
     var total = 0;
@@ -261,7 +269,13 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
                               valor: _condicion,
                               ayuda: cliente == null || puedeCredito
                                   ? null
-                                  : 'Este cliente no tiene crédito.',
+                                  : !clienteConCredito
+                                  ? 'Este cliente no tiene crédito.'
+                                  : soloContado.length == 1
+                                  ? '${soloContado.first} solo se vende al '
+                                        'contado.'
+                                  : '${soloContado.length} productos de este '
+                                        'pedido solo se venden al contado.',
                               opciones: [
                                 const OpcionSelector(
                                   valor: CondicionPago.contado,
@@ -386,8 +400,11 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
   String _detalleDe(_Opcion opcion) {
     final disponible = opcion.presentacion.disponiblePara(opcion.producto);
     final marca = opcion.producto.marca?.trim() ?? '';
-    final queda = disponible > 0 ? 'Disponibles: $disponible' : 'Agotado';
-    return marca.isEmpty ? queda : '$marca · $queda';
+    return [
+      if (marca.isNotEmpty) marca,
+      disponible > 0 ? 'Disponibles: $disponible' : 'Agotado',
+      if (!opcion.producto.aceptaCredito) 'Solo contado',
+    ].join(' · ');
   }
 
   Widget _filaLinea(
@@ -426,7 +443,14 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
             ],
             alCambiar: _guardando
                 ? null
-                : (v) => setState(() => linea.presentacionId = v),
+                : (v) => setState(() {
+                    linea.presentacionId = v;
+                    // Con un producto que solo se vende al contado, el
+                    // pedido entero va al contado.
+                    if (!(porId[v]?.producto.aceptaCredito ?? true)) {
+                      _condicion = CondicionPago.contado;
+                    }
+                  }),
             validator: (v) => v == null ? 'Elige un producto.' : null,
           ),
         ),

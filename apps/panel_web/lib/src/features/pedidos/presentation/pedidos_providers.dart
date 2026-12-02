@@ -411,8 +411,9 @@ String mensajeDePedidos(Object error) {
       'No se pueden registrar pedidos: tu cuenta está suspendida o el '
           'cliente está inactivo.',
     MotivoErrorPedidos.credito =>
-      'Este cliente no puede comprar a crédito ahora: no lo tiene '
-          'habilitado, supera su tope o tiene una deuda vencida.',
+      'Este pedido no puede ir a crédito: el cliente no lo tiene '
+          'habilitado, supera su tope, tiene una deuda vencida o lleva un '
+          'producto que solo se vende al contado.',
     MotivoErrorPedidos.estadoNoPermite =>
       'El pedido cambió y ya no admite esta acción. Si quieres cancelarlo, '
           'primero anula sus pagos.',

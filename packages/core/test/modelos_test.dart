@@ -334,12 +334,32 @@ void main() {
         });
 
         expect(producto.categoriaId, isNull);
+        // Una fila sin la columna (base anterior a la migración 9) vale
+        // como "acepta crédito".
+        expect(producto.aceptaCredito, isTrue);
         expect(producto.stockDisponible, 90);
         expect(producto.presentaciones, hasLength(1));
         expect(producto.presentaciones.single.factor, 12);
         expect(producto.presentaciones.single.disponiblePara(producto), 7);
       },
     );
+
+    test('Producto lee que solo se vende al contado', () {
+      final producto = Producto.fromJson(<String, dynamic>{
+        'id': 'p1',
+        'distribuidor_id': 'd1',
+        'nombre': 'Cigarros',
+        'unidad_base': 'cajetilla',
+        'stock_fisico': 10,
+        'stock_comprometido': 0,
+        'activo': true,
+        'creado_en': '2026-11-22T18:00:00Z',
+        'acepta_credito': false,
+      });
+
+      expect(producto.aceptaCredito, isFalse);
+      expect(producto.toJson()['acepta_credito'], isFalse);
+    });
 
     test('Presentacion con precios_volumen embebidos', () {
       final presentacion = Presentacion.fromJson(<String, dynamic>{

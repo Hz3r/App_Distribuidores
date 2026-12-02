@@ -48,6 +48,14 @@ CatalogoDoble catalogoDemo() => CatalogoDoble(
       activo: false,
       presentaciones: [presentacion('ron', productoId: 'p2')],
     ),
+    producto(
+      'p3',
+      nombre: 'Cigarros Sueltos',
+      aceptaCredito: false,
+      presentaciones: [
+        presentacion('caj', productoId: 'p3', nombre: 'Cajetilla', precio: 900),
+      ],
+    ),
   ],
 );
 
@@ -458,6 +466,67 @@ void main() {
     expect(find.text('Pedido #99'), findsOneWidget);
   });
 
+  testWidgets('nuevo pedido: con un producto que solo se vende al contado no '
+      'se ofrece crédito, y vuelve al quitarlo', (tester) async {
+    final pedidos = await montar(tester);
+
+    Future<void> elegir(String selector, String opcion) async {
+      await tester.tap(find.widgetWithText(SelectorBuscable<String>, selector));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(opcion).last);
+      await tester.pumpAndSettle();
+    }
+
+    final formaDePago = find.widgetWithText(
+      SelectorBuscable<CondicionPago>,
+      'Forma de pago',
+    );
+    Future<void> abrirFormaDePago() async {
+      await tester.ensureVisible(formaDePago);
+      await tester.tap(formaDePago);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.text('Nuevo pedido'));
+    await tester.pumpAndSettle();
+    // Bodega El Roble tiene crédito: con un producto normal se puede elegir.
+    await elegir('Cliente', 'Bodega El Roble');
+    await elegir('Producto 1', 'Cerveza Lager · Caja x12');
+    await abrirFormaDePago();
+    await tester.tap(find.text('A crédito').last);
+    await tester.pumpAndSettle();
+
+    // Al sumar los cigarros, que solo se venden al contado, el pedido
+    // vuelve al contado y se explica por qué.
+    await tester.tap(find.text('Agregar producto'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(SelectorBuscable<String>, 'Producto 2'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Solo contado'), findsOneWidget);
+    await tester.tap(find.text('Cigarros Sueltos · Cajetilla').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Cigarros Sueltos solo se vende al contado.'),
+      findsOneWidget,
+    );
+    await abrirFormaDePago();
+    expect(find.text('A crédito'), findsNothing);
+    await tester.tap(find.text('Al contado').last);
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Registrar pedido'));
+    await tester.tap(find.text('Registrar pedido'));
+    await tester.pumpAndSettle();
+
+    expect(pedidos.llamadas, [
+      'crearPedido d1 cliente=c1 cajax1,cajx1 reparto contado metodo=null '
+          'nota=',
+    ]);
+  });
+
   testWidgets('nuevo pedido: se puede registrar para que el cliente pase a '
       'recogerlo', (tester) async {
     final pedidos = await montar(tester);
@@ -553,7 +622,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining('no puede comprar a crédito ahora'),
+      find.textContaining('Este pedido no puede ir a crédito'),
       findsOneWidget,
     );
     expect(find.text('Nuevo pedido'), findsWidgets);

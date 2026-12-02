@@ -174,6 +174,79 @@ void main() {
     expect(find.text('Crear producto'), findsNothing);
   });
 
+  testWidgets('un producto nuevo acepta crédito salvo que se apague: '
+      'entonces se guarda como solo contado', (tester) async {
+    final catalogo = catalogoDemo();
+    await montarSeccion(tester, const ProductosScreen(), catalogo: catalogo);
+
+    await tester.tap(find.text('Nuevo producto'));
+    await tester.pumpAndSettle();
+
+    final credito = find.widgetWithText(
+      SwitchListTile,
+      'Se puede pagar a crédito',
+    );
+    await tester.ensureVisible(credito);
+    // Por defecto se vende al contado y a crédito.
+    expect(tester.widget<SwitchListTile>(credito).value, isTrue);
+    await tester.tap(credito);
+    await tester.pump();
+    expect(tester.widget<SwitchListTile>(credito).value, isFalse);
+
+    await tester.enterText(campoCon('Nombre'), 'Cigarros');
+    await tester.enterText(campoCon('Precio'), '9');
+    await tester.ensureVisible(find.text('Crear producto'));
+    await tester.tap(find.text('Crear producto'));
+    await tester.pumpAndSettle();
+
+    expect(catalogo.llamadas, [
+      'crearProducto d1 Cigarros unidad=unidad categoria=null activo=true '
+          'soloContado',
+      'crearPresentacion p-nuevo Unidad x1 900 orden=0',
+    ]);
+  });
+
+  testWidgets('un producto solo contado se marca en la lista, y al editarlo '
+      'se puede volver a aceptar crédito', (tester) async {
+    final catalogo = catalogoDemo();
+    catalogo.productos = [
+      for (final p in catalogo.productos)
+        p.id == 'p1' ? p.copyWith(aceptaCredito: false) : p,
+    ];
+    await montarSeccion(tester, const ProductosScreen(), catalogo: catalogo);
+
+    expect(find.text('Solo contado'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Editar Cerveza Lager'));
+    await tester.pumpAndSettle();
+    final credito = find.widgetWithText(
+      SwitchListTile,
+      'Se puede pagar a crédito',
+    );
+    await tester.ensureVisible(credito);
+    expect(tester.widget<SwitchListTile>(credito).value, isFalse);
+
+    // Sin tocarlo, guardar lo deja como estaba.
+    await tester.ensureVisible(find.text('Guardar cambios'));
+    await tester.tap(find.text('Guardar cambios'));
+    await tester.pumpAndSettle();
+    expect(
+      catalogo.llamadas.first,
+      'actualizarProducto p1 Cerveza Lager soloContado',
+    );
+
+    catalogo.llamadas.clear();
+    await tester.tap(find.byTooltip('Editar Cerveza Lager'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(credito);
+    await tester.tap(credito);
+    await tester.pump();
+    await tester.ensureVisible(find.text('Guardar cambios'));
+    await tester.tap(find.text('Guardar cambios'));
+    await tester.pumpAndSettle();
+    expect(catalogo.llamadas.first, 'actualizarProducto p1 Cerveza Lager');
+  });
+
   testWidgets('editar: abre con los datos, y un SKU repetido se explica sin '
       'cerrar el formulario', (tester) async {
     final catalogo = catalogoDemo()

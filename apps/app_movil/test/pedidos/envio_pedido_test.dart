@@ -21,8 +21,13 @@ import '../sesion/acceso_fijo.dart';
 import '../soporte/dobles_cliente.dart';
 
 /// Catálogo de la prueba: "Cerveza Rubia" a [precio] con stock de [cajas]
-/// cajas, y "Cerveza Negra" a S/ 45.00 con stock para 120 cajas.
-Catalogo catalogoCon({int precio = 6290, int cajas = 340}) => Catalogo(
+/// cajas, y "Cerveza Negra" a S/ 45.00 con stock para 120 cajas, que solo se
+/// vende al contado si [negraSoloContado].
+Catalogo catalogoCon({
+  int precio = 6290,
+  int cajas = 340,
+  bool negraSoloContado = false,
+}) => Catalogo(
   distribuidorId: 'd1',
   clienteNegocioId: 'cn-d1',
   categorias: [categoria('c1')],
@@ -44,6 +49,7 @@ Catalogo catalogoCon({int precio = 6290, int cajas = 340}) => Catalogo(
     producto(
       'p2',
       nombre: 'Cerveza Negra 330 ml',
+      aceptaCredito: !negraSoloContado,
       presentaciones: [
         presentacion(
           'p2-caja',
@@ -352,6 +358,72 @@ void main() {
     expect((await envio().confirmar(totalMostrado: 4500))?.id, 'ped-1');
 
     expect(pedidos.llamadasCrear.single.condicion, CondicionPago.credito);
+  });
+
+  test('crédito con un producto que ya se veía solo contado: envía al '
+      'contado, como lo muestra el carrito', () async {
+    montar(activa: bodega(creditoHabilitado: true, limite: 100000));
+    catalogos.catalogo = catalogoCon(negraSoloContado: true);
+    // El catálogo que la bodega tiene a la vista ya trae el cambio.
+    container.invalidate(catalogoProvider);
+    await container.read(catalogoProvider.future);
+    agregar('p2-caja', 1);
+    container
+        .read(opcionesPedidoActualesProvider.notifier)
+        .fijar(const OpcionesPedido(condicion: CondicionPago.credito));
+
+    expect((await envio().confirmar(totalMostrado: 4500))?.id, 'ped-1');
+
+    expect(pedidos.llamadasCrear.single.condicion, CondicionPago.contado);
+  });
+
+  test('crédito y el producto pasa a solo contado al confirmar: no envía y '
+      'lo explica', () async {
+    montar(activa: bodega(creditoHabilitado: true, limite: 100000));
+    await container.read(catalogoProvider.future);
+    agregar('p2-caja', 1);
+    container
+        .read(opcionesPedidoActualesProvider.notifier)
+        .fijar(const OpcionesPedido(condicion: CondicionPago.credito));
+    // El distribuidor lo cambió mientras la bodega veía "Crédito" elegido.
+    catalogos.catalogo = catalogoCon(negraSoloContado: true);
+
+    expect(await envio().confirmar(totalMostrado: 4500), isNull);
+
+    expect(pedidos.llamadasCrear, isEmpty);
+    expect(
+      estado().aviso,
+      'Cerveza Negra 330 ml solo se vende al contado. Elige Contado o '
+      'quítalo del carrito.',
+    );
+    expect(carrito(), {'p2-caja': 1});
+  });
+
+  test('P0004 por solo contado: avisa con el producto y recarga el '
+      'catálogo', () async {
+    montar(activa: bodega(creditoHabilitado: true, limite: 100000));
+    await container.read(catalogoProvider.future);
+    agregar('p2-caja', 1);
+    container
+        .read(opcionesPedidoActualesProvider.notifier)
+        .fijar(const OpcionesPedido(condicion: CondicionPago.credito));
+    pedidos.errorCrear = error(
+      'P0004',
+      'Cerveza Negra 330 ml solo se vende al contado',
+    );
+    final cargasAntes = catalogos.cargas;
+
+    expect(await envio().confirmar(totalMostrado: 4500), isNull);
+    await container.read(catalogoProvider.future);
+
+    expect(
+      estado().aviso,
+      'Cerveza Negra 330 ml solo se vende al contado. Elige Contado o '
+      'quítalo del carrito.',
+    );
+    expect(carrito(), {'p2-caja': 1});
+    // La relectura de confirmar y la que sigue al rechazo.
+    expect(catalogos.cargas, cargasAntes + 2);
   });
 
   test('si la bodega perdió el crédito, envía al contado', () async {

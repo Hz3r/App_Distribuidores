@@ -71,6 +71,9 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
   String? _categoriaId;
   bool _activo = true;
 
+  /// Apagado, el producto solo se vende al contado.
+  bool _aceptaCredito = true;
+
   /// Qué hacer con la foto al guardar.
   CambioImagen _foto = const MantenerImagen();
   String? _errorFoto;
@@ -94,6 +97,7 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
     _descripcion = TextEditingController(text: producto?.descripcion ?? '');
     _categoriaId = producto?.categoriaId;
     _activo = producto?.activo ?? true;
+    _aceptaCredito = producto?.aceptaCredito ?? true;
     _presentaciones = [
       for (final p in producto?.presentaciones ?? const <Presentacion>[])
         _FilaPresentacion(
@@ -203,6 +207,7 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
               sku: _sku.text,
               descripcion: _descripcion.text,
               activo: _activo,
+              aceptaCredito: _aceptaCredito,
             ),
             presentaciones: [
               for (final fila in _presentaciones)
@@ -468,6 +473,18 @@ class _ProductoFormularioState extends ConsumerState<ProductoFormulario> {
                         onChanged: _guardando
                             ? null
                             : (v) => setState(() => _activo = v),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Se puede pagar a crédito'),
+                        subtitle: const Text(
+                          'Si lo apagas, este producto solo se vende al '
+                          'contado, aunque el cliente tenga crédito.',
+                        ),
+                        value: _aceptaCredito,
+                        onChanged: _guardando
+                            ? null
+                            : (v) => setState(() => _aceptaCredito = v),
                       ),
                       if (error != null) ...[
                         const SizedBox(height: 8),

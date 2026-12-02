@@ -15,6 +15,7 @@ class DatosProducto {
     this.descripcion,
     this.imagenUrl,
     this.activo = true,
+    this.aceptaCredito = true,
   });
 
   final String nombre;
@@ -30,6 +31,10 @@ class DatosProducto {
   final String? imagenUrl;
   final bool activo;
 
+  /// Si es `false`, el producto solo se vende al contado (contrato,
+  /// migración 9).
+  final bool aceptaCredito;
+
   /// Los mismos datos con otra foto.
   DatosProducto conImagen(String? url) => DatosProducto(
     nombre: nombre,
@@ -40,6 +45,7 @@ class DatosProducto {
     descripcion: descripcion,
     imagenUrl: url,
     activo: activo,
+    aceptaCredito: aceptaCredito,
   );
 }
 

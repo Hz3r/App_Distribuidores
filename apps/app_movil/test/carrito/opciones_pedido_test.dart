@@ -22,8 +22,14 @@ ClienteNegocio bodega({
   limiteCreditoCentimos: limite,
 );
 
-/// Un carrito de [cantidad] unidades de un producto de S/ 10 con stock.
-ResumenCarrito resumenDe({int cantidad = 1, bool conProblema = false}) {
+/// Un carrito de [cantidad] unidades de un producto de S/ 10 con stock. Con
+/// [soloContado], lleva además una unidad de cada producto con ese nombre,
+/// que solo se venden al contado.
+ResumenCarrito resumenDe({
+  int cantidad = 1,
+  bool conProblema = false,
+  List<String> soloContado = const [],
+}) {
   final catalogo = Catalogo(
     distribuidorId: 'd1',
     clienteNegocioId: 'cn-d1',
@@ -36,12 +42,17 @@ ResumenCarrito resumenDe({int cantidad = 1, bool conProblema = false}) {
           presentacion('p1-u', productoId: 'p1', precioBase: 1000),
         ],
       ),
+      for (final nombre in soloContado)
+        producto('sc-$nombre', nombre: nombre, aceptaCredito: false),
     ],
     preciosLista: const {},
   );
   var carrito = const Carrito.vacio();
   if (cantidad > 0) {
     carrito = carrito.agregar('p1-u', cantidad, disponible: 100);
+  }
+  for (final nombre in soloContado) {
+    carrito = carrito.agregar('sc-$nombre-u', 1, disponible: 100);
   }
   if (conProblema) carrito = carrito.agregar('fantasma', 1, disponible: 10);
   return resumirCarrito(catalogo, carrito);
@@ -165,6 +176,34 @@ void main() {
       );
     });
 
+    test('a crédito con un producto solo contado: lo nombra', () {
+      const credito = OpcionesPedido(condicion: CondicionPago.credito);
+      expect(
+        motivo(
+          resumen: resumenDe(soloContado: ['Cigarros']),
+          opciones: credito,
+          bodegaDada: bodega(credito: true, limite: 100000),
+          credito: 100000,
+        ),
+        'Cigarros solo se vende al contado. Elige Contado o quítalo del '
+        'carrito.',
+      );
+      expect(
+        motivo(
+          resumen: resumenDe(soloContado: ['Cigarros', 'Hielo']),
+          opciones: credito,
+          bodegaDada: bodega(credito: true, limite: 100000),
+          credito: 100000,
+        ),
+        '2 productos de tu carrito solo se venden al contado. Elige Contado '
+        'o quítalos del carrito.',
+      );
+    });
+
+    test('al contado, un producto solo contado no bloquea', () {
+      expect(motivo(resumen: resumenDe(soloContado: ['Cigarros'])), isNull);
+    });
+
     test('reparto sin dirección', () {
       const texto = 'Agrega la dirección de tu negocio para pedir con reparto.';
       expect(motivo(bodegaDada: bodega(direccion: null)), texto);
@@ -252,6 +291,18 @@ void main() {
 
     test('con crédito habilitado no cambia nada', () {
       expect(normalizarOpciones(aCredito, creditoHabilitado: true), aCredito);
+    });
+
+    test('con un producto solo contado en el carrito pasa a contado', () {
+      final normalizadas = normalizarOpciones(
+        aCredito,
+        creditoHabilitado: true,
+        hayProductosSoloContado: true,
+      );
+
+      expect(normalizadas.condicion, CondicionPago.contado);
+      expect(normalizadas.metodo, MetodoPago.transferencia);
+      expect(normalizadas.nota, 'hola');
     });
 
     test('al contado no cambia nada, haya o no crédito', () {

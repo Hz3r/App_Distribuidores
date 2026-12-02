@@ -17,6 +17,7 @@ class TarjetaEntregaPago extends StatefulWidget {
     required this.direccion,
     required this.alCambiarDireccion,
     required this.creditoHabilitado,
+    required this.productosSoloContado,
     required this.creditoDisponible,
     required this.consultandoCredito,
     required this.falloCredito,
@@ -35,6 +36,10 @@ class TarjetaEntregaPago extends StatefulWidget {
 
   /// La bodega puede pedir a crédito: solo entonces existe esa opción.
   final bool creditoHabilitado;
+
+  /// Productos del carrito que solo se venden al contado. Con alguno,
+  /// "Crédito" se ve pero no se puede elegir, y se dice por qué.
+  final List<String> productosSoloContado;
 
   /// `null` mientras no se conoce (consultando o con error).
   final int? creditoDisponible;
@@ -79,6 +84,7 @@ class _TarjetaEntregaPagoState extends State<TarjetaEntregaPago> {
     final suave = textos.bodyMedium?.copyWith(color: ColoresApp.textoSuave);
     final direccion = widget.direccion?.trim() ?? '';
     final alCambiar = widget.habilitado ? widget.alCambiar : null;
+    final soloContado = widget.productosSoloContado;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -135,6 +141,9 @@ class _TarjetaEntregaPagoState extends State<TarjetaEntregaPago> {
                 ? CondicionPago.values
                 : const [CondicionPago.contado],
             elegido: _opciones.condicion,
+            deshabilitados: soloContado.isEmpty
+                ? const {}
+                : const {CondicionPago.credito},
             etiqueta: (c) => switch (c) {
               CondicionPago.contado => 'Contado',
               CondicionPago.credito => 'Crédito',
@@ -143,7 +152,15 @@ class _TarjetaEntregaPagoState extends State<TarjetaEntregaPago> {
                 ? null
                 : (c) => alCambiar(_opciones.copyWith(condicion: c)),
           ),
-          if (widget.creditoHabilitado) ...[
+          if (widget.creditoHabilitado && soloContado.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              '${avisoSoloContado(soloContado)} Para pagar a crédito, '
+              '${soloContado.length == 1 ? 'quítalo' : 'quítalos'} del '
+              'carrito.',
+              style: suave,
+            ),
+          ] else if (widget.creditoHabilitado) ...[
             const SizedBox(height: 2),
             _LineaCredito(
               disponible: widget.creditoDisponible,
@@ -270,11 +287,15 @@ class _Opciones<T> extends StatelessWidget {
     required this.elegido,
     required this.etiqueta,
     required this.alElegir,
+    this.deshabilitados = const {},
   });
 
   final List<T> valores;
   final T elegido;
   final String Function(T) etiqueta;
+
+  /// Opciones que se ven pero no se pueden elegir.
+  final Set<T> deshabilitados;
 
   /// `null` deja todas deshabilitadas.
   final ValueChanged<T>? alElegir;
@@ -290,7 +311,9 @@ class _Opciones<T> extends StatelessWidget {
             label: Text(etiqueta(valor)),
             selected: valor == elegido,
             showCheckmark: false,
-            onSelected: alElegir == null ? null : (_) => alElegir!(valor),
+            onSelected: alElegir == null || deshabilitados.contains(valor)
+                ? null
+                : (_) => alElegir!(valor),
             backgroundColor: Colors.white,
             selectedColor: ColoresApp.azul,
             labelStyle: TextStyle(

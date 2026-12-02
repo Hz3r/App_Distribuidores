@@ -28,6 +28,10 @@ abstract class Producto with _$Producto {
     required int stockComprometido,
     required bool activo,
     required DateTime creadoEn,
+
+    /// Si es `false`, solo se vende al contado: `crear_pedido` rechaza un
+    /// pedido a crédito que lo incluya.
+    @Default(true) bool aceptaCredito,
     @Default(<Presentacion>[]) List<Presentacion> presentaciones,
   }) = _Producto;
 

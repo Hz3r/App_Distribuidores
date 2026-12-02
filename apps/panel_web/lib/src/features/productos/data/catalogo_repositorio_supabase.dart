@@ -214,6 +214,7 @@ class CatalogoRepositorioSupabase implements CatalogoRepositorio {
     'imagen_url': datos.imagenUrl,
     'unidad_base': datos.unidadBase,
     'activo': datos.activo,
+    'acepta_credito': datos.aceptaCredito,
   };
 
   Map<String, Object?> _columnasPresentacion(

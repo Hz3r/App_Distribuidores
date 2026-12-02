@@ -140,9 +140,18 @@ class EnvioPedido extends _$EnvioPedido {
     ref.read(carritoBloqueadoProvider.notifier).fijar(true);
 
     final carrito = ref.read(carritoActualProvider);
+    // Con el catálogo que la persona tiene a la vista, igual que el carrito:
+    // si ahí un producto ya era solo contado, vio "Contado" y eso se envía.
+    final catalogoVisto = ref.read(catalogoProvider).value;
     final opciones = normalizarOpciones(
       ref.read(opcionesPedidoActualesProvider),
       creditoHabilitado: bodega.creditoHabilitado,
+      hayProductosSoloContado:
+          catalogoVisto != null &&
+          resumirCarrito(
+            catalogoVisto,
+            carrito,
+          ).productosSoloContado.isNotEmpty,
     );
 
     // Con los precios y el stock de ahora, no con los de cuando se abrió el
@@ -253,7 +262,10 @@ class EnvioPedido extends _$EnvioPedido {
       }
       // La base respondió: ese pedido no existe.
       if (_clavePendiente == clave) _clavePendiente = null;
-      if (fallo.tipo case TipoFallo.stock || TipoFallo.noDisponible) {
+      if (fallo.tipo
+          case TipoFallo.stock ||
+              TipoFallo.noDisponible ||
+              TipoFallo.soloContado) {
         ref.invalidate(catalogoProvider);
       }
       return _noEnviado(fallo.mensaje);

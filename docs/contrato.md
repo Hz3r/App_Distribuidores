@@ -45,9 +45,9 @@ Migraciones, en orden (cada una pasa sus pruebas sin las siguientes):
 | 6 | `supabase/migrations/20261122150000_ajustes_post_revision.sql` | Ajustes tras la revisión: catálogo visible para cliente y repartidor, `crear_pedido` rechaza categorías inactivas, `execute` de `public.rls_auto_enable()` |
 | 7 | `supabase/migrations/20261125100000_registro_por_invitacion.sql` | Registro por invitación: `intentos_consulta`, `consultar_invitacion` (sin sesión), `completar_datos_negocio`. Aplicada en DEV el 2026-11-25 |
 | 8 | `supabase/migrations/20261202100000_imagen_de_categoria.sql` | Imagen de la categoría: `categorias.imagen_url` y sus permisos por columna. Aplicada en DEV el 2026-12-02 |
-| 9 | `supabase/migrations/20261202110000_producto_solo_contado.sql` | Productos que solo se venden al contado: `productos.acepta_credito`, sus permisos por columna y la regla en `crear_pedido` |
-| 10 | `supabase/migrations/20261203100000_app_cliente_comprobante_direcciones_avisos.sql` | App del cliente: foto de perfil (`perfiles.avatar_ruta`, bucket `avatares`), `direcciones_entrega`, comprobante de pago (bucket `comprobantes`, `pedidos.comprobante_ruta`), `crear_pedido` con dirección y comprobante, `notificaciones` y `usuarios_de_mi_negocio` |
-| 11 | `supabase/migrations/20261203110000_comprobantes_de_pago.sql` | Revisión de comprobantes de pago: `comprobantes_pago`, `enviar_comprobante_pago`, `aprobar_comprobante_pago`, `rechazar_comprobante_pago`, el comprobante adjunto al pedir entra a la revisión (trigger `pedidos_comprobante_al_pedir`) y Realtime. Usa el bucket `comprobantes` de la migración 10 |
+| 9 | `supabase/migrations/20261202110000_producto_solo_contado.sql` | Productos que solo se venden al contado: `productos.acepta_credito`, sus permisos por columna y la regla en `crear_pedido`. Aplicada en DEV el 2026-12-02 |
+| 10 | `supabase/migrations/20261203100000_app_cliente_comprobante_direcciones_avisos.sql` | App del cliente: foto de perfil (`perfiles.avatar_ruta`, bucket `avatares`), `direcciones_entrega`, comprobante de pago (bucket `comprobantes`, `pedidos.comprobante_ruta`), `crear_pedido` con dirección y comprobante, `notificaciones` y `usuarios_de_mi_negocio`. Aplicada en DEV el 2026-12-02 |
+| 11 | `supabase/migrations/20261203110000_comprobantes_de_pago.sql` | Revisión de comprobantes de pago: `comprobantes_pago`, `enviar_comprobante_pago`, `aprobar_comprobante_pago`, `rechazar_comprobante_pago`, el comprobante adjunto al pedir entra a la revisión (trigger `pedidos_comprobante_al_pedir`) y Realtime. Usa el bucket `comprobantes` de la migración 10. Aplicada en DEV el 2026-12-02 |
 
 ### Tipos (enums)
 
@@ -1192,13 +1192,16 @@ Termina con `TODO OK`. En CI corre en el job `sql` de `.github/workflows/ci.yml`
       migración 11.)
 - [ ] Validación sobre Supabase real de la migración 11: que `enviar_comprobante_pago` y el
       trigger `pedidos_comprobante_al_pedir` funcionen con el `storage.objects` real, y Realtime
-      sobre `comprobantes_pago`.
+      sobre `comprobantes_pago`. Ya está aplicada en DEV (2026-12-02) y se comprobó que sus objetos
+      existen; falta probarla con un pedido y un comprobante reales.
 - [ ] Notificaciones push (FCM): hoy los avisos son solo dentro de la app. Falta inicializar
       Firebase (archivos de configuración que no van al repo), registrar el token con
       `registrar_dispositivo` y una Edge Function que envíe el push al insertarse la notificación.
 - [ ] Validación sobre Supabase real de la migración 10: políticas de `storage.objects` de los
       buckets `avatares` y `comprobantes`, que `crear_pedido` lea `storage.objects`, y Realtime
-      sobre `notificaciones`. En local se probaron contra el esquema `storage` simulado.
+      sobre `notificaciones`. En local se probaron contra el esquema `storage` simulado. Ya está
+      aplicada en DEV (2026-12-02) y se comprobó que sus objetos existen; falta probarla con datos
+      reales.
 
 - [ ] Proveedor de SMS para el login por celular (decisión de Hz3r y Jair103; tiene costo por
       mensaje). No cambia el esquema.

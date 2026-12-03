@@ -8,6 +8,7 @@ import 'package:app_movil/src/features/catalogo/domain/catalogo_repositorio.dart
 import 'package:app_movil/src/features/direcciones/domain/direcciones_repositorio.dart';
 import 'package:app_movil/src/features/inicio/domain/pedidos_resumen_repositorio.dart';
 import 'package:app_movil/src/features/notificaciones/domain/notificaciones_repositorio.dart';
+import 'package:app_movil/src/features/notificaciones/domain/push.dart';
 import 'package:app_movil/src/features/pagos/domain/cuenta_repositorio.dart';
 import 'package:app_movil/src/features/pedidos/domain/pedidos_repositorio.dart';
 import 'package:app_movil/src/features/perfil/domain/perfil_repositorio.dart';
@@ -695,5 +696,88 @@ class UsuariosNegocioRepositorioFijo implements UsuariosNegocioRepositorio {
     final fallo = error;
     if (fallo != null) throw fallo;
     return usuarios;
+  }
+}
+
+/// Doble de [PushServicio]. `iniciar` devuelve [permitido] (o lanza
+/// [errorIniciar]) y `token`, [tokenActual]. La prueba simula lo que hace
+/// Firebase con [cambiaToken], [tocaAviso] y [llegaEnPrimerPlano].
+class PushServicioFijo implements PushServicio {
+  PushServicioFijo({this.permitido = true, this.tokenActual = 'tok-1'});
+
+  bool permitido;
+  String? tokenActual;
+  Object? errorIniciar;
+  int inicios = 0;
+  int olvidos = 0;
+
+  final _tokens = StreamController<String>.broadcast();
+  final _aperturas = StreamController<AperturaPush>.broadcast();
+  final _primerPlano = StreamController<void>.broadcast();
+
+  void cambiaToken(String token) {
+    tokenActual = token;
+    _tokens.add(token);
+  }
+
+  void tocaAviso({String? pedidoId, String? distribuidorId}) => _aperturas.add(
+    AperturaPush(pedidoId: pedidoId, distribuidorId: distribuidorId),
+  );
+
+  void llegaEnPrimerPlano() => _primerPlano.add(null);
+
+  @override
+  String plataforma = 'android';
+
+  @override
+  Future<bool> iniciar() async {
+    inicios++;
+    final fallo = errorIniciar;
+    if (fallo != null) throw fallo;
+    return permitido;
+  }
+
+  @override
+  Future<String?> token() async => tokenActual;
+
+  @override
+  Stream<String> get tokensNuevos => _tokens.stream;
+
+  @override
+  Stream<AperturaPush> get aperturas => _aperturas.stream;
+
+  @override
+  Stream<void> get enPrimerPlano => _primerPlano.stream;
+
+  @override
+  Future<void> olvidarToken() async {
+    olvidos++;
+    tokenActual = null;
+  }
+}
+
+/// Doble de [DispositivosRepositorio]: anota lo registrado y lo quitado, y
+/// lanza [errorRegistrar] o [errorQuitar] si no son null.
+class DispositivosRepositorioFijo implements DispositivosRepositorio {
+  Object? errorRegistrar;
+  Object? errorQuitar;
+  final registrados = <({String token, String plataforma})>[];
+  final quitados = <String>[];
+
+  @override
+  Future<void> registrar({
+    required String token,
+    required String plataforma,
+  }) async {
+    final fallo = errorRegistrar;
+    if (fallo != null) throw fallo;
+    registrados.add((token: token, plataforma: plataforma));
+  }
+
+  @override
+  Future<void> quitar(String token) async {
+    quitados.add(token);
+    final fallo = errorQuitar;
+    if (fallo != null) throw fallo;
   }
 }

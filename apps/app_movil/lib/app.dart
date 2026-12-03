@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'src/config/rutas.dart';
+import 'src/features/notificaciones/domain/push.dart';
+import 'src/features/notificaciones/presentation/control_push.dart';
 import 'src/features/sesion/domain/acceso.dart';
 import 'src/features/sesion/presentation/control_acceso.dart';
+import 'src/features/sesion/presentation/sesion_activa.dart';
 import 'src/router/app_router.dart';
 import 'src/shared/tema_app.dart';
 
@@ -30,6 +34,21 @@ class _AppMovilState extends ConsumerState<AppMovil> {
       final aviso = acceso.aviso;
       if (aviso == null) return;
       _avisos.currentState?.showSnackBar(SnackBar(content: Text(aviso)));
+    });
+
+    // Push: registra el dispositivo mientras hay sesión y, cuando la persona
+    // toca un aviso, abre su pedido (o "Notificaciones").
+    ref.listen(controlPushProvider, (_, apertura) {
+      if (apertura == null) return;
+      final ruta = rutaDeApertura(
+        apertura,
+        distribuidorActivo: ref.read(membresiaActivaProvider)?.distribuidorId,
+      );
+      if (ruta == AppRutas.notificaciones) {
+        router.push(ruta);
+      } else {
+        router.go(ruta);
+      }
     });
 
     return MaterialApp.router(

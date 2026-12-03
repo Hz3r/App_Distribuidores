@@ -13,6 +13,8 @@ import 'package:app_movil/src/features/direcciones/presentation/direcciones_prov
 import 'package:app_movil/src/features/inicio/domain/pedidos_resumen_repositorio.dart';
 import 'package:app_movil/src/features/inicio/presentation/inicio_providers.dart';
 import 'package:app_movil/src/features/notificaciones/domain/notificaciones_repositorio.dart';
+import 'package:app_movil/src/features/notificaciones/domain/push.dart';
+import 'package:app_movil/src/features/notificaciones/presentation/control_push.dart';
 import 'package:app_movil/src/features/notificaciones/presentation/notificaciones_providers.dart';
 import 'package:app_movil/src/features/pagos/domain/cuenta_repositorio.dart';
 import 'package:app_movil/src/features/pagos/presentation/cuenta_providers.dart';
@@ -165,6 +167,8 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
   ComprobantesRepositorio? comprobantes,
   AvisosPagoRepositorio? avisosPago,
   ElegirImagen? elegirImagen,
+  PushServicio? push,
+  DispositivosRepositorio? dispositivos,
   String ubicacion = AppRutas.catalogo,
   double ancho = 390,
   ControlAcceso? control,
@@ -217,6 +221,12 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
       ),
       elegirImagenProvider.overrideWithValue(
         elegirImagen ?? ElegirImagenFijo().call,
+      ),
+      // Sin push salvo que la prueba lo pida: el servicio por defecto ya es
+      // inactivo sin la configuración de Firebase.
+      if (push != null) pushServicioProvider.overrideWithValue(push),
+      dispositivosRepositorioProvider.overrideWithValue(
+        dispositivos ?? DispositivosRepositorioFijo(),
       ),
       // Sin red en las pruebas: una foto se ve como iniciales.
       urlAvatarProvider.overrideWithValue((_) => null),

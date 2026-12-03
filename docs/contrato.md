@@ -48,6 +48,7 @@ Migraciones, en orden (cada una pasa sus pruebas sin las siguientes):
 | 9 | `supabase/migrations/20261202110000_producto_solo_contado.sql` | Productos que solo se venden al contado: `productos.acepta_credito`, sus permisos por columna y la regla en `crear_pedido` |
 | 10 | `supabase/migrations/20261203100000_app_cliente_comprobante_direcciones_avisos.sql` | App del cliente: foto de perfil (`perfiles.avatar_ruta`, bucket `avatares`), `direcciones_entrega`, comprobante de pago (bucket `comprobantes`, `pedidos.comprobante_ruta`), `crear_pedido` con dirección y comprobante, `notificaciones` y `usuarios_de_mi_negocio` |
 | 11 | `supabase/migrations/20261203110000_comprobantes_de_pago.sql` | Revisión de comprobantes de pago: `comprobantes_pago`, `enviar_comprobante_pago`, `aprobar_comprobante_pago`, `rechazar_comprobante_pago`, el comprobante adjunto al pedir entra a la revisión (trigger `pedidos_comprobante_al_pedir`) y Realtime. Usa el bucket `comprobantes` de la migración 10 |
+| 12 | `supabase/migrations/20261204100000_notificaciones_push.sql` | Notificaciones push: trigger `notificaciones_pedir_push` (llama por `pg_net` a la Edge Function `enviar-push`) y `quitar_dispositivo` |
 
 ### Tipos (enums)
 
@@ -336,7 +337,7 @@ las funciones de la sección 3.
 | `comprobantes_pago` | lee todos; aprueba y rechaza por funciones | igual que admin | no | lee los de su bodega; envía por funciones | no |
 | `suscripciones`, `pagos_suscripcion` | lee las suyas | no | no | no | lee todas; escribe por funciones |
 | `planes` | lee | lee | lee | lee | lee, crea y edita |
-| `dispositivos_push` | cada persona lee y borra solo los suyos; registra con `registrar_dispositivo` | | | | |
+| `dispositivos_push` | cada persona lee y borra solo los suyos; registra con `registrar_dispositivo` y quita con `quitar_dispositivo` | | | | |
 | `intentos_canje`, `intentos_consulta`, `contadores_pedido` | sin acceso para nadie | | | | |
 | `direcciones_entrega` | lee las de su distribuidor | lee las de su distribuidor | no | lee, crea, edita y borra las de su bodega | lee todas |
 | `notificaciones` | cada persona lee solo las suyas; las marca con `marcar_notificaciones_leidas` | | | | |
@@ -483,6 +484,13 @@ Los mensajes están en español y pueden cambiar; la app decide por el código, 
 - Quién: cualquier persona con sesión. Guarda el token a su nombre; si el token ya existía (otra
   cuenta en el mismo dispositivo), lo reasigna.
 - Errores: `22023` token vacío o plataforma distinta de `android`, `ios`, `web`.
+
+**`quitar_dispositivo(p_token text) returns integer`** (migración 12)
+- Quién: cualquier persona con sesión. Borra de `dispositivos_push` el token si es suyo (sin
+  espacios sobrantes) y devuelve cuántos borró: 0 si no existe, es nulo o es de otra persona.
+  La app lo llama al cerrar sesión, para que el teléfono deje de recibir los avisos de esa
+  cuenta.
+- Errores: `42501` sin sesión.
 
 **`marcar_notificaciones_leidas(p_distribuidor_id uuid, p_ids uuid[] default null) returns integer`** (migración 10)
 - Quién: cualquier persona con sesión, sobre sus propias notificaciones de ese distribuidor.
@@ -1078,6 +1086,37 @@ Estado de cada app:
     recientes de `notificaciones`. Tocar uno lo marca como leído y abre su pedido; "Marcar
     leídas" las marca todas. La campana del inicio muestra cuántas hay sin leer y se actualiza
     sola con Realtime (`insert` en `notificaciones` con `perfil_id` = la persona). No hay push.
+- **Notificaciones push (migración 12).**
+  - **Camino completo:** cambia un pedido → trigger de la migración 10 inserta en
+    `notificaciones` → trigger `notificaciones_pedir_push` hace
+    `net.http_post(<push_funcion_url>, {"notificacion_id": "<uuid>"})` con la cabecera
+    `x-push-secreto` → la Edge Function `enviar-push` (`supabase/functions/enviar-push`) lee la
+    notificación y los `dispositivos_push` de esa persona con la clave de servicio y manda un
+    mensaje por FCM (HTTP v1) a cada token.
+  - **El trigger no hace nada** si la persona no tiene dispositivos, si la base no tiene
+    `pg_net` o Vault (Postgres local, CI) o si en Vault no están `push_funcion_url` y
+    `push_secreto`. Nunca hace fallar la inserción: un error queda como `warning` en el log.
+    El envío es asíncrono (`pg_net`): no retrasa el cambio de estado del pedido y no se
+    reintenta.
+  - **La función** solo acepta `POST` con el secreto correcto (`401` si no) y un
+    `notificacion_id` con forma de uuid (`400`). No recibe el texto desde fuera: lo lee de la
+    tabla. Responde `{"enviados", "fallos", "borrados"}`. Un token que Firebase ya no reconoce
+    (`UNREGISTERED`, `404`) se borra de `dispositivos_push`. Secretos: `PUSH_SECRETO` y
+    `FIREBASE_SERVICE_ACCOUNT`. `verify_jwt = false` (`supabase/config.toml`): la llama la base,
+    no una persona.
+  - **El mensaje** lleva `notification` (`title` = `titulo`, `body` = `cuerpo`) y `data` con
+    `notificacion_id`, `distribuidor_id` y, si hay, `pedido_id`.
+  - **La app** (`features/notificaciones`, `ControlPush`): con una membresía activa inicia
+    Firebase desde Dart con los valores `FIREBASE_*` del entorno, pide permiso, obtiene el token
+    y llama a `registrar_dispositivo` (de nuevo si Firebase lo cambia o si entra otra persona).
+    Al cerrar sesión llama a `quitar_dispositivo` y pide a Firebase olvidar el token. Tocar un
+    aviso abre el detalle del pedido si es del distribuidor activo; si es de otro, o no trae
+    pedido, abre "Notificaciones". Con la app abierta el sistema no muestra el aviso: se vuelve
+    a leer la campana. Sin los valores `FIREBASE_*`, o sin permiso, no hay push y todo lo demás
+    funciona.
+  - Se usa el **token de registro** de FCM (`getToken`), que es el destino `message.token` de la
+    función. `firebase_messaging` 17 lo marca obsoleto a favor de `register()` (Installation
+    ID): migrar exige cambiar la app y la función a la vez.
 - **Carrito: dirección y comprobante.**
   - "Cambiar" (junto a la dirección) abre una hoja para elegir entre la dirección del negocio y
     las adicionales; lo elegido viaja como `p_direccion_entrega_id` (nada si es la del negocio).
@@ -1237,6 +1276,7 @@ Termina con `TODO OK`. En CI corre en el job `sql` de `.github/workflows/ci.yml`
 | `09_solo_contado_test.sql` | `productos.acepta_credito`: por defecto `true`, solo el admin lo cambia, la bodega lo lee; `crear_pedido` rechaza a crédito (`P0004`, nombrando el producto) sin dejar pedido ni reserva, y al contado pide normal |
 | `10_app_cliente_test.sql` | Foto de perfil (ruta propia, Storage `avatares`), `direcciones_entrega` (aislamiento, columnas, tope), Storage `comprobantes`, `crear_pedido` con comprobante (`P0007`) y dirección (`P0008`), notificaciones (quién las recibe, lectura, marcado) y `usuarios_de_mi_negocio` |
 | `11_comprobantes_test.sql` | Bucket `comprobantes` (privado; quién sube y quién lee; nadie reemplaza ni borra); `enviar_comprobante_pago` (solo la bodega del pedido, validaciones, uno en revisión por pedido, foto propia y sin reusar); lectura por rol; `aprobar_comprobante_pago` (registra el pago, monto corregido, pedido cancelado o saldo insuficiente) y `rechazar_comprobante_pago` (motivo); pago anulado; crédito en partes; bodega inactiva; Realtime y permisos; comprobante adjunto al pedir (nace pendiente por el total, no se duplica al repetir la clave, se aprueba como los demás, en efectivo no entra y su foto no sirve para otro aviso) |
+| `12_push_test.sql` | El trigger del push con `pg_net` y Vault simulados: no hace nada sin ellos, sin los secretos o sin dispositivos; pide el push con el id y el secreto; un fallo no impide crear la notificación. `quitar_dispositivo` |
 
 ---
 
@@ -1248,9 +1288,10 @@ Termina con `TODO OK`. En CI corre en el job `sql` de `.github/workflows/ci.yml`
 - [ ] Validación sobre Supabase real de la migración 11: que `enviar_comprobante_pago` y el
       trigger `pedidos_comprobante_al_pedir` funcionen con el `storage.objects` real, y Realtime
       sobre `comprobantes_pago`.
-- [ ] Notificaciones push (FCM): hoy los avisos son solo dentro de la app. Falta inicializar
-      Firebase (archivos de configuración que no van al repo), registrar el token con
-      `registrar_dispositivo` y una Edge Function que envíe el push al insertarse la notificación.
+- [ ] Notificaciones push: el código está (migración 12, Edge Function `enviar-push`, app
+      móvil). Falta la configuración que no va al repo (proyecto de Firebase, valores en
+      `env/*.json`, secretos de la función y de Vault; ver el README) y probarlo en un teléfono
+      real. Nunca se envió un push de verdad.
 - [ ] Validación sobre Supabase real de la migración 10: políticas de `storage.objects` de los
       buckets `avatares` y `comprobantes`, que `crear_pedido` lea `storage.objects`, y Realtime
       sobre `notificaciones`. En local se probaron contra el esquema `storage` simulado.

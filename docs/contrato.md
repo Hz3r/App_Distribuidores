@@ -1190,18 +1190,18 @@ Termina con `TODO OK`. En CI corre en el job `sql` de `.github/workflows/ci.yml`
 - [ ] **Panel web (Jair103):** mostrar las `direcciones_entrega` de una bodega. La base ya lo
       permite a admin y vendedor. (El comprobante de un pedido ya se revisa en el panel desde la
       migración 11.)
-- [ ] Validación sobre Supabase real de la migración 11: que `enviar_comprobante_pago` y el
-      trigger `pedidos_comprobante_al_pedir` funcionen con el `storage.objects` real, y Realtime
-      sobre `comprobantes_pago`. Ya está aplicada en DEV (2026-12-02) y se comprobó que sus objetos
-      existen; falta probarla con un pedido y un comprobante reales.
+- [x] Validación sobre Supabase real de la migración 11, hecha en DEV el 2026-12-02 con la app
+      del cliente y el panel: un pedido con comprobante adjunto entró solo a la revisión (trigger
+      `pedidos_comprobante_al_pedir`) y se aprobó (pago registrado, pedido pagado); un "Ya pagué"
+      parcial (`enviar_comprobante_pago`) se rechazó con motivo y la bodega lo vio. El panel recibió
+      ambos por Realtime y mostró las fotos del bucket `comprobantes`.
 - [ ] Notificaciones push (FCM): hoy los avisos son solo dentro de la app. Falta inicializar
       Firebase (archivos de configuración que no van al repo), registrar el token con
       `registrar_dispositivo` y una Edge Function que envíe el push al insertarse la notificación.
-- [ ] Validación sobre Supabase real de la migración 10: políticas de `storage.objects` de los
-      buckets `avatares` y `comprobantes`, que `crear_pedido` lea `storage.objects`, y Realtime
-      sobre `notificaciones`. En local se probaron contra el esquema `storage` simulado. Ya está
-      aplicada en DEV (2026-12-02) y se comprobó que sus objetos existen; falta probarla con datos
-      reales.
+- [ ] Validación sobre Supabase real de la migración 10: falta el bucket `avatares` (foto de
+      perfil) y Realtime sobre `notificaciones`. Ya comprobado en DEV el 2026-12-02: la bodega sube
+      al bucket `comprobantes`, el admin lee la foto y `crear_pedido` acepta el comprobante leyendo
+      el `storage.objects` real.
 
 - [ ] Proveedor de SMS para el login por celular (decisión de Hz3r y Jair103; tiene costo por
       mensaje). No cambia el esquema.

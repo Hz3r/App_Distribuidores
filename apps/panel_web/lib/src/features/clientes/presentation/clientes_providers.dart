@@ -48,6 +48,14 @@ Future<List<Invitacion>> invitaciones(Ref ref) async {
       .listarInvitaciones(membresia.distribuidorId);
 }
 
+/// Direcciones de entrega adicionales de un cliente, las que registró en la
+/// app. Las usan su ficha y "Nuevo pedido".
+@riverpod
+Future<List<DireccionEntrega>> direccionesDeCliente(
+  Ref ref,
+  String clienteId,
+) => ref.watch(clientesRepositorioProvider).listarDirecciones(clienteId);
+
 /// Escrituras de clientes e invitaciones. Cada una vuelve a leer lo que
 /// cambió. Lanzan [ErrorClientes]; la pantalla lo convierte en mensaje con
 /// [mensajeDeClientes].

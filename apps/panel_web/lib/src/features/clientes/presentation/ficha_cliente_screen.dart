@@ -576,27 +576,7 @@ class _Cobro extends StatelessWidget {
             ),
           );
 
-    final direccion = cliente.direccion;
-    final referencia = cliente.referencia;
-    final entrega = TarjetaSeccion(
-      titulo: 'Entrega',
-      margen: compacta ? 16 : 20,
-      child: direccion == null && referencia == null
-          ? const Text(
-              'Sin dirección registrada.',
-              style: TextStyle(color: ColoresPanel.neutro500),
-            )
-          : Wrap(
-              spacing: 40,
-              runSpacing: 12,
-              children: [
-                if (direccion != null)
-                  DatoFijo(etiqueta: 'Dirección', valor: direccion),
-                if (referencia != null)
-                  DatoFijo(etiqueta: 'Referencia', valor: referencia),
-              ],
-            ),
-    );
+    final entrega = _Entrega(cliente: cliente, margen: compacta ? 16 : 20);
 
     final dinero = IntrinsicHeight(
       child: Row(
@@ -627,6 +607,146 @@ class _Cobro extends StatelessWidget {
           Expanded(child: entrega),
         ],
       ),
+    );
+  }
+}
+
+/// Dónde se le entrega: la dirección del negocio y, debajo, las otras que
+/// el cliente registró en la app. El panel solo las muestra.
+class _Entrega extends ConsumerWidget {
+  const _Entrega({required this.cliente, required this.margen});
+
+  final ClienteNegocio cliente;
+  final double margen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final direccion = cliente.direccion;
+    final referencia = cliente.referencia;
+    final consulta = ref.watch(direccionesDeClienteProvider(cliente.id));
+    final otras = consulta.value ?? const <DireccionEntrega>[];
+    final sinNegocio = direccion == null && referencia == null;
+
+    return TarjetaSeccion(
+      titulo: 'Entrega',
+      margen: margen,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!sinNegocio)
+            Wrap(
+              spacing: 40,
+              runSpacing: 12,
+              children: [
+                if (direccion != null)
+                  DatoFijo(etiqueta: 'Dirección', valor: direccion),
+                if (referencia != null)
+                  DatoFijo(etiqueta: 'Referencia', valor: referencia),
+              ],
+            )
+          else if (otras.isEmpty)
+            const Text(
+              'Sin dirección registrada.',
+              style: TextStyle(color: ColoresPanel.neutro500),
+            ),
+          if (consulta.hasError && otras.isEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 4,
+              children: [
+                const Text(
+                  'No pudimos leer sus otras direcciones.',
+                  style: TextStyle(color: ColoresPanel.neutro500),
+                ),
+                TextButton(
+                  onPressed: () =>
+                      ref.invalidate(direccionesDeClienteProvider(cliente.id)),
+                  child: const Text('Reintentar'),
+                ),
+              ],
+            ),
+          ],
+          if (otras.isNotEmpty) ...[
+            if (!sinNegocio) ...[
+              const SizedBox(height: 16),
+              const Divider(height: 1),
+              const SizedBox(height: 16),
+            ],
+            Text(
+              'Otras direcciones (${otras.length})',
+              style: const TextStyle(
+                fontSize: 12,
+                color: ColoresPanel.neutro500,
+              ),
+            ),
+            for (final otra in otras)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: _OtraDireccion(direccion: otra),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Una dirección adicional: su nombre corto, la dirección y la referencia.
+class _OtraDireccion extends StatelessWidget {
+  const _OtraDireccion({required this.direccion});
+
+  final DireccionEntrega direccion;
+
+  @override
+  Widget build(BuildContext context) {
+    final referencia = direccion.referencia;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 2),
+          child: Icon(
+            Icons.place_outlined,
+            size: 18,
+            color: ColoresPanel.neutro500,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                direccion.etiqueta,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: ColoresPanel.neutro900,
+                ),
+              ),
+              const SizedBox(height: 2),
+              SelectableText(
+                direccion.direccion,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: ColoresPanel.neutro900,
+                ),
+              ),
+              if (referencia != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  'Ref.: $referencia',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: ColoresPanel.neutro500,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

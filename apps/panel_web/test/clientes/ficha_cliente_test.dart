@@ -32,6 +32,27 @@ ClientesDoble clientesDemo() => ClientesDoble(
   ],
 );
 
+/// Los clientes de [clientesDemo]; Bodega El Roble pide además a dos
+/// direcciones que registró en la app.
+ClientesDoble clientesConDirecciones() => clientesDemo()
+  ..direcciones = {
+    'c1': [
+      direccionEntrega(
+        'dir1',
+        clienteId: 'c1',
+        etiqueta: 'Almacén',
+        direccion: 'Jr. Unión 456',
+        referencia: 'Portón verde',
+      ),
+      direccionEntrega(
+        'dir2',
+        clienteId: 'c1',
+        etiqueta: 'Local 2',
+        direccion: 'Av. Grau 890',
+      ),
+    ],
+  };
+
 PedidosDoble pedidosDemo() => PedidosDoble(
   pedidos: [
     // Bodega El Roble: debe S/ 300 a crédito, de los que S/ 120 vencieron.
@@ -138,13 +159,14 @@ void main() {
       WidgetTester tester, {
       String clienteId = 'c1',
       PedidosDoble? pedidos,
+      ClientesDoble? clientes,
       RolMembresia rol = RolMembresia.admin,
     }) async {
       final doble = pedidos ?? pedidosDemo();
       await montarSeccion(
         tester,
         FichaClienteScreen(clienteId: clienteId),
-        clientes: clientesDemo(),
+        clientes: clientes ?? clientesDemo(),
         pedidos: doble,
         rol: rol,
         tamano: const Size(1440, 1400),
@@ -354,6 +376,88 @@ void main() {
       await tester.tap(find.text('Reintentar'));
       await tester.pumpAndSettle();
       expect(find.text('3 pedidos'), findsOneWidget);
+    });
+
+    testWidgets('muestra las otras direcciones de entrega de la bodega', (
+      tester,
+    ) async {
+      await montar(tester, clientes: clientesConDirecciones());
+
+      expect(find.text('Av. Los Olivos 123'), findsOneWidget);
+      expect(find.text('Otras direcciones (2)'), findsOneWidget);
+      expect(find.text('Almacén'), findsOneWidget);
+      expect(find.text('Jr. Unión 456'), findsOneWidget);
+      expect(find.text('Ref.: Portón verde'), findsOneWidget);
+      expect(find.text('Local 2'), findsOneWidget);
+      expect(find.text('Av. Grau 890'), findsOneWidget);
+    });
+
+    testWidgets('sin otras direcciones, Entrega muestra solo la del negocio', (
+      tester,
+    ) async {
+      await montar(tester);
+
+      expect(find.text('Av. Los Olivos 123'), findsOneWidget);
+      expect(find.textContaining('Otras direcciones'), findsNothing);
+    });
+
+    testWidgets('una bodega sin dirección del negocio muestra las otras', (
+      tester,
+    ) async {
+      await montar(
+        tester,
+        clienteId: 'c2',
+        clientes: clientesDemo()
+          ..direcciones = {
+            'c2': [
+              direccionEntrega(
+                'dir9',
+                clienteId: 'c2',
+                etiqueta: 'Depósito',
+                direccion: 'Calle Lima 12',
+              ),
+            ],
+          },
+      );
+
+      expect(find.text('Sin dirección registrada.'), findsNothing);
+      expect(find.text('Otras direcciones (1)'), findsOneWidget);
+      expect(find.text('Depósito'), findsOneWidget);
+      expect(find.text('Calle Lima 12'), findsOneWidget);
+    });
+
+    testWidgets('si no se pueden leer las otras direcciones lo dice y deja '
+        'reintentar', (tester) async {
+      final clientes = clientesConDirecciones()..fallarEn = 'listarDirecciones';
+      await montar(tester, clientes: clientes);
+
+      expect(find.text('Av. Los Olivos 123'), findsOneWidget);
+      expect(
+        find.text('No pudimos leer sus otras direcciones.'),
+        findsOneWidget,
+      );
+
+      clientes.fallarEn = null;
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Almacén'), findsOneWidget);
+      expect(find.text('No pudimos leer sus otras direcciones.'), findsNothing);
+    });
+
+    testWidgets('en celular las otras direcciones caben sin cortarse', (
+      tester,
+    ) async {
+      await montarSeccion(
+        tester,
+        const FichaClienteScreen(clienteId: 'c1'),
+        clientes: clientesConDirecciones(),
+        pedidos: pedidosDemo(),
+        tamano: const Size(390, 3600),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Otras direcciones (2)'), findsOneWidget);
+      expect(find.text('Ref.: Portón verde'), findsOneWidget);
     });
   });
 }

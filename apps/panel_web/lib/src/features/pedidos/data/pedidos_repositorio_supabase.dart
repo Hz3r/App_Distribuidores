@@ -224,28 +224,7 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
     return _intentar(() async {
       final id = await _cliente.rpc<String>(
         'crear_pedido',
-        params: {
-          'p_distribuidor_id': distribuidorId,
-          'p_items': [
-            for (final linea in pedido.lineas)
-              {
-                'presentacion_id': linea.presentacionId,
-                'cantidad': linea.cantidad,
-              },
-          ],
-          'p_clave_idempotencia': pedido.claveIdempotencia,
-          'p_despacho': switch (pedido.despacho) {
-            DespachoPedido.reparto => 'reparto',
-            DespachoPedido.recojo => 'recojo',
-          },
-          'p_condicion_pago': _condicion(pedido.condicionPago),
-          'p_cliente_id': pedido.clienteId,
-          'p_metodo_pago': switch (pedido.metodoPago) {
-            null => null,
-            final metodo => _metodo(metodo),
-          },
-          'p_nota': _oNulo(pedido.nota),
-        },
+        params: parametrosCrearPedido(distribuidorId, pedido),
       );
       return id;
     });
@@ -376,22 +355,6 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
     EstadoPedido.cancelado => 'cancelado',
   };
 
-  String _metodo(MetodoPago metodo) => switch (metodo) {
-    MetodoPago.efectivo => 'efectivo',
-    MetodoPago.billeteraDigital => 'billetera_digital',
-    MetodoPago.transferencia => 'transferencia',
-  };
-
-  String _condicion(CondicionPago condicion) => switch (condicion) {
-    CondicionPago.contado => 'contado',
-    CondicionPago.credito => 'credito',
-  };
-
-  String? _oNulo(String? texto) {
-    final limpio = texto?.trim() ?? '';
-    return limpio.isEmpty ? null : limpio;
-  }
-
   /// Líneas por nombre de producto y eventos del más antiguo al más nuevo:
   /// las relaciones embebidas llegan sin orden garantizado.
   Pedido _ordenado(Pedido pedido) {
@@ -418,6 +381,8 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
         'P0004' => MotivoErrorPedidos.credito,
         'P0006' => MotivoErrorPedidos.estadoNoPermite,
         '22023' => MotivoErrorPedidos.datoInvalido,
+        // La dirección de entrega elegida ya no existe.
+        'P0008' => MotivoErrorPedidos.datoInvalido,
         _ => MotivoErrorPedidos.desconocido,
       };
       _registrar(e, st);
@@ -462,4 +427,49 @@ ComprobantePorRevisar? porRevisarDesde(Map<String, dynamic> fila) {
     estadoPedido: estado,
     saldoPendienteCentimos: saldo.toInt(),
   );
+}
+
+/// Parámetros de `crear_pedido` para un pedido que el distribuidor toma a
+/// nombre de un cliente.
+Map<String, dynamic> parametrosCrearPedido(
+  String distribuidorId,
+  NuevoPedido pedido,
+) {
+  return {
+    'p_distribuidor_id': distribuidorId,
+    'p_items': [
+      for (final linea in pedido.lineas)
+        {'presentacion_id': linea.presentacionId, 'cantidad': linea.cantidad},
+    ],
+    'p_clave_idempotencia': pedido.claveIdempotencia,
+    'p_despacho': switch (pedido.despacho) {
+      DespachoPedido.reparto => 'reparto',
+      DespachoPedido.recojo => 'recojo',
+    },
+    'p_condicion_pago': _condicion(pedido.condicionPago),
+    'p_cliente_id': pedido.clienteId,
+    'p_metodo_pago': switch (pedido.metodoPago) {
+      null => null,
+      final metodo => _metodo(metodo),
+    },
+    'p_nota': _oNulo(pedido.nota),
+    // Sin dirección elegida no viaja: la base usa la del negocio.
+    'p_direccion_entrega_id': ?pedido.direccionEntregaId,
+  };
+}
+
+String _metodo(MetodoPago metodo) => switch (metodo) {
+  MetodoPago.efectivo => 'efectivo',
+  MetodoPago.billeteraDigital => 'billetera_digital',
+  MetodoPago.transferencia => 'transferencia',
+};
+
+String _condicion(CondicionPago condicion) => switch (condicion) {
+  CondicionPago.contado => 'contado',
+  CondicionPago.credito => 'credito',
+};
+
+String? _oNulo(String? texto) {
+  final limpio = texto?.trim() ?? '';
+  return limpio.isEmpty ? null : limpio;
 }

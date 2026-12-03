@@ -1119,6 +1119,18 @@ Estado de cada app:
     `comprobantes_pago` filtrando por `distribuidor_id`: un comprobante que llega o que revisa
     otra persona aparece sin actualizar. Va aparte para que un fallo ahí no corte los pedidos en
     vivo.
+- **`panel_web`: direcciones de entrega de una bodega (migración 10).** Admin y vendedor, solo
+  lectura: las crea, edita y borra la bodega desde la app.
+  - **Qué lee.** `direcciones_entrega` con `select()` filtrando por `cliente_negocio_id`, de la
+    más antigua a la más nueva (`creado_en`, `id`).
+  - **Ficha del cliente.** La tarjeta "Entrega" muestra la dirección del negocio y, debajo,
+    "Otras direcciones (N)" con la etiqueta, la dirección y la referencia de cada una. Sin
+    adicionales se ve como antes.
+  - **"Nuevo pedido".** Con reparto y un cliente que tiene adicionales aparece "Dirección de
+    entrega": "Dirección del negocio" (por defecto) o una de las otras. La elegida viaja como
+    `p_direccion_entrega_id`; con la del negocio, con recojo o sin adicionales el parámetro no se
+    manda. Cambiar de cliente olvida la elegida. `P0008` (el cliente la borró mientras tanto) se
+    avisa como dato no válido y la lista se vuelve a leer.
 
 ---
 
@@ -1187,9 +1199,9 @@ Termina con `TODO OK`. En CI corre en el job `sql` de `.github/workflows/ci.yml`
 
 ## 9. Pendientes
 
-- [ ] **Panel web (Jair103):** mostrar las `direcciones_entrega` de una bodega. La base ya lo
-      permite a admin y vendedor. (El comprobante de un pedido ya se revisa en el panel desde la
-      migración 11.)
+- [ ] Validación sobre Supabase real de las direcciones de entrega en el panel: en DEV todavía
+      no hay ninguna `direcciones_entrega`; falta ver la ficha y "Nuevo pedido" con una dirección
+      creada desde la app.
 - [x] Validación sobre Supabase real de la migración 11, hecha en DEV el 2026-12-02 con la app
       del cliente y el panel: un pedido con comprobante adjunto entró solo a la revisión (trigger
       `pedidos_comprobante_al_pedir`) y se aprobó (pago registrado, pedido pagado); un "Ya pagué"

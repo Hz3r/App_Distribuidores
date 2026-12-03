@@ -54,6 +54,10 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
   final _clave = nuevaClaveIdempotencia();
 
   String? _clienteId;
+
+  /// Dirección adicional del cliente a la que va el pedido. Null: la del
+  /// negocio.
+  String? _direccionId;
   DespachoPedido _despacho = DespachoPedido.reparto;
   CondicionPago _condicion = CondicionPago.contado;
   MetodoPago? _metodo;
@@ -73,10 +77,28 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
     super.dispose();
   }
 
+  /// Direcciones adicionales del cliente elegido. Vacío mientras cargan, si
+  /// no tiene o si no se pudieron leer: el pedido va a la del negocio.
+  List<DireccionEntrega> _otrasDirecciones(String? clienteId) {
+    if (clienteId == null) return const [];
+    return ref.watch(direccionesDeClienteProvider(clienteId)).value ?? const [];
+  }
+
+  /// La dirección adicional que de verdad viaja: solo con reparto y si el
+  /// cliente la sigue teniendo.
+  String? _direccionElegida(List<DireccionEntrega> otras) {
+    if (_despacho != DespachoPedido.reparto) return null;
+    return otras.any((d) => d.id == _direccionId) ? _direccionId : null;
+  }
+
   Future<void> _guardar() async {
     if (_guardando) return;
     if (!_revisar) setState(() => _revisar = true);
     if (!(_formulario.currentState?.validate() ?? false)) return;
+    final clienteId = _clienteId!;
+    final direccionId = _direccionElegida(
+      ref.read(direccionesDeClienteProvider(clienteId)).value ?? const [],
+    );
     setState(() {
       _guardando = true;
       _error = null;
@@ -86,7 +108,8 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
           .read(accionesPedidosProvider)
           .crearPedido(
             NuevoPedido(
-              clienteId: _clienteId!,
+              clienteId: clienteId,
+              direccionEntregaId: direccionId,
               lineas: [
                 for (final linea in _lineas)
                   LineaPedido(
@@ -104,6 +127,8 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
       if (mounted) Navigator.of(context).pop(id);
     } catch (e) {
       if (!mounted) return;
+      // Por si falló porque el cliente borró la dirección elegida.
+      ref.invalidate(direccionesDeClienteProvider(clienteId));
       setState(() {
         _guardando = false;
         _error = mensajeDePedidos(e);
@@ -130,6 +155,9 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
     final porId = {for (final o in opciones) o.presentacion.id: o};
     final cliente = clientes.where((c) => c.id == _clienteId).firstOrNull;
     final clienteConCredito = cliente?.creditoHabilitado ?? false;
+    final otrasDirecciones = _otrasDirecciones(cliente?.id);
+    final direccionElegida = _direccionElegida(otrasDirecciones);
+    final direccionDelNegocio = cliente?.direccion?.trim() ?? '';
     // Productos elegidos que solo se venden al contado, sin repetir.
     final soloContado = <String>{
       for (final linea in _lineas)
@@ -211,6 +239,7 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
                             ? null
                             : (v) => setState(() {
                                 _clienteId = v;
+                                _direccionId = null;
                                 final elegido = clientes
                                     .where((c) => c.id == v)
                                     .firstOrNull;
@@ -246,7 +275,8 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
                         ayuda:
                             _despacho == DespachoPedido.reparto &&
                                 cliente != null &&
-                                (cliente.direccion?.trim().isEmpty ?? true)
+                                direccionDelNegocio.isEmpty &&
+                                direccionElegida == null
                             ? 'Este cliente no tiene dirección registrada.'
                             : null,
                         opciones: const [
@@ -263,6 +293,35 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
                             ? null
                             : (v) => setState(() => _despacho = v ?? _despacho),
                       ),
+                      if (_despacho == DespachoPedido.reparto &&
+                          otrasDirecciones.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        SelectorBuscable<String>(
+                          etiqueta: 'Dirección de entrega',
+                          valor: direccionElegida,
+                          opciones: [
+                            OpcionSelector(
+                              valor: null,
+                              texto: 'Dirección del negocio',
+                              detalle: direccionDelNegocio.isEmpty
+                                  ? 'Sin dirección registrada'
+                                  : direccionDelNegocio,
+                            ),
+                            for (final otra in otrasDirecciones)
+                              OpcionSelector(
+                                valor: otra.id,
+                                texto: otra.etiqueta,
+                                detalle: otra.referencia == null
+                                    ? otra.direccion
+                                    : '${otra.direccion} · '
+                                          'Ref.: ${otra.referencia}',
+                              ),
+                          ],
+                          alCambiar: _guardando
+                              ? null
+                              : (v) => setState(() => _direccionId = v),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       CamposEnFila(
                         campos: [

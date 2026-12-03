@@ -1005,7 +1005,11 @@ Estado de cada app:
     ya reserva del mismo producto) y a los precios actuales. Las líneas que ya no existen o no
     tienen stock no entran, y la app dice cuántas se ajustaron y cuántas no están.
 - **`app_movil`: aviso de pago con comprobante ("Ya pagué", migración 11).**
-  - **Dónde.** En el detalle del pedido, la tarjeta "Aviso de pago" (`features/comprobantes`).
+  - **Dónde.** En el detalle del pedido, la tarjeta **"Pagos"** (`SeccionPagosPedido`, en
+    `features/comprobantes`). Es una sola tarjeta para todo lo que tiene que ver con pagar el
+    pedido, en este orden: el botón "Ya pagué", "Pagos registrados" (los pagos que el
+    distribuidor ya anotó, ver la sección de pagos y deuda) y "Comprobantes enviados". Cada
+    parte sale solo si tiene algo; sin ninguna, la tarjeta no aparece.
     Ofrece "Ya pagué" mientras el pedido tenga saldo, no esté `cancelado` y no tenga un
     comprobante `pendiente`; debajo lista los enviados (`comprobantes_pago` filtrando por
     `pedido_id`, del más reciente al más antiguo) con su estado: "En revisión", "Pago confirmado"
@@ -1159,8 +1163,9 @@ identidad; la RLS ya deja al cliente leer los pedidos y pagos de su bodega):
 2. **Pagos recibidos:** `pagos` con `distribuidor_id` y `cliente_id`, orden `creado_en desc,
    id desc`, de 30 en 30, con el número de pedido embebido (`pedido:pedidos(numero)`).
 3. **Pagos de un pedido:** `pagos` con `pedido_id` y `distribuidor_id`, orden `creado_en asc, id asc`
-   (los anulados incluidos). Alimenta la sección "Pagos" del detalle, que no se muestra si no
-   hay pagos o si la lectura falla.
+   (los anulados incluidos). Alimenta "Pagos registrados", dentro de la tarjeta "Pagos" del
+   detalle (la misma del botón "Ya pagué" y los comprobantes enviados); esa parte no se muestra
+   si no hay pagos o si la lectura falla.
 
 Qué invalida qué (`invalidarCuenta`: estado de cuenta, lista de pagos y la deuda a crédito del
 carrito). Se invalida al: entrar a Pagos y deuda, deslizar para refrescar Pagos, Inicio o el

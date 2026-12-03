@@ -152,7 +152,7 @@ void main() {
     ];
 
     Future<void> verPagos(WidgetTester tester) => tester.scrollUntilVisible(
-      find.text('Pagos'),
+      find.text('Pagos registrados'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
@@ -164,7 +164,7 @@ void main() {
       await montar(tester, cuenta: cuenta);
       await verPagos(tester);
 
-      expect(find.text('Pagos'), findsOneWidget);
+      expect(find.text('Pagos registrados'), findsOneWidget);
       expect(find.text('18 nov · 9:10 a.m.'), findsOneWidget);
       expect(find.text('Yape / Plin · Ref. 123456'), findsOneWidget);
       expect(find.text('S/ 80.00'), findsOneWidget);
@@ -195,7 +195,7 @@ void main() {
       await montar(tester, cuenta: cuenta);
       await irAlFinal(tester);
 
-      expect(find.text('Pagos'), findsNothing);
+      expect(find.text('Pagos registrados'), findsNothing);
       expect(cuenta.llamadasPagosDePedido, hasLength(1));
     });
 
@@ -207,7 +207,7 @@ void main() {
       await montar(tester, cuenta: cuenta);
       await irAlFinal(tester);
 
-      expect(find.text('Pagos'), findsNothing);
+      expect(find.text('Pagos registrados'), findsNothing);
       expect(find.text('Pedido #1043'), findsOneWidget);
       expect(find.text('Repetir pedido'), findsOneWidget);
     });
@@ -224,7 +224,7 @@ void main() {
       await montar(tester, cuenta: cuenta);
       await irAlFinal(tester);
 
-      expect(find.text('Pagos'), findsNothing);
+      expect(find.text('Pagos registrados'), findsNothing);
     });
 
     testWidgets('al deslizar para refrescar se vuelven a leer', (tester) async {
@@ -232,7 +232,7 @@ void main() {
       await montar(tester, cuenta: cuenta);
       await irAlFinal(tester);
       expect(cuenta.llamadasPagosDePedido, hasLength(1));
-      expect(find.text('Pagos'), findsNothing);
+      expect(find.text('Pagos registrados'), findsNothing);
 
       cuenta.pagosGuardados = pagosDelPedido();
       // El futuro de `show` espera al refresco: se bombea sin esperarlo.

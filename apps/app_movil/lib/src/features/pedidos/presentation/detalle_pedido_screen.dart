@@ -8,10 +8,9 @@ import '../../../shared/fechas.dart';
 import '../../../shared/lectura_vigente.dart';
 import '../../../shared/tema_app.dart';
 import '../../catalogo/presentation/widgets/mensaje_estado.dart';
-import '../../comprobantes/presentation/seccion_aviso_pago.dart';
+import '../../comprobantes/presentation/seccion_pagos_pedido.dart';
 import '../../inicio/presentation/inicio_providers.dart';
 import '../../pagos/presentation/cuenta_providers.dart';
-import '../../pagos/presentation/widgets/fila_pago.dart';
 import '../../sesion/presentation/sesion_activa.dart';
 import '../domain/linea_tiempo.dart';
 import '../domain/textos_pedido.dart';
@@ -259,9 +258,8 @@ class _Detalle extends StatelessWidget {
             ],
           ),
         ),
-        _SeccionPagos(pedido: pedido, ahora: ahora),
-        // "Ya pagué" y los comprobantes enviados (migración 11).
-        SeccionAvisoPago(pedido: pedido),
+        // "Ya pagué", los pagos registrados y los comprobantes enviados.
+        SeccionPagosPedido(pedido: pedido),
         const SizedBox(height: 20),
         FilledButton(onPressed: alRepetir, child: const Text('Repetir pedido')),
         if (pedido.estado == EstadoPedido.recibido) ...[
@@ -284,44 +282,6 @@ class _Detalle extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-/// Los pagos del pedido, del más antiguo al más reciente. No pinta nada sin
-/// pagos, mientras carga, si la lectura falla (el resto del detalle sigue) ni
-/// con pagos de otra bodega.
-class _SeccionPagos extends ConsumerWidget {
-  const _SeccionPagos({required this.pedido, required this.ahora});
-
-  final Pedido pedido;
-  final DateTime ahora;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final pagos = ref
-        .watch(pagosDePedidoProvider(pedido.id))
-        .valorVigente(
-          (lista) => lista.every(
-            (p) =>
-                p.distribuidorId == pedido.distribuidorId &&
-                p.clienteId == pedido.clienteId,
-          ),
-        );
-    if (pagos == null || pagos.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: _Tarjeta(
-        titulo: 'Pagos',
-        child: Column(
-          children: [
-            for (final (i, pago) in pagos.indexed) ...[
-              if (i > 0) const Divider(height: 20, color: ColoresApp.borde),
-              FilaPago(pago: pago, ahora: ahora, padding: EdgeInsets.zero),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }

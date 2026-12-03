@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shared/fechas.dart';
+import '../../../shared/lectura_vigente.dart';
 import '../../../shared/tema_app.dart';
 import '../../inicio/presentation/inicio_providers.dart';
+import '../../pagos/presentation/cuenta_providers.dart';
+import '../../pagos/presentation/widgets/fila_pago.dart';
 import '../domain/aviso_pago.dart';
 import 'comprobantes_providers.dart';
 import 'enviar_comprobante_screen.dart';
@@ -13,12 +16,20 @@ import 'enviar_comprobante_screen.dart';
 const avisoComprobanteEnviado =
     'Comprobante enviado. Tu distribuidor lo revisará.';
 
-/// Tarjeta "Aviso de pago" del detalle de un pedido: el botón "Ya pagué"
-/// (mientras falte pagar algo y no haya un comprobante en revisión) y los
-/// comprobantes ya enviados con su respuesta. Si no hay nada que mostrar, no
-/// ocupa lugar. Trae su propio espacio de arriba.
-class SeccionAvisoPago extends ConsumerWidget {
-  const SeccionAvisoPago({required this.pedido, super.key});
+/// Tarjeta "Pagos" del detalle de un pedido, con todo lo que tiene que ver
+/// con pagarlo en un solo lugar:
+///
+/// 1. El botón "Ya pagué" (mientras falte pagar algo y no haya un
+///    comprobante en revisión).
+/// 2. "Pagos registrados": los pagos que el distribuidor ya anotó.
+/// 3. "Comprobantes enviados": lo que la bodega avisó, con su respuesta.
+///
+/// Si no hay nada que mostrar, no ocupa lugar. Trae su propio espacio de
+/// arriba. Un fallo al leer los pagos registrados no se muestra (esa parte
+/// simplemente no aparece); uno al leer los comprobantes sí, con
+/// "Reintentar", porque de ellos depende el botón.
+class SeccionPagosPedido extends ConsumerWidget {
+  const SeccionPagosPedido({required this.pedido, super.key});
 
   final Pedido pedido;
 
@@ -40,37 +51,36 @@ class SeccionAvisoPago extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final textos = Theme.of(context).textTheme;
+    final suave = textos.bodyMedium?.copyWith(color: ColoresApp.textoSuave);
+    final ahora = ref.watch(relojProvider)();
+
+    // Solo los pagos de este pedido de esta bodega: al cambiar de membresía,
+    // Riverpod conserva los anteriores mientras llegan los nuevos.
+    final pagos =
+        ref
+            .watch(pagosDePedidoProvider(pedido.id))
+            .valorVigente(
+              (lista) => lista.every(
+                (p) =>
+                    p.distribuidorId == pedido.distribuidorId &&
+                    p.clienteId == pedido.clienteId,
+              ),
+            ) ??
+        const <Pago>[];
+
     final lectura = ref.watch(comprobantesDePedidoProvider(pedido.id));
     final comprobantes = lectura.value;
+    final falloComprobantes = comprobantes == null && lectura.hasError;
+    // Sin saber qué comprobantes hay, no se ofrece avisar otro pago.
+    final puede = comprobantes != null && puedeAvisarPago(pedido, comprobantes);
 
-    final List<Widget> contenido;
-    if (comprobantes == null) {
-      // Mientras carga no se muestra nada: la tarjeta aparece con sus datos.
-      if (!lectura.hasError) return const SizedBox.shrink();
-      contenido = [
-        Text(
-          'No pudimos cargar tus avisos de pago.',
-          style: textos.bodyMedium?.copyWith(color: ColoresApp.textoSuave),
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            onPressed: () =>
-                ref.invalidate(comprobantesDePedidoProvider(pedido.id)),
-            child: const Text('Reintentar'),
-          ),
-        ),
-      ];
-    } else {
-      final puede = puedeAvisarPago(pedido, comprobantes);
-      if (!puede && comprobantes.isEmpty) return const SizedBox.shrink();
-      final ahora = ref.watch(relojProvider)();
-      contenido = [
-        if (puede) ...[
+    final bloques = <List<Widget>>[
+      if (puede)
+        [
           Text(
             '¿Ya pagaste por Yape, Plin o transferencia? Envía la foto del '
             'comprobante y tu distribuidor confirmará el pago.',
-            style: textos.bodyMedium?.copyWith(color: ColoresApp.textoSuave),
+            style: suave,
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
@@ -89,13 +99,36 @@ class SeccionAvisoPago extends ConsumerWidget {
             label: const Text('Ya pagué'),
           ),
         ],
-        for (final (i, comprobante) in comprobantes.indexed) ...[
-          if (i > 0 || puede)
-            const Divider(height: 24, color: ColoresApp.borde),
-          _FilaComprobante(comprobante: comprobante, ahora: ahora),
+      if (pagos.isNotEmpty)
+        [
+          const _Subtitulo('Pagos registrados'),
+          for (final (i, pago) in pagos.indexed) ...[
+            if (i > 0) const Divider(height: 20, color: ColoresApp.borde),
+            FilaPago(pago: pago, ahora: ahora, padding: EdgeInsets.zero),
+          ],
         ],
-      ];
-    }
+      if (comprobantes != null && comprobantes.isNotEmpty)
+        [
+          const _Subtitulo('Comprobantes enviados'),
+          for (final (i, comprobante) in comprobantes.indexed) ...[
+            if (i > 0) const Divider(height: 24, color: ColoresApp.borde),
+            _FilaComprobante(comprobante: comprobante, ahora: ahora),
+          ],
+        ],
+      if (falloComprobantes)
+        [
+          Text('No pudimos cargar tus avisos de pago.', style: suave),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () =>
+                  ref.invalidate(comprobantesDePedidoProvider(pedido.id)),
+              child: const Text('Reintentar'),
+            ),
+          ),
+        ],
+    ];
+    if (bloques.isEmpty) return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -110,12 +143,36 @@ class SeccionAvisoPago extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Aviso de pago',
+              'Pagos',
               style: textos.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 12),
-            ...contenido,
+            for (final (i, bloque) in bloques.indexed) ...[
+              if (i > 0) const Divider(height: 28, color: ColoresApp.borde),
+              ...bloque,
+            ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Nombre de un grupo dentro de la tarjeta "Pagos".
+class _Subtitulo extends StatelessWidget {
+  const _Subtitulo(this.texto);
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Text(
+        texto,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+          color: ColoresApp.textoSuave,
         ),
       ),
     );

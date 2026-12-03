@@ -1,18 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Paleta "Corporate Blue" del panel (misma que las variables de Figma).
-/// El panel usa siempre esta paleta; el color propio del distribuidor
-/// (`config_tema`) se aplica en la app de sus clientes.
+import 'paleta_panel.dart';
+
+export 'paleta_panel.dart';
+
+/// Colores fijos del panel (mismas variables que Figma): grises y estados.
+/// No cambian con la marca del distribuidor. Los de la marca (principal y
+/// secundario, con sus tonos) están en `PaletaPanel`.
 abstract final class ColoresPanel {
-  static const Color primario900 = Color(0xFF0B2A5B);
-  static const Color primario700 = Color(0xFF123E84);
-  static const Color primario500 = Color(0xFF1F6FEB);
-  static const Color primario100 = Color(0xFFE6EFFD);
-  static const Color primario50 = Color(0xFFF3F7FE);
-
-  static const Color acento500 = Color(0xFF14B8A6);
-  static const Color acento100 = Color(0xFFDDF7F3);
-
   static const Color neutro900 = Color(0xFF0F172A);
   static const Color neutro700 = Color(0xFF334155);
   static const Color neutro500 = Color(0xFF64748B);
@@ -28,6 +23,14 @@ abstract final class ColoresPanel {
   static const Color aviso100 = Color(0xFFFEF3C7);
   static const Color peligro500 = Color(0xFFDC2626);
   static const Color peligro100 = Color(0xFFFEE2E2);
+
+  /// Etiquetas informativas ("Por revisar", "Confirmado"). Azules siempre,
+  /// para no confundirse con un aviso si la marca es naranja o roja.
+  static const Color info700 = Color(0xFF123E84);
+  static const Color info100 = Color(0xFFE6EFFD);
+
+  /// Disponibilidad normal de un producto.
+  static const Color disponible500 = Color(0xFF14B8A6);
 }
 
 /// Sombra de las tarjetas, para que se despeguen del fondo de la página.
@@ -39,36 +42,17 @@ const List<BoxShadow> sombraDeCaja = [
   BoxShadow(color: Color(0x1F0F172A), blurRadius: 12, offset: Offset(0, 3)),
 ];
 
-/// Azul claro en el que terminan las barras con degradado.
-const Color primarioClaro = Color(0xFFA9C8F8);
-
-/// Barras verticales de los gráficos: azul pleno en la base y más claro
-/// hacia la punta.
-const LinearGradient degradadoBarraVertical = LinearGradient(
-  begin: Alignment.bottomCenter,
-  end: Alignment.topCenter,
-  colors: [ColoresPanel.primario500, primarioClaro],
-);
-
-/// Fondo de las páginas, detrás de las tarjetas: un azul muy suave arriba
-/// que se va aclarando hasta el gris del fondo.
-const LinearGradient fondoDePagina = LinearGradient(
-  begin: Alignment.topCenter,
-  end: Alignment.bottomCenter,
-  colors: [ColoresPanel.primario100, Color(0xFFEFF4FD), ColoresPanel.neutro50],
-  stops: [0, 0.45, 1],
-);
-
-/// Tema del panel web.
-ThemeData temaPanel() {
+/// Tema del panel web con los colores de la marca del distribuidor. Sin
+/// [paleta], los del diseño.
+ThemeData temaPanel([PaletaPanel paleta = PaletaPanel.porDefecto]) {
   final esquema =
       ColorScheme.fromSeed(
-        seedColor: ColoresPanel.primario500,
+        seedColor: paleta.primario500,
         brightness: Brightness.light,
       ).copyWith(
-        primary: ColoresPanel.primario500,
-        onPrimary: ColoresPanel.blanco,
-        secondary: ColoresPanel.acento500,
+        primary: paleta.primario500,
+        onPrimary: paleta.sobrePrimario,
+        secondary: paleta.acento500,
         onSecondary: ColoresPanel.blanco,
         surface: ColoresPanel.blanco,
         // Sin el tinte lila de Material 3 en diálogos, menús y chips.
@@ -78,8 +62,8 @@ ThemeData temaPanel() {
         surfaceContainerHigh: ColoresPanel.blanco,
         surfaceContainerHighest: ColoresPanel.neutro100,
         surfaceTint: Colors.transparent,
-        secondaryContainer: ColoresPanel.primario100,
-        onSecondaryContainer: ColoresPanel.primario700,
+        secondaryContainer: paleta.primario100,
+        onSecondaryContainer: paleta.primario700,
         onSurface: ColoresPanel.neutro900,
         onSurfaceVariant: ColoresPanel.neutro500,
         outline: ColoresPanel.neutro300,
@@ -94,6 +78,7 @@ ThemeData temaPanel() {
   );
 
   return base.copyWith(
+    extensions: [paleta],
     scaffoldBackgroundColor: ColoresPanel.neutro50,
     textTheme: base.textTheme.copyWith(
       headlineMedium: base.textTheme.headlineMedium?.copyWith(
@@ -124,7 +109,7 @@ ThemeData temaPanel() {
       border: borde,
       enabledBorder: borde,
       focusedBorder: borde.copyWith(
-        borderSide: const BorderSide(color: ColoresPanel.primario500, width: 2),
+        borderSide: BorderSide(color: paleta.primarioTexto, width: 2),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -135,11 +120,16 @@ ThemeData temaPanel() {
         textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
     ),
+    // Los botones sin relleno van sobre blanco: llevan el tono que se lee.
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: paleta.primarioTexto),
+    ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
+        foregroundColor: paleta.primarioTexto,
         minimumSize: const Size(0, 48),
         padding: const EdgeInsets.symmetric(horizontal: 20),
-        side: const BorderSide(color: ColoresPanel.primario500, width: 1.5),
+        side: BorderSide(color: paleta.primarioTexto, width: 1.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),

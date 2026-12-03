@@ -437,6 +437,7 @@ class _MasComprados extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     if (productos.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 24),
@@ -488,7 +489,7 @@ class _MasComprados extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: mayor <= 0 ? 0 : p.centimos / mayor,
                 minHeight: 6,
-                color: ColoresPanel.primario500,
+                color: paleta.primario500,
                 backgroundColor: ColoresPanel.neutro100,
               ),
             ),
@@ -517,6 +518,7 @@ class _Cobro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final deuda = cuenta.deuda;
     final credito = cuenta.credito;
     final compacta = ancho < 600;
@@ -564,7 +566,7 @@ class _Cobro extends StatelessWidget {
                       'de ${credito.limiteCentimos.formatoSoles}',
                   color: credito.disponibleCentimos == 0
                       ? ColoresPanel.aviso500
-                      : ColoresPanel.primario500,
+                      : paleta.primario500,
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -828,15 +830,16 @@ class _FilaPedido extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final cancelado = pedido.estado == EstadoPedido.cancelado;
     final vence = pedido.venceEn;
     final vencido = creditoVencido(pedido, ahora);
 
     final numero = Text(
       '#${pedido.numero}',
-      style: const TextStyle(
+      style: TextStyle(
         fontWeight: FontWeight.w700,
-        color: ColoresPanel.primario500,
+        color: paleta.primarioTexto,
       ),
     );
     final fecha = Text(

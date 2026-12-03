@@ -383,6 +383,7 @@ class _OpcionesSelectorState<T> extends State<OpcionesSelector<T>> {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final visibles = _visibles();
     final titulo = widget.titulo;
     final accion = widget.accion;
@@ -462,17 +463,13 @@ class _OpcionesSelectorState<T> extends State<OpcionesSelector<T>> {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(
                     children: [
-                      Icon(
-                        accion.icono,
-                        size: 18,
-                        color: ColoresPanel.primario500,
-                      ),
+                      Icon(accion.icono, size: 18, color: paleta.primarioTexto),
                       const SizedBox(width: 8),
                       Text(
                         accion.texto,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w600,
-                          color: ColoresPanel.primario500,
+                          color: paleta.primarioTexto,
                         ),
                       ),
                     ],
@@ -487,18 +484,19 @@ class _OpcionesSelectorState<T> extends State<OpcionesSelector<T>> {
   }
 
   Widget _fila(OpcionSelector<T> opcion) {
+    final paleta = PaletaPanel.de(context);
     final elegida = opcion.valor == widget.valor;
     final color = !opcion.habilitada
         ? ColoresPanel.neutro500
         : elegida
-        ? ColoresPanel.primario700
+        ? paleta.primario700
         : ColoresPanel.neutro900;
     final detalle = opcion.detalle;
     final alFinal = opcion.alFinal;
 
     return Ink(
       decoration: BoxDecoration(
-        color: elegida ? ColoresPanel.primario100 : null,
+        color: elegida ? paleta.primario100 : null,
         borderRadius: BorderRadius.circular(8),
       ),
       child: InkWell(
@@ -549,11 +547,7 @@ class _OpcionesSelectorState<T> extends State<OpcionesSelector<T>> {
                 ],
                 if (elegida) ...[
                   const SizedBox(width: 8),
-                  const Icon(
-                    Icons.check,
-                    size: 18,
-                    color: ColoresPanel.primario700,
-                  ),
+                  Icon(Icons.check, size: 18, color: paleta.primario700),
                 ],
               ],
             ),

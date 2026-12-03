@@ -355,16 +355,17 @@ class _CeldaProducto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final detalle = [
       ?producto.marca,
       if (producto.sku case final sku?) 'SKU $sku',
       if (!producto.aceptaCredito) 'Solo contado',
     ].join(' · ');
 
-    const icono = Icon(
+    final icono = Icon(
       Icons.inventory_2_outlined,
       size: 18,
-      color: ColoresPanel.primario500,
+      color: paleta.primarioTexto,
     );
     final foto = producto.imagenUrl;
     return Row(
@@ -373,18 +374,18 @@ class _CeldaProducto extends StatelessWidget {
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            color: ColoresPanel.primario50,
+            color: paleta.primario50,
             borderRadius: BorderRadius.circular(10),
           ),
           clipBehavior: Clip.antiAlias,
           child: foto == null
-              ? const Center(child: icono)
+              ? Center(child: icono)
               : Image.network(
                   foto,
                   fit: BoxFit.cover,
                   semanticLabel: 'Foto de ${producto.nombre}',
                   // Si no carga, el ícono de siempre.
-                  errorBuilder: (_, _, _) => const Center(child: icono),
+                  errorBuilder: (_, _, _) => Center(child: icono),
                 ),
         ),
         const SizedBox(width: 10),

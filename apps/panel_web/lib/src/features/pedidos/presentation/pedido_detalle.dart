@@ -137,6 +137,7 @@ class _PedidoDetalleState extends ConsumerState<PedidoDetalle> {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final consulta = ref.watch(detallePedidoProvider(widget.pedidoId));
     // Al refrescar, `value` conserva el pedido anterior: no parpadea.
     final pedido = consulta.value;
@@ -220,9 +221,9 @@ class _PedidoDetalleState extends ConsumerState<PedidoDetalle> {
                 _Caja(
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.storefront_outlined,
-                        color: ColoresPanel.primario500,
+                        color: paleta.primarioTexto,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -237,12 +238,12 @@ class _PedidoDetalleState extends ConsumerState<PedidoDetalle> {
                               ),
                             ),
                             if (pedido.despacho == DespachoPedido.recojo)
-                              const Text(
+                              Text(
                                 'Recoge en tienda: no hay que llevarlo.',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: ColoresPanel.primario700,
+                                  color: paleta.primario700,
                                 ),
                               )
                             else
@@ -360,10 +361,10 @@ class _PedidoDetalleState extends ConsumerState<PedidoDetalle> {
                     const Expanded(child: Text('Total')),
                     Text(
                       pedido.totalCentimos.formatoSoles,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        color: ColoresPanel.primario900,
+                        color: paleta.primario900,
                       ),
                     ),
                   ],

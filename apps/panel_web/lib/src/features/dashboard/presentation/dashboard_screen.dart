@@ -434,7 +434,6 @@ class _FilaCliente extends StatelessWidget {
           BarraDegradada(
             valor: maximo <= 0 ? 0 : venta.centimos / maximo,
             etiqueta: 'Ventas a $nombre',
-            color: ColoresPanel.primario500,
           ),
         ],
       ),

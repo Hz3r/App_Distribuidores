@@ -13,6 +13,7 @@ class ConfiguracionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     return DefaultTabController(
       length: 3,
       child: PaginaPanel(
@@ -28,18 +29,18 @@ class ConfiguracionScreen extends StatelessWidget {
                   bottom: BorderSide(color: ColoresPanel.neutro200),
                 ),
               ),
-              child: const TabBar(
+              child: TabBar(
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
                 dividerHeight: 0,
-                labelColor: ColoresPanel.primario700,
+                labelColor: paleta.primario700,
                 unselectedLabelColor: ColoresPanel.neutro500,
-                indicatorColor: ColoresPanel.primario500,
-                labelStyle: TextStyle(
+                indicatorColor: paleta.primarioTexto,
+                labelStyle: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
-                tabs: [
+                tabs: const [
                   Tab(text: 'Negocio'),
                   Tab(text: 'Marca'),
                   Tab(text: 'Plan'),

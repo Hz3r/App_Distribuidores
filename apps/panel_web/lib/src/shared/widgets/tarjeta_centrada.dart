@@ -56,13 +56,14 @@ class AvisoCentrado extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final tema = Theme.of(context);
     return TarjetaCentrada(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(icono, size: 40, color: ColoresPanel.primario500),
+          Icon(icono, size: 40, color: paleta.primarioTexto),
           const SizedBox(height: 16),
           Text(
             titulo,

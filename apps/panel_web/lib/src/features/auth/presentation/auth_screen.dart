@@ -62,6 +62,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final tema = Theme.of(context);
     final error = _error;
 
@@ -77,7 +78,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 alignment: Alignment.centerLeft,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: ColoresPanel.acento500,
+                    color: paleta.acento500,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   padding: const EdgeInsets.all(10),

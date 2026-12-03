@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
 import '../../../shared/textos.dart';
+import '../../../shared/widgets/campos_en_fila.dart';
 import '../../../shared/widgets/estados.dart';
+import '../../../shared/widgets/selector_buscable.dart';
 import '../../clientes/presentation/clientes_providers.dart';
 import '../../productos/presentation/catalogo_providers.dart';
 import '../domain/flujo_pedido.dart';
@@ -52,6 +54,7 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
   final _clave = nuevaClaveIdempotencia();
 
   String? _clienteId;
+  DespachoPedido _despacho = DespachoPedido.reparto;
   CondicionPago _condicion = CondicionPago.contado;
   MetodoPago? _metodo;
   bool _guardando = false;
@@ -91,6 +94,7 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
                     cantidad: parsearEntero(linea.cantidad.text)!,
                   ),
               ],
+              despacho: _despacho,
               condicionPago: _condicion,
               metodoPago: _metodo,
               nota: _nota.text,
@@ -125,8 +129,19 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
     ];
     final porId = {for (final o in opciones) o.presentacion.id: o};
     final cliente = clientes.where((c) => c.id == _clienteId).firstOrNull;
-    final puedeCredito = cliente?.creditoHabilitado ?? false;
+    final clienteConCredito = cliente?.creditoHabilitado ?? false;
+    // Productos elegidos que solo se venden al contado, sin repetir.
+    final soloContado = <String>{
+      for (final linea in _lineas)
+        if (porId[linea.presentacionId] case final o?
+            when !o.producto.aceptaCredito)
+          o.producto.nombre,
+    };
+    final puedeCredito = clienteConCredito && soloContado.isEmpty;
     final error = _error;
+    // En celular la ventana aprovecha casi todo el ancho.
+    final angosto = MediaQuery.sizeOf(context).width < 600;
+    final margen = angosto ? 16.0 : 24.0;
 
     var total = 0;
     for (final linea in _lineas) {
@@ -138,7 +153,7 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
     }
 
     return Dialog(
-      insetPadding: const EdgeInsets.all(24),
+      insetPadding: EdgeInsets.all(angosto ? 12 : 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 680),
@@ -152,7 +167,7 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 12, 8),
+                padding: EdgeInsets.fromLTRB(margen, 20, 12, 8),
                 child: Row(
                   children: [
                     Expanded(
@@ -175,7 +190,7 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
               ),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                  padding: EdgeInsets.fromLTRB(margen, 8, margen, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -185,21 +200,14 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
                         style: tema.textTheme.bodyMedium,
                       ),
                       const SizedBox(height: 16),
-                      DropdownButtonFormField<String>(
-                        initialValue: _clienteId,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Cliente'),
-                        items: [
+                      SelectorBuscable<String>(
+                        etiqueta: 'Cliente',
+                        valor: _clienteId,
+                        opciones: [
                           for (final c in clientes)
-                            DropdownMenuItem(
-                              value: c.id,
-                              child: Text(
-                                c.nombreNegocio,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
+                            OpcionSelector(valor: c.id, texto: c.nombreNegocio),
                         ],
-                        onChanged: _guardando
+                        alCambiar: _guardando
                             ? null
                             : (v) => setState(() {
                                 _clienteId = v;
@@ -232,58 +240,78 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: DropdownButtonFormField<CondicionPago>(
-                              key: ValueKey(_condicion),
-                              initialValue: _condicion,
-                              decoration: InputDecoration(
-                                labelText: 'Forma de pago',
-                                helperText: cliente == null || puedeCredito
-                                    ? null
-                                    : 'Este cliente no tiene crédito.',
-                              ),
-                              items: [
-                                const DropdownMenuItem(
-                                  value: CondicionPago.contado,
-                                  child: Text('Al contado'),
-                                ),
-                                if (puedeCredito)
-                                  const DropdownMenuItem(
-                                    value: CondicionPago.credito,
-                                    child: Text('A crédito'),
-                                  ),
-                              ],
-                              onChanged: _guardando
-                                  ? null
-                                  : (v) => setState(
-                                      () => _condicion = v ?? _condicion,
-                                    ),
-                            ),
+                      SelectorBuscable<DespachoPedido>(
+                        etiqueta: 'Entrega',
+                        valor: _despacho,
+                        ayuda:
+                            _despacho == DespachoPedido.reparto &&
+                                cliente != null &&
+                                (cliente.direccion?.trim().isEmpty ?? true)
+                            ? 'Este cliente no tiene dirección registrada.'
+                            : null,
+                        opciones: const [
+                          OpcionSelector(
+                            valor: DespachoPedido.reparto,
+                            texto: 'Se lo llevamos (reparto)',
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: DropdownButtonFormField<MetodoPago?>(
-                              initialValue: _metodo,
-                              decoration: const InputDecoration(
-                                labelText: 'Piensa pagar con (opcional)',
+                          OpcionSelector(
+                            valor: DespachoPedido.recojo,
+                            texto: 'Pasa a recogerlo',
+                          ),
+                        ],
+                        alCambiar: _guardando
+                            ? null
+                            : (v) => setState(() => _despacho = v ?? _despacho),
+                      ),
+                      const SizedBox(height: 12),
+                      CamposEnFila(
+                        campos: [
+                          SelectorBuscable<CondicionPago>(
+                            etiqueta: 'Forma de pago',
+                            valor: _condicion,
+                            ayuda: cliente == null || puedeCredito
+                                ? null
+                                : !clienteConCredito
+                                ? 'Este cliente no tiene crédito.'
+                                : soloContado.length == 1
+                                ? '${soloContado.first} solo se vende al '
+                                      'contado.'
+                                : '${soloContado.length} productos de este '
+                                      'pedido solo se venden al contado.',
+                            opciones: [
+                              const OpcionSelector(
+                                valor: CondicionPago.contado,
+                                texto: 'Al contado',
                               ),
-                              items: [
-                                const DropdownMenuItem<MetodoPago?>(
-                                  child: Text('No lo sé'),
+                              if (puedeCredito)
+                                const OpcionSelector(
+                                  valor: CondicionPago.credito,
+                                  texto: 'A crédito',
                                 ),
-                                for (final metodo in MetodoPago.values)
-                                  DropdownMenuItem<MetodoPago?>(
-                                    value: metodo,
-                                    child: Text(metodoPagoLegible(metodo)),
+                            ],
+                            alCambiar: _guardando
+                                ? null
+                                : (v) => setState(
+                                    () => _condicion = v ?? _condicion,
                                   ),
-                              ],
-                              onChanged: _guardando
-                                  ? null
-                                  : (v) => setState(() => _metodo = v),
-                            ),
+                          ),
+                          SelectorBuscable<MetodoPago>(
+                            etiqueta: 'Piensa pagar con (opcional)',
+                            valor: _metodo,
+                            opciones: [
+                              const OpcionSelector(
+                                valor: null,
+                                texto: 'No lo sé',
+                              ),
+                              for (final metodo in MetodoPago.values)
+                                OpcionSelector(
+                                  valor: metodo,
+                                  texto: metodoPagoLegible(metodo),
+                                ),
+                            ],
+                            alCambiar: _guardando
+                                ? null
+                                : (v) => setState(() => _metodo = v),
                           ),
                         ],
                       ),
@@ -336,9 +364,14 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                padding: EdgeInsets.fromLTRB(margen, 12, margen, 20),
+                // Si no caben en una fila (celular con letra grande), se
+                // apilan en vez de salirse.
+                child: OverflowBar(
+                  alignment: MainAxisAlignment.end,
+                  spacing: 12,
+                  overflowSpacing: 8,
+                  overflowAlignment: OverflowBarAlignment.end,
                   children: [
                     TextButton(
                       onPressed: _guardando
@@ -346,7 +379,6 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
                           : () => Navigator.of(context).pop(),
                       child: const Text('Cancelar'),
                     ),
-                    const SizedBox(width: 12),
                     FilledButton(
                       onPressed: _guardando ? null : _guardar,
                       child: _guardando
@@ -366,6 +398,17 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
     );
   }
 
+  /// Segunda línea de un producto en la lista: marca y cuánto queda.
+  String _detalleDe(_Opcion opcion) {
+    final disponible = opcion.presentacion.disponiblePara(opcion.producto);
+    final marca = opcion.producto.marca?.trim() ?? '';
+    return [
+      if (marca.isNotEmpty) marca,
+      disponible > 0 ? 'Disponibles: $disponible' : 'Agotado',
+      if (!opcion.producto.aceptaCredito) 'Solo contado',
+    ].join(' · ');
+  }
+
   Widget _filaLinea(
     int indice,
     _Linea linea,
@@ -376,69 +419,97 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
     final elegida = porId[linea.presentacionId];
     final disponible = elegida?.presentacion.disponiblePara(elegida.producto);
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: DropdownButtonFormField<String>(
-            initialValue: linea.presentacionId,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: 'Producto $numero',
-              helperText: disponible == null
-                  ? null
-                  : 'Disponibles: $disponible · '
-                        '${elegida!.presentacion.precioBaseCentimos.formatoSoles}'
-                        ' c/u',
-            ),
-            items: [
-              for (final o in opciones)
-                DropdownMenuItem(
-                  value: o.presentacion.id,
-                  child: Text(
-                    '${o.producto.nombre} · ${o.presentacion.nombre}',
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-            onChanged: _guardando
-                ? null
-                : (v) => setState(() => linea.presentacionId = v),
-            validator: (v) => v == null ? 'Elige un producto.' : null,
+    final producto = SelectorBuscable<String>(
+      etiqueta: 'Producto $numero',
+      valor: linea.presentacionId,
+      // Siempre con buscador: el catálogo crece.
+      conBuscador: true,
+      ayuda: disponible == null
+          ? null
+          : 'Disponibles: $disponible · '
+                '${elegida!.presentacion.precioBaseCentimos.formatoSoles}'
+                ' c/u',
+      opciones: [
+        for (final o in opciones)
+          OpcionSelector(
+            valor: o.presentacion.id,
+            texto: '${o.producto.nombre} · ${o.presentacion.nombre}',
+            detalle: _detalleDe(o),
+            alFinal: o.presentacion.precioBaseCentimos.formatoSoles,
+            habilitada: o.presentacion.disponiblePara(o.producto) > 0,
           ),
-        ),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 110,
-          child: TextFormField(
-            controller: linea.cantidad,
-            enabled: !_guardando,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(labelText: 'Cantidad'),
-            validator: (v) {
-              final cantidad = parsearEntero(v ?? '');
-              if (cantidad == null || cantidad < 1) return 'Mínimo 1.';
-              if (disponible != null && cantidad > disponible) {
-                return 'Solo hay $disponible.';
-              }
-              return null;
-            },
-          ),
-        ),
-        const SizedBox(width: 4),
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: IconButton(
-            tooltip: 'Quitar producto $numero',
-            onPressed: _guardando || _lineas.length == 1
-                ? null
-                : () => setState(() => _lineas.removeAt(indice).dispose()),
-            icon: const Icon(Icons.delete_outline),
-          ),
-        ),
       ],
+      alCambiar: _guardando
+          ? null
+          : (v) => setState(() {
+              linea.presentacionId = v;
+              // Con un producto que solo se vende al contado, el
+              // pedido entero va al contado.
+              if (!(porId[v]?.producto.aceptaCredito ?? true)) {
+                _condicion = CondicionPago.contado;
+              }
+            }),
+      validator: (v) => v == null ? 'Elige un producto.' : null,
+    );
+    final cantidad = TextFormField(
+      controller: linea.cantidad,
+      enabled: !_guardando,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      onChanged: (_) => setState(() {}),
+      decoration: const InputDecoration(labelText: 'Cantidad'),
+      validator: (v) {
+        final cantidad = parsearEntero(v ?? '');
+        if (cantidad == null || cantidad < 1) return 'Mínimo 1.';
+        if (disponible != null && cantidad > disponible) {
+          return 'Solo hay $disponible.';
+        }
+        return null;
+      },
+    );
+    final quitar = Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: IconButton(
+        tooltip: 'Quitar producto $numero',
+        onPressed: _guardando || _lineas.length == 1
+            ? null
+            : () => setState(() => _lineas.removeAt(indice).dispose()),
+        icon: const Icon(Icons.delete_outline),
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, limites) {
+        // En celular el producto se quedaba en "Prod…": va en su propia
+        // línea y la cantidad, debajo.
+        if (limites.maxWidth < anchoFormularioAngosto) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              producto,
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: cantidad),
+                  const SizedBox(width: 4),
+                  quitar,
+                ],
+              ),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: producto),
+            const SizedBox(width: 8),
+            SizedBox(width: 110, child: cantidad),
+            const SizedBox(width: 4),
+            quitar,
+          ],
+        );
+      },
     );
   }
 }

@@ -108,7 +108,7 @@ void main() {
       'producto', (tester) async {
     final (pedidos, _) = await montar(tester);
 
-    expect(pedidos.ultimoRango, (esteMes.desde, esteMes.hasta));
+    expect(pedidos.ultimoRango, (esteMes.desdeInstante, esteMes.hastaInstante));
     expect(find.text('Ventas del ${esteMes.descripcion}.'), findsOneWidget);
     expect(
       tester
@@ -163,7 +163,10 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Mes pasado'));
     await tester.pumpAndSettle();
 
-    expect(pedidos.ultimoRango, (mesPasado.desde, mesPasado.hasta));
+    expect(pedidos.ultimoRango, (
+      mesPasado.desdeInstante,
+      mesPasado.hastaInstante,
+    ));
     expect(find.text('Ventas del ${mesPasado.descripcion}.'), findsOneWidget);
     expect(find.text('Sin ventas en este periodo'), findsOneWidget);
     expect(find.text('S/ 0.00'), findsNWidgets(2));
@@ -233,7 +236,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Mismas fechas, pero ya no es el atajo "Este mes".
-    expect(pedidos.ultimoRango, (esteMes.desde, esteMes.hasta));
+    expect(pedidos.ultimoRango, (esteMes.desdeInstante, esteMes.hastaInstante));
     expect(
       tester
           .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Este mes'))
@@ -254,6 +257,29 @@ void main() {
 
     expect(find.text('S/ 240.00'), findsOneWidget);
     expect(find.text('PARTE DEL TOTAL'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('en celular las filas son tarjetas y el desglose usa rótulos '
+      'cortos que no se parten', (tester) async {
+    await montar(tester, tamano: const Size(390, 844));
+
+    expect(find.text('S/ 240.00'), findsOneWidget);
+    expect(find.text('Producto'), findsOneWidget);
+    expect(find.text('Cliente'), findsOneWidget);
+    expect(find.text('Categoría'), findsOneWidget);
+    expect(find.text('Por producto'), findsNothing);
+    expect(find.text('PRODUCTO'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Cliente'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.textContaining('% del total').first,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('pedido'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

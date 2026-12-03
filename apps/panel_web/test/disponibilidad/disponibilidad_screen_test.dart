@@ -173,4 +173,26 @@ void main() {
     expect(find.text('Cerveza Lager'), findsOneWidget);
     expect(find.text('Actualizar'), findsNothing);
   });
+
+  testWidgets('en celular cada producto es una tarjeta con su nombre y sus '
+      'tres cantidades', (tester) async {
+    await montarSeccion(
+      tester,
+      const DisponibilidadScreen(),
+      catalogo: catalogoDemo(),
+      tamano: const Size(390, 844),
+    );
+
+    expect(find.text('Cerveza Lager'), findsOneWidget);
+    expect(find.text('Con reservas en pedidos'), findsOneWidget);
+    expect(find.text('Agotados (1)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Ofreces').first,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Reservado'), findsWidgets);
+    expect(find.text('Disponible'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 }

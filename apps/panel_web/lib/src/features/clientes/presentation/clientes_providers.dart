@@ -86,6 +86,15 @@ class AccionesClientes {
     _ref.invalidate(clientesProvider);
   }
 
+  /// Registra un cliente y devuelve su id (para invitarlo enseguida).
+  Future<String> crearCliente(DatosCliente datos) async {
+    try {
+      return await _repositorio.crearCliente(_distribuidorId, datos);
+    } finally {
+      _ref.invalidate(clientesProvider);
+    }
+  }
+
   Future<Invitacion> invitar(
     String clienteId, {
     required int diasVigencia,

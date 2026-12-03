@@ -1,12 +1,18 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:app_movil/src/features/carrito/domain/comprobantes_repositorio.dart';
 import 'package:app_movil/src/features/carrito/domain/credito_repositorio.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo_repositorio.dart';
+import 'package:app_movil/src/features/direcciones/domain/direcciones_repositorio.dart';
 import 'package:app_movil/src/features/inicio/domain/pedidos_resumen_repositorio.dart';
+import 'package:app_movil/src/features/notificaciones/domain/notificaciones_repositorio.dart';
 import 'package:app_movil/src/features/pagos/domain/cuenta_repositorio.dart';
 import 'package:app_movil/src/features/pedidos/domain/pedidos_repositorio.dart';
 import 'package:app_movil/src/features/perfil/domain/perfil_repositorio.dart';
+import 'package:app_movil/src/features/usuarios_negocio/domain/usuarios_negocio_repositorio.dart';
+import 'package:app_movil/src/shared/elegir_imagen.dart';
 import 'package:core/core.dart';
 
 /// Dobles de los repositorios de la zona de la bodega (catálogo y pedidos
@@ -133,6 +139,8 @@ typedef LlamadaCrear = ({
   CondicionPago condicion,
   MetodoPago metodo,
   String? nota,
+  String? direccionEntregaId,
+  String? comprobanteRuta,
 });
 
 /// Lo que recibió `listar` en una llamada.
@@ -194,6 +202,8 @@ class PedidosRepositorioFijo implements PedidosRepositorio {
     required CondicionPago condicion,
     required MetodoPago metodo,
     String? nota,
+    String? direccionEntregaId,
+    String? comprobanteRuta,
   }) {
     llamadasCrear.add((
       distribuidorId: distribuidorId,
@@ -203,6 +213,8 @@ class PedidosRepositorioFijo implements PedidosRepositorio {
       condicion: condicion,
       metodo: metodo,
       nota: nota,
+      direccionEntregaId: direccionEntregaId,
+      comprobanteRuta: comprobanteRuta,
     ));
     final pendiente = respuestaCrear;
     if (pendiente != null) return pendiente.future;
@@ -321,6 +333,42 @@ class PerfilRepositorioFijo implements PerfilRepositorio {
   final nombresGuardados = <String>[];
   final llamadasCompletar = <LlamadaCompletarDatos>[];
   final bitacora = <String>[];
+
+  /// Ruta que devuelve `cambiarFoto`; también queda en [perfil].
+  String rutaFotoNueva = 'u1/foto-2.jpg';
+  Object? errorFoto;
+  final fotosSubidas =
+      <
+        ({int bytes, String extension, String tipoMime, String? rutaAnterior})
+      >[];
+  final fotosQuitadas = <String?>[];
+
+  @override
+  Future<String> cambiarFoto({
+    required Uint8List bytes,
+    required String extension,
+    required String tipoMime,
+    String? rutaAnterior,
+  }) async {
+    fotosSubidas.add((
+      bytes: bytes.length,
+      extension: extension,
+      tipoMime: tipoMime,
+      rutaAnterior: rutaAnterior,
+    ));
+    final fallo = errorFoto;
+    if (fallo != null) throw fallo;
+    perfil = perfil?.copyWith(avatarRuta: rutaFotoNueva);
+    return rutaFotoNueva;
+  }
+
+  @override
+  Future<void> quitarFoto({String? rutaAnterior}) async {
+    fotosQuitadas.add(rutaAnterior);
+    final fallo = errorFoto;
+    if (fallo != null) throw fallo;
+    perfil = perfil?.copyWith(avatarRuta: null);
+  }
 
   @override
   Future<({int pedidos, int compradoCentimos})> cifrasDesde({
@@ -449,5 +497,203 @@ class CuentaRepositorioFijo implements CuentaRepositorio {
       for (final p in pagosGuardados.reversed)
         if (p.pago.pedidoId == pedidoId) p.pago,
     ];
+  }
+}
+
+/// Doble de [ComprobantesRepositorio]: `subir` devuelve [ruta], o lanza
+/// [error] si no es null; si [respuesta] no es null, espera a que la prueba
+/// lo complete. Anota cada subida.
+class ComprobantesRepositorioFijo implements ComprobantesRepositorio {
+  String ruta = 'd1/cn-d1/pago-1.jpg';
+  Object? error;
+  Completer<void>? respuesta;
+  final subidas =
+      <
+        ({
+          String distribuidorId,
+          String clienteId,
+          int bytes,
+          String extension,
+          String tipoMime,
+        })
+      >[];
+
+  @override
+  Future<String> subir({
+    required String distribuidorId,
+    required String clienteId,
+    required Uint8List bytes,
+    required String extension,
+    required String tipoMime,
+  }) async {
+    subidas.add((
+      distribuidorId: distribuidorId,
+      clienteId: clienteId,
+      bytes: bytes.length,
+      extension: extension,
+      tipoMime: tipoMime,
+    ));
+    await respuesta?.future;
+    final fallo = error;
+    if (fallo != null) throw fallo;
+    return ruta;
+  }
+}
+
+/// Doble de [ElegirImagen]: devuelve [imagen] (una imagen de 3 bytes si no
+/// se cambia; `null` simula que la persona canceló) y anota de dónde se
+/// pidió.
+class ElegirImagenFijo {
+  ImagenElegida? imagen = (
+    bytes: Uint8List.fromList([1, 2, 3]),
+    extension: 'jpg',
+    tipoMime: 'image/jpeg',
+  );
+  final origenes = <OrigenImagen>[];
+
+  Future<ImagenElegida?> call(OrigenImagen origen) async {
+    origenes.add(origen);
+    return imagen;
+  }
+}
+
+/// Doble de [DireccionesRepositorio] sobre una lista en memoria
+/// ([direcciones]). `listar` lanza [errorListar], y las escrituras
+/// [errorGuardar], si no son null. Anota las escrituras en [bitacora].
+class DireccionesRepositorioFijo implements DireccionesRepositorio {
+  DireccionesRepositorioFijo([List<DireccionEntrega>? direcciones])
+    : direcciones = [...?direcciones];
+
+  List<DireccionEntrega> direcciones;
+  Object? errorListar;
+  Object? errorGuardar;
+  int lecturas = 0;
+  final bitacora = <String>[];
+
+  @override
+  Future<List<DireccionEntrega>> listar({
+    required String distribuidorId,
+    required String clienteId,
+  }) async {
+    lecturas++;
+    final fallo = errorListar;
+    if (fallo != null) throw fallo;
+    return [...direcciones];
+  }
+
+  @override
+  Future<DireccionEntrega> crear({
+    required String distribuidorId,
+    required String clienteId,
+    required String etiqueta,
+    required String direccion,
+    String? referencia,
+  }) async {
+    bitacora.add('crear:$etiqueta|$direccion|${referencia ?? ''}');
+    final fallo = errorGuardar;
+    if (fallo != null) throw fallo;
+    final nueva = DireccionEntrega(
+      id: 'dir-${direcciones.length + 1}',
+      distribuidorId: distribuidorId,
+      clienteNegocioId: clienteId,
+      etiqueta: etiqueta.trim(),
+      direccion: direccion.trim(),
+      referencia: (referencia ?? '').trim().isEmpty ? null : referencia!.trim(),
+      creadoEn: DateTime.utc(2026, 12, 3),
+    );
+    direcciones.add(nueva);
+    return nueva;
+  }
+
+  @override
+  Future<DireccionEntrega> actualizar({
+    required String id,
+    required String etiqueta,
+    required String direccion,
+    String? referencia,
+  }) async {
+    bitacora.add('actualizar:$id|$etiqueta|$direccion|${referencia ?? ''}');
+    final fallo = errorGuardar;
+    if (fallo != null) throw fallo;
+    final i = direcciones.indexWhere((d) => d.id == id);
+    final cambiada = direcciones[i].copyWith(
+      etiqueta: etiqueta.trim(),
+      direccion: direccion.trim(),
+      referencia: (referencia ?? '').trim().isEmpty ? null : referencia!.trim(),
+    );
+    direcciones[i] = cambiada;
+    return cambiada;
+  }
+
+  @override
+  Future<void> eliminar(String id) async {
+    bitacora.add('eliminar:$id');
+    final fallo = errorGuardar;
+    if (fallo != null) throw fallo;
+    direcciones.removeWhere((d) => d.id == id);
+  }
+}
+
+/// Doble de [NotificacionesRepositorio] sobre una lista en memoria
+/// ([notificaciones], de la más nueva a la más antigua). `recientes` lanza
+/// [error] si no es null. `marcarLeidas` las marca de verdad y anota los ids
+/// (`null`: todas). [llegaNueva] simula el aviso de Realtime.
+class NotificacionesRepositorioFijo implements NotificacionesRepositorio {
+  NotificacionesRepositorioFijo([List<Notificacion>? notificaciones])
+    : notificaciones = [...?notificaciones];
+
+  List<Notificacion> notificaciones;
+  Object? error;
+  int lecturas = 0;
+  final marcadas = <List<String>?>[];
+  final _nuevas = StreamController<void>.broadcast();
+
+  /// Avisa, como Realtime, que llegó una notificación.
+  void llegaNueva() => _nuevas.add(null);
+
+  @override
+  Future<List<Notificacion>> recientes({
+    required String distribuidorId,
+    int cantidad = cantidadNotificaciones,
+  }) async {
+    lecturas++;
+    final fallo = error;
+    if (fallo != null) throw fallo;
+    return [...notificaciones];
+  }
+
+  @override
+  Future<void> marcarLeidas({
+    required String distribuidorId,
+    List<String>? ids,
+  }) async {
+    marcadas.add(ids);
+    notificaciones = [
+      for (final n in notificaciones)
+        n.leida || (ids != null && !ids.contains(n.id))
+            ? n
+            : n.copyWith(leidaEn: DateTime.utc(2026, 12, 3)),
+    ];
+  }
+
+  @override
+  Stream<void> nuevas({required String perfilId}) => _nuevas.stream;
+}
+
+/// Doble de [UsuariosNegocioRepositorio]: devuelve [usuarios], o lanza
+/// [error] si no es null.
+class UsuariosNegocioRepositorioFijo implements UsuariosNegocioRepositorio {
+  UsuariosNegocioRepositorioFijo([this.usuarios = const []]);
+
+  List<UsuarioNegocio> usuarios;
+  Object? error;
+  final lecturas = <String>[];
+
+  @override
+  Future<List<UsuarioNegocio>> listar({required String distribuidorId}) async {
+    lecturas.add(distribuidorId);
+    final fallo = error;
+    if (fallo != null) throw fallo;
+    return usuarios;
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_web/src/features/reportes/data/excel_pedidos.dart';
 
 import '../soporte/dobles_pedidos.dart';
+import '../soporte/hora_lima.dart';
 
 /// Valor de una celda tal como lo vería la persona al abrir el archivo.
 Object? valor(Data? celda) => switch (celda?.value) {
@@ -20,8 +21,8 @@ List<Object?> fila(Sheet hoja, int indice) => [
 
 void main() {
   const nombres = {'c1': 'Bodega El Roble'};
-  // Hora del dispositivo, para que la columna Fecha no dependa de la zona.
-  final creado = DateTime(2026, 11, 5, 9, 7);
+  // 9:07 en Lima: la columna Fecha va en la hora del distribuidor.
+  final creado = enLima(2026, 11, 5, 9, 7);
 
   Excel exportar(List<Pedido> pedidos) =>
       Excel.decodeBytes(armarExcelPedidos(pedidos, nombreCliente: nombres));

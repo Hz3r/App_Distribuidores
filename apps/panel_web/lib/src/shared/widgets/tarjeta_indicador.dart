@@ -13,6 +13,7 @@ class TarjetaIndicador extends StatelessWidget {
     required this.detalle,
     this.tono = TonoEtiqueta.info,
     this.alTocar,
+    this.compacta = false,
     super.key,
   });
 
@@ -23,10 +24,29 @@ class TarjetaIndicador extends StatelessWidget {
   final TonoEtiqueta tono;
   final VoidCallback? alTocar;
 
+  /// Con menos margen y letra, para ir de a dos por fila en celular.
+  final bool compacta;
+
+  /// La misma tarjeta, compacta o no.
+  TarjetaIndicador conCompacta(bool compacta) => compacta == this.compacta
+      ? this
+      : TarjetaIndicador(
+          etiqueta: etiqueta,
+          valor: valor,
+          icono: icono,
+          detalle: detalle,
+          tono: tono,
+          alTocar: alTocar,
+          compacta: compacta,
+          key: key,
+        );
+
   @override
   Widget build(BuildContext context) {
     return Material(
       color: ColoresPanel.blanco,
+      elevation: elevacionTarjeta,
+      shadowColor: sombraTarjeta,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
@@ -35,7 +55,7 @@ class TarjetaIndicador extends StatelessWidget {
       child: InkWell(
         onTap: alTocar,
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.all(compacta ? 14 : 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -46,8 +66,12 @@ class TarjetaIndicador extends StatelessWidget {
                       color: tono.fondo,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    padding: const EdgeInsets.all(8),
-                    child: Icon(icono, size: 20, color: tono.texto),
+                    padding: EdgeInsets.all(compacta ? 6 : 8),
+                    child: Icon(
+                      icono,
+                      size: compacta ? 18 : 20,
+                      color: tono.texto,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -69,9 +93,9 @@ class TarjetaIndicador extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   valor,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    height: 30 / 24,
+                  style: TextStyle(
+                    fontSize: compacta ? 20 : 24,
+                    height: compacta ? 26 / 20 : 30 / 24,
                     fontWeight: FontWeight.w700,
                     color: ColoresPanel.neutro900,
                   ),

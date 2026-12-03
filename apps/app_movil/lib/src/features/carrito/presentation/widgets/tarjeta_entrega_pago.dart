@@ -5,10 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../shared/tema_app.dart';
 import '../../domain/opciones_pedido.dart';
 
-/// "Entrega y pago": reparto o recojo (con la dirección de la bodega),
-/// contado o crédito, método de pago y nota. No decide nada: muestra
-/// [opciones] y avisa los cambios con [alCambiar]. Con [habilitado] en
-/// `false` no se puede cambiar nada.
+/// "Entrega y pago": reparto o recojo (con la dirección de entrega),
+/// contado o crédito, método de pago, el comprobante si hace falta y la
+/// nota. No decide nada: muestra [opciones] y avisa los cambios con
+/// [alCambiar]. Con [habilitado] en `false` no se puede cambiar nada.
 class TarjetaEntregaPago extends StatefulWidget {
   const TarjetaEntregaPago({
     required this.opciones,
@@ -17,12 +17,17 @@ class TarjetaEntregaPago extends StatefulWidget {
     required this.direccion,
     required this.alCambiarDireccion,
     required this.creditoHabilitado,
+    required this.productosSoloContado,
     required this.creditoDisponible,
     required this.consultandoCredito,
     required this.falloCredito,
     required this.creditoInsuficiente,
     required this.creditoBloqueado,
     required this.alReintentarCredito,
+    required this.pideComprobante,
+    required this.subiendoComprobante,
+    required this.alAdjuntarComprobante,
+    this.etiquetaDireccion,
     super.key,
   });
 
@@ -30,12 +35,30 @@ class TarjetaEntregaPago extends StatefulWidget {
   final ValueChanged<OpcionesPedido> alCambiar;
   final bool habilitado;
 
-  /// Dirección guardada de la bodega; `null` o en blanco si no tiene.
+  /// Dirección a la que va el pedido (la elegida o la del negocio); `null`
+  /// o en blanco si no hay ninguna.
   final String? direccion;
+
+  /// Nombre de la dirección elegida ("Almacén"); `null` si es la del
+  /// negocio.
+  final String? etiquetaDireccion;
   final VoidCallback alCambiarDireccion;
+
+  /// El pedido necesita comprobante de pago (ver `exigeComprobante`): se
+  /// muestra la sección para adjuntarlo. Si ya hay uno, está en
+  /// [opciones].
+  final bool pideComprobante;
+
+  /// Se está eligiendo o subiendo el comprobante.
+  final bool subiendoComprobante;
+  final VoidCallback alAdjuntarComprobante;
 
   /// La bodega puede pedir a crédito: solo entonces existe esa opción.
   final bool creditoHabilitado;
+
+  /// Productos del carrito que solo se venden al contado. Con alguno,
+  /// "Crédito" se ve pero no se puede elegir, y se dice por qué.
+  final List<String> productosSoloContado;
 
   /// `null` mientras no se conoce (consultando o con error).
   final int? creditoDisponible;
@@ -82,7 +105,9 @@ class _TarjetaEntregaPagoState extends State<TarjetaEntregaPago> {
     final textos = Theme.of(context).textTheme;
     final suave = textos.bodyMedium?.copyWith(color: ColoresApp.textoSuave);
     final direccion = widget.direccion?.trim() ?? '';
+    final etiqueta = widget.etiquetaDireccion?.trim() ?? '';
     final alCambiar = widget.habilitado ? widget.alCambiar : null;
+    final soloContado = widget.productosSoloContado;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -122,12 +147,18 @@ class _TarjetaEntregaPagoState extends State<TarjetaEntregaPago> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    direccion.isEmpty ? 'Sin dirección registrada' : direccion,
+                    direccion.isEmpty
+                        ? 'Sin dirección registrada'
+                        : etiqueta.isEmpty
+                        ? direccion
+                        : '$etiqueta: $direccion',
                     style: direccion.isEmpty ? suave : textos.bodyMedium,
                   ),
                 ),
                 TextButton(
-                  onPressed: widget.alCambiarDireccion,
+                  onPressed: widget.habilitado
+                      ? widget.alCambiarDireccion
+                      : null,
                   child: const Text('Cambiar'),
                 ),
               ],
@@ -139,6 +170,9 @@ class _TarjetaEntregaPagoState extends State<TarjetaEntregaPago> {
                 ? CondicionPago.values
                 : const [CondicionPago.contado],
             elegido: _opciones.condicion,
+            deshabilitados: soloContado.isEmpty
+                ? const {}
+                : const {CondicionPago.credito},
             etiqueta: (c) => switch (c) {
               CondicionPago.contado => 'Contado',
               CondicionPago.credito => 'Crédito',
@@ -147,7 +181,15 @@ class _TarjetaEntregaPagoState extends State<TarjetaEntregaPago> {
                 ? null
                 : (c) => alCambiar(_opciones.copyWith(condicion: c)),
           ),
-          if (widget.creditoHabilitado) ...[
+          if (widget.creditoHabilitado && soloContado.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              '${avisoSoloContado(soloContado)} Para pagar a crédito, '
+              '${soloContado.length == 1 ? 'quítalo' : 'quítalos'} del '
+              'carrito.',
+              style: suave,
+            ),
+          ] else if (widget.creditoHabilitado) ...[
             const SizedBox(height: 2),
             _LineaCredito(
               disponible: widget.creditoDisponible,
@@ -175,6 +217,26 @@ class _TarjetaEntregaPagoState extends State<TarjetaEntregaPago> {
                 ? null
                 : (m) => alCambiar(_opciones.copyWith(metodo: m)),
           ),
+          if (widget.pideComprobante) ...[
+            const SizedBox(height: 12),
+            _SeccionComprobante(
+              metodo: _opciones.metodo,
+              adjunto: _opciones.comprobanteRuta != null,
+              subiendo: widget.subiendoComprobante,
+              alAdjuntar: widget.habilitado
+                  ? widget.alAdjuntarComprobante
+                  : null,
+              alQuitar: alCambiar == null
+                  ? null
+                  : () => alCambiar(_opciones.copyWith(comprobanteRuta: null)),
+            ),
+          ] else if (_opciones.condicion == CondicionPago.credito) ...[
+            const SizedBox(height: 8),
+            Text(
+              'A crédito tu pedido se envía directo, sin comprobante.',
+              style: suave,
+            ),
+          ],
           const SizedBox(height: 12),
           TextField(
             controller: _nota,
@@ -200,6 +262,102 @@ class _TarjetaEntregaPagoState extends State<TarjetaEntregaPago> {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// El comprobante de un pago al contado por Yape/Plin o transferencia: la
+/// explicación y "Adjuntar comprobante" o, ya adjunto, la confirmación con
+/// "Reemplazar" y quitar. Sin él no se puede confirmar el pedido.
+class _SeccionComprobante extends StatelessWidget {
+  const _SeccionComprobante({
+    required this.metodo,
+    required this.adjunto,
+    required this.subiendo,
+    required this.alAdjuntar,
+    required this.alQuitar,
+  });
+
+  final MetodoPago metodo;
+  final bool adjunto;
+  final bool subiendo;
+
+  /// `null` deja el botón deshabilitado.
+  final VoidCallback? alAdjuntar;
+  final VoidCallback? alQuitar;
+
+  @override
+  Widget build(BuildContext context) {
+    final textos = Theme.of(context).textTheme;
+    final pago = metodo == MetodoPago.transferencia
+        ? 'tu transferencia'
+        : 'tu pago por Yape o Plin';
+    final Widget contenido;
+    if (subiendo) {
+      contenido = Row(
+        children: [
+          const SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text('Subiendo comprobante…', style: textos.bodyMedium),
+          ),
+        ],
+      );
+    } else if (adjunto) {
+      contenido = Row(
+        children: [
+          const Icon(Icons.check_circle, color: ColoresApp.exito),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Comprobante adjunto',
+              style: textos.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          TextButton(onPressed: alAdjuntar, child: const Text('Reemplazar')),
+          IconButton(
+            tooltip: 'Quitar comprobante',
+            onPressed: alQuitar,
+            icon: const Icon(Icons.close, size: 20),
+          ),
+        ],
+      );
+    } else {
+      contenido = OutlinedButton.icon(
+        onPressed: alAdjuntar,
+        icon: const Icon(Icons.attach_file),
+        label: const Text('Adjuntar comprobante'),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: adjunto ? ColoresApp.fondoExito : ColoresApp.azulSuave,
+        borderRadius: BorderRadius.circular(radioApp),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Comprobante de pago',
+            style: textos.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            adjunto
+                ? 'Tu distribuidor lo revisará al recibir el pedido.'
+                : 'Adjunta la captura o la foto de $pago para enviar el '
+                      'pedido.',
+            style: textos.bodyMedium,
+          ),
+          const SizedBox(height: 8),
+          contenido,
         ],
       ),
     );
@@ -286,11 +444,15 @@ class _Opciones<T> extends StatelessWidget {
     required this.elegido,
     required this.etiqueta,
     required this.alElegir,
+    this.deshabilitados = const {},
   });
 
   final List<T> valores;
   final T elegido;
   final String Function(T) etiqueta;
+
+  /// Opciones que se ven pero no se pueden elegir.
+  final Set<T> deshabilitados;
 
   /// `null` deja todas deshabilitadas.
   final ValueChanged<T>? alElegir;
@@ -306,7 +468,9 @@ class _Opciones<T> extends StatelessWidget {
             label: Text(etiqueta(valor)),
             selected: valor == elegido,
             showCheckmark: false,
-            onSelected: alElegir == null ? null : (_) => alElegir!(valor),
+            onSelected: alElegir == null || deshabilitados.contains(valor)
+                ? null
+                : (_) => alElegir!(valor),
             backgroundColor: Colors.white,
             selectedColor: ColoresApp.azul,
             labelStyle: TextStyle(

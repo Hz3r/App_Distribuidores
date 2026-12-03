@@ -98,6 +98,53 @@ final class SelectorImagenProvider
 
 String _$selectorImagenHash() => r'a390a5138c1ca7d10e81bd6ffaeb01a5416b387b';
 
+/// Paso de encuadre antes de subir una imagen (logo, foto de producto).
+
+@ProviderFor(ajustadorImagen)
+final ajustadorImagenProvider = AjustadorImagenProvider._();
+
+/// Paso de encuadre antes de subir una imagen (logo, foto de producto).
+
+final class AjustadorImagenProvider
+    extends
+        $FunctionalProvider<AjustadorImagen, AjustadorImagen, AjustadorImagen>
+    with $Provider<AjustadorImagen> {
+  /// Paso de encuadre antes de subir una imagen (logo, foto de producto).
+  AjustadorImagenProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'ajustadorImagenProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$ajustadorImagenHash();
+
+  @$internal
+  @override
+  $ProviderElement<AjustadorImagen> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  AjustadorImagen create(Ref ref) {
+    return ajustadorImagen(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AjustadorImagen value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AjustadorImagen>(value),
+    );
+  }
+}
+
+String _$ajustadorImagenHash() => r'f0b75f1ed23350428c87ede86c6d414fa1112915';
+
 /// Plan del distribuidor activo, o null si no tiene suscripción.
 
 @ProviderFor(planVigente)

@@ -6,6 +6,7 @@ import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../catalogo/fabricas.dart';
+import '../soporte/fabricas_cliente.dart';
 
 ClienteNegocio bodega({
   String? direccion = 'Av. Los Olivos 123',
@@ -22,8 +23,14 @@ ClienteNegocio bodega({
   limiteCreditoCentimos: limite,
 );
 
-/// Un carrito de [cantidad] unidades de un producto de S/ 10 con stock.
-ResumenCarrito resumenDe({int cantidad = 1, bool conProblema = false}) {
+/// Un carrito de [cantidad] unidades de un producto de S/ 10 con stock. Con
+/// [soloContado], lleva además una unidad de cada producto con ese nombre,
+/// que solo se venden al contado.
+ResumenCarrito resumenDe({
+  int cantidad = 1,
+  bool conProblema = false,
+  List<String> soloContado = const [],
+}) {
   final catalogo = Catalogo(
     distribuidorId: 'd1',
     clienteNegocioId: 'cn-d1',
@@ -36,12 +43,17 @@ ResumenCarrito resumenDe({int cantidad = 1, bool conProblema = false}) {
           presentacion('p1-u', productoId: 'p1', precioBase: 1000),
         ],
       ),
+      for (final nombre in soloContado)
+        producto('sc-$nombre', nombre: nombre, aceptaCredito: false),
     ],
     preciosLista: const {},
   );
   var carrito = const Carrito.vacio();
   if (cantidad > 0) {
     carrito = carrito.agregar('p1-u', cantidad, disponible: 100);
+  }
+  for (final nombre in soloContado) {
+    carrito = carrito.agregar('sc-$nombre-u', 1, disponible: 100);
   }
   if (conProblema) carrito = carrito.agregar('fantasma', 1, disponible: 10);
   return resumirCarrito(catalogo, carrito);
@@ -165,6 +177,34 @@ void main() {
         ),
         'Corrige los productos marcados para continuar.',
       );
+    });
+
+    test('a crédito con un producto solo contado: lo nombra', () {
+      const credito = OpcionesPedido(condicion: CondicionPago.credito);
+      expect(
+        motivo(
+          resumen: resumenDe(soloContado: ['Cigarros']),
+          opciones: credito,
+          bodegaDada: bodega(credito: true, limite: 100000),
+          credito: 100000,
+        ),
+        'Cigarros solo se vende al contado. Elige Contado o quítalo del '
+        'carrito.',
+      );
+      expect(
+        motivo(
+          resumen: resumenDe(soloContado: ['Cigarros', 'Hielo']),
+          opciones: credito,
+          bodegaDada: bodega(credito: true, limite: 100000),
+          credito: 100000,
+        ),
+        '2 productos de tu carrito solo se venden al contado. Elige Contado '
+        'o quítalos del carrito.',
+      );
+    });
+
+    test('al contado, un producto solo contado no bloquea', () {
+      expect(motivo(resumen: resumenDe(soloContado: ['Cigarros'])), isNull);
     });
 
     test('reparto sin dirección', () {
@@ -308,10 +348,164 @@ void main() {
       expect(normalizarOpciones(aCredito, creditoHabilitado: true), aCredito);
     });
 
+    test('con un producto solo contado en el carrito pasa a contado', () {
+      final normalizadas = normalizarOpciones(
+        aCredito,
+        creditoHabilitado: true,
+        hayProductosSoloContado: true,
+      );
+
+      expect(normalizadas.condicion, CondicionPago.contado);
+      expect(normalizadas.metodo, MetodoPago.transferencia);
+      expect(normalizadas.nota, 'hola');
+    });
+
     test('al contado no cambia nada, haya o no crédito', () {
       const contado = OpcionesPedido();
       expect(normalizarOpciones(contado, creditoHabilitado: false), contado);
       expect(normalizarOpciones(contado, creditoHabilitado: true), contado);
+    });
+  });
+
+  group('comprobante de pago', () {
+    const yape = OpcionesPedido(
+      despacho: DespachoPedido.recojo,
+      metodo: MetodoPago.billeteraDigital,
+    );
+
+    test('se exige al contado con Yape/Plin o transferencia', () {
+      expect(exigeComprobante(yape, totalCentimos: 1000), isTrue);
+      expect(
+        exigeComprobante(
+          yape.copyWith(metodo: MetodoPago.transferencia),
+          totalCentimos: 1000,
+        ),
+        isTrue,
+      );
+    });
+
+    test('no se exige en efectivo, a crédito ni con total 0', () {
+      expect(
+        exigeComprobante(
+          yape.copyWith(metodo: MetodoPago.efectivo),
+          totalCentimos: 1000,
+        ),
+        isFalse,
+      );
+      expect(
+        exigeComprobante(
+          yape.copyWith(condicion: CondicionPago.credito),
+          totalCentimos: 1000,
+        ),
+        isFalse,
+      );
+      expect(exigeComprobante(yape, totalCentimos: 0), isFalse);
+    });
+
+    test('sin comprobante no se puede confirmar; con él, sí', () {
+      expect(
+        motivoBloqueo(
+          resumen: resumenDe(),
+          opciones: yape,
+          bodega: bodega(),
+          creditoDisponible: null,
+          creditoBloqueado: false,
+        ),
+        'Adjunta el comprobante de tu pago para enviar el pedido.',
+      );
+      expect(
+        motivoBloqueo(
+          resumen: resumenDe(),
+          opciones: yape.copyWith(comprobanteRuta: 'd1/cn-d1/pago.jpg'),
+          bodega: bodega(),
+          creditoDisponible: null,
+          creditoBloqueado: false,
+        ),
+        isNull,
+      );
+    });
+
+    test('a crédito se confirma sin comprobante', () {
+      expect(
+        motivoBloqueo(
+          resumen: resumenDe(),
+          opciones: yape.copyWith(condicion: CondicionPago.credito),
+          bodega: bodega(credito: true, limite: 100000),
+          creditoDisponible: 100000,
+          creditoBloqueado: false,
+        ),
+        isNull,
+      );
+    });
+
+    test('solo viaja si el pedido lo necesita', () {
+      final adjunto = yape.copyWith(comprobanteRuta: 'd1/cn-d1/pago.jpg');
+      expect(
+        comprobanteParaEnviar(adjunto, totalCentimos: 1000),
+        'd1/cn-d1/pago.jpg',
+      );
+      expect(
+        comprobanteParaEnviar(
+          adjunto.copyWith(metodo: MetodoPago.efectivo),
+          totalCentimos: 1000,
+        ),
+        isNull,
+      );
+      expect(
+        comprobanteParaEnviar(
+          adjunto.copyWith(condicion: CondicionPago.credito),
+          totalCentimos: 1000,
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('dirección de entrega', () {
+    final almacen = direccionDePrueba('dir-1');
+
+    test('la elegida manda sobre la del negocio', () {
+      expect(
+        direccionDeEntrega(const OpcionesPedido(), bodega()),
+        'Av. Los Olivos 123',
+      );
+      expect(
+        direccionDeEntrega(OpcionesPedido(direccion: almacen), bodega()),
+        'Jr. Unión 456, Comas',
+      );
+      expect(
+        direccionDeEntrega(const OpcionesPedido(), bodega(direccion: '  ')),
+        isNull,
+      );
+    });
+
+    test('con una dirección elegida se pide con reparto aunque el negocio no '
+        'tenga la suya', () {
+      expect(
+        motivoBloqueo(
+          resumen: resumenDe(),
+          opciones: OpcionesPedido(direccion: almacen),
+          bodega: bodega(direccion: null),
+          creditoDisponible: null,
+          creditoBloqueado: false,
+        ),
+        isNull,
+      );
+    });
+
+    test('copyWith conserva, cambia y quita la dirección y el comprobante', () {
+      final opciones = OpcionesPedido(
+        direccion: almacen,
+        comprobanteRuta: 'ruta',
+      );
+      final igual = opciones.copyWith(nota: 'hola');
+      expect(igual.direccion, almacen);
+      expect(igual.comprobanteRuta, 'ruta');
+      final sin = opciones.copyWith(direccion: null, comprobanteRuta: null);
+      expect(sin.direccion, isNull);
+      expect(sin.comprobanteRuta, isNull);
+      expect(opciones == opciones.copyWith(), isTrue);
+      expect(opciones == sin, isFalse);
     });
   });
 }

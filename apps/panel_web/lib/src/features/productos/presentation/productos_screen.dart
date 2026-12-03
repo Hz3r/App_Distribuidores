@@ -6,11 +6,14 @@ import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
 import '../../../shared/widgets/estados.dart';
 import '../../../shared/widgets/pagina_panel.dart';
+import '../../../shared/widgets/pastillas_filtro.dart';
 import '../../../shared/widgets/tabla_panel.dart';
+import '../../../shared/widgets/tarjeta_fila.dart';
 import '../../disponibilidad/domain/disponibilidad.dart';
 import '../../sesion/presentation/control_acceso.dart';
 import '../domain/filtro_productos.dart';
 import 'catalogo_providers.dart';
+import 'categorias_dialogo.dart';
 import 'producto_formulario.dart';
 
 /// Catálogo del distribuidor: lo que sus clientes ven en la app.
@@ -22,6 +25,9 @@ class ProductosScreen extends ConsumerStatefulWidget {
 }
 
 class _ProductosScreenState extends ConsumerState<ProductosScreen> {
+  /// Desde este ancho la lista es una tabla; por debajo, tarjetas.
+  static const _anchoTabla = 640.0;
+
   final _busqueda = TextEditingController();
   String? _categoriaId;
 
@@ -71,15 +77,16 @@ class _ProductosScreenState extends ConsumerState<ProductosScreen> {
         ref.watch(membresiaActivaProvider)?.rol == RolMembresia.admin;
     final productos = consulta.value;
 
-    final Widget cuerpo;
+    // Sin productos (cargando, error o catálogo vacío): solo el aviso.
+    final Widget? aviso;
     if (productos == null) {
-      cuerpo = consulta.hasError
+      aviso = consulta.hasError
           ? EstadoAviso.error(
               alReintentar: () => ref.invalidate(productosProvider),
             )
           : const EstadoCarga();
     } else if (productos.isEmpty) {
-      cuerpo = EstadoAviso(
+      aviso = EstadoAviso(
         icono: Icons.sell_outlined,
         titulo: 'Aún no tienes productos',
         mensaje: esAdmin
@@ -95,16 +102,31 @@ class _ProductosScreenState extends ConsumerState<ProductosScreen> {
             : null,
       );
     } else {
-      cuerpo = _lista(productos, categorias, esAdmin);
+      aviso = null;
     }
 
-    return PaginaPanel(
+    final nombreCategoria = {for (final c in categorias) c.id: c.nombre};
+    final filtrados = productos == null
+        ? const <Producto>[]
+        : filtrarProductos(
+            productos,
+            busqueda: _busqueda.text,
+            categoriaId: _categoriaId,
+          );
+
+    return PaginaDeslizable(
       titulo: 'Productos',
       descripcion: productos == null || productos.isEmpty
           ? 'Lo que ven tus clientes en la app.'
           : '${productos.length} en tu catálogo · lo que ven tus clientes en '
                 'la app.',
       acciones: [
+        if (esAdmin && productos != null)
+          OutlinedButton.icon(
+            onPressed: () => CategoriasDialogo.mostrar(context),
+            icon: const Icon(Icons.low_priority_rounded, size: 18),
+            label: const Text('Categorías'),
+          ),
         if (esAdmin && productos != null && productos.isNotEmpty)
           FilledButton.icon(
             onPressed: _abrirFormulario,
@@ -112,59 +134,54 @@ class _ProductosScreenState extends ConsumerState<ProductosScreen> {
             label: const Text('Nuevo producto'),
           ),
       ],
-      child: cuerpo,
-    );
-  }
-
-  Widget _lista(
-    List<Producto> productos,
-    List<Categoria> categorias,
-    bool esAdmin,
-  ) {
-    final nombreCategoria = {for (final c in categorias) c.id: c.nombre};
-    final filtrados = filtrarProductos(
-      productos,
-      busqueda: _busqueda.text,
-      categoriaId: _categoriaId,
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SizedBox(
-              width: 280,
-              child: TextField(
-                controller: _busqueda,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  hintText: 'Buscar por nombre, marca o SKU',
-                  prefixIcon: Icon(Icons.search),
-                  isDense: true,
+      contenido: (context, ancho) {
+        if (productos == null || aviso != null) {
+          return [SliverFillRemaining(hasScrollBody: false, child: aviso)];
+        }
+        final enTabla = ancho >= _anchoTabla;
+        final buscador = TextField(
+          controller: _busqueda,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            hintText: 'Buscar por nombre, marca o SKU',
+            prefixIcon: Icon(Icons.search),
+            isDense: true,
+          ),
+        );
+        return [
+          SliverToBoxAdapter(
+            child: enTabla
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(width: 320, child: buscador),
+                  )
+                : buscador,
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 12)),
+          SliverToBoxAdapter(
+            child: PastillasFiltro(
+              enUnaFila: !enTabla,
+              pastillas: [
+                PastillaFiltro(
+                  texto: 'Todos (${productos.length})',
+                  seleccionada: _categoriaId == null,
+                  alTocar: () => setState(() => _categoriaId = null),
                 ),
-              ),
+                for (final categoria in categorias)
+                  PastillaFiltro(
+                    texto: categoria.nombre,
+                    seleccionada: _categoriaId == categoria.id,
+                    alTocar: () => setState(() => _categoriaId = categoria.id),
+                  ),
+              ],
             ),
-            ChoiceChip(
-              label: Text('Todos (${productos.length})'),
-              selected: _categoriaId == null,
-              onSelected: (_) => setState(() => _categoriaId = null),
-            ),
-            for (final categoria in categorias)
-              ChoiceChip(
-                label: Text(categoria.nombre),
-                selected: _categoriaId == categoria.id,
-                onSelected: (_) => setState(() => _categoriaId = categoria.id),
-              ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Expanded(
-          child: filtrados.isEmpty
-              ? EstadoAviso(
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 16)),
+          if (filtrados.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 48),
+                child: EstadoAviso(
                   icono: Icons.search_off_rounded,
                   titulo: 'Ningún producto coincide',
                   mensaje: 'Prueba con otra palabra o quita los filtros.',
@@ -172,17 +189,35 @@ class _ProductosScreenState extends ConsumerState<ProductosScreen> {
                     onPressed: _limpiarFiltros,
                     child: const Text('Quitar filtros'),
                   ),
-                )
-              : LayoutBuilder(
-                  builder: (context, limites) => _tabla(
-                    filtrados,
-                    nombreCategoria,
-                    esAdmin: esAdmin,
-                    amplia: limites.maxWidth >= 820,
-                  ),
                 ),
-        ),
-      ],
+              ),
+            )
+          else if (enTabla)
+            _tabla(
+              filtrados,
+              nombreCategoria,
+              esAdmin: esAdmin,
+              amplia: ancho >= 820,
+            )
+          else
+            SliverList.separated(
+              itemCount: filtrados.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, indice) {
+                final producto = filtrados[indice];
+                return _TarjetaProducto(
+                  producto: producto,
+                  categoria:
+                      nombreCategoria[producto.categoriaId] ?? 'Sin categoría',
+                  alEditar: esAdmin ? () => _abrirFormulario(producto) : null,
+                  alCambiarVisible: esAdmin
+                      ? (valor) => _cambiarVisible(producto, valor)
+                      : null,
+                );
+              },
+            ),
+        ];
+      },
     );
   }
 
@@ -192,7 +227,7 @@ class _ProductosScreenState extends ConsumerState<ProductosScreen> {
     required bool esAdmin,
     required bool amplia,
   }) {
-    return TablaPanel(
+    return SliverTablaPanel(
       columnas: [
         const ColumnaTabla('Producto', flex: 4),
         if (amplia) const ColumnaTabla('Categoría', ancho: 130),
@@ -233,6 +268,86 @@ class _ProductosScreenState extends ConsumerState<ProductosScreen> {
   }
 }
 
+/// Un producto como tarjeta, para celular: el nombre primero y debajo el
+/// precio, lo disponible y si se ve en la app. Tocarla abre el formulario.
+class _TarjetaProducto extends StatelessWidget {
+  const _TarjetaProducto({
+    required this.producto,
+    required this.categoria,
+    required this.alEditar,
+    required this.alCambiarVisible,
+  });
+
+  final Producto producto;
+  final String categoria;
+
+  /// Null para el vendedor: ve el catálogo, no lo cambia.
+  final VoidCallback? alEditar;
+  final ValueChanged<bool>? alCambiarVisible;
+
+  @override
+  Widget build(BuildContext context) {
+    final alCambiar = alCambiarVisible;
+    return TarjetaFila(
+      alTocar: alEditar,
+      relleno: const EdgeInsets.fromLTRB(14, 10, 10, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: _CeldaProducto(producto)),
+              const SizedBox(width: 8),
+              if (alCambiar != null)
+                Tooltip(
+                  message: producto.activo
+                      ? 'Visible en la app'
+                      : 'Oculto en la app',
+                  child: Switch(value: producto.activo, onChanged: alCambiar),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Text(
+                    producto.activo ? 'Visible' : 'Oculto',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: ColoresPanel.neutro500,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: DatoFila('Precio base', _CeldaPrecio(producto)),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 4,
+                  child: DatoFila('Disponible', _CeldaDisponible(producto)),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 3,
+                  child: DatoFila('Categoría', Text(categoria)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CeldaProducto extends StatelessWidget {
   const _CeldaProducto(this.producto);
 
@@ -243,21 +358,34 @@ class _CeldaProducto extends StatelessWidget {
     final detalle = [
       ?producto.marca,
       if (producto.sku case final sku?) 'SKU $sku',
+      if (!producto.aceptaCredito) 'Solo contado',
     ].join(' · ');
 
+    const icono = Icon(
+      Icons.inventory_2_outlined,
+      size: 18,
+      color: ColoresPanel.primario500,
+    );
+    final foto = producto.imagenUrl;
     return Row(
       children: [
         Container(
+          width: 36,
+          height: 36,
           decoration: BoxDecoration(
             color: ColoresPanel.primario50,
             borderRadius: BorderRadius.circular(10),
           ),
-          padding: const EdgeInsets.all(8),
-          child: const Icon(
-            Icons.inventory_2_outlined,
-            size: 18,
-            color: ColoresPanel.primario500,
-          ),
+          clipBehavior: Clip.antiAlias,
+          child: foto == null
+              ? const Center(child: icono)
+              : Image.network(
+                  foto,
+                  fit: BoxFit.cover,
+                  semanticLabel: 'Foto de ${producto.nombre}',
+                  // Si no carga, el ícono de siempre.
+                  errorBuilder: (_, _, _) => const Center(child: icono),
+                ),
         ),
         const SizedBox(width: 10),
         Expanded(

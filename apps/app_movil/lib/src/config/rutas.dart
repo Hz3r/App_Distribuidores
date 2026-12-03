@@ -70,6 +70,18 @@ abstract final class AppRutas {
   /// al carrito.
   static const String datosNegocioDesdeCarrito = '$datosNegocio?volver=carrito';
 
+  /// "Direcciones de entrega": subruta de la pestaña Perfil. No es
+  /// accesible para el repartidor.
+  static const String direcciones = '$perfil/direcciones';
+
+  /// "Usuarios del negocio": subruta de la pestaña Perfil. No es accesible
+  /// para el repartidor.
+  static const String usuariosNegocio = '$perfil/usuarios';
+
+  /// "Notificaciones": se abre por encima de la barra inferior, desde la
+  /// campana del inicio o desde el perfil.
+  static const String notificaciones = '/notificaciones';
+
   /// Zona exclusiva del rol repartidor.
   static const String repartidor = '/repartidor';
 }

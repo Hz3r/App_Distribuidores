@@ -1,5 +1,6 @@
 import 'package:core/core.dart';
 
+import '../../clientes/domain/cliente_exportado.dart';
 import 'periodo.dart';
 
 /// Genera y descarga los archivos del panel. Lanza si el archivo no se pudo
@@ -11,6 +12,14 @@ abstract interface class Exportador {
     required List<Pedido> pedidos,
     required Map<String, String> nombreCliente,
     required Periodo periodo,
+  });
+
+  /// Excel con los clientes y sus compras de [anio]. [dia] es el día de
+  /// hoy en el distribuidor, para el nombre del archivo.
+  Future<void> exportarClientes({
+    required List<ClienteExportado> clientes,
+    required int anio,
+    required DateTime dia,
   });
 
   /// Guía del pedido en PDF, para imprimir o enviar. Es un documento

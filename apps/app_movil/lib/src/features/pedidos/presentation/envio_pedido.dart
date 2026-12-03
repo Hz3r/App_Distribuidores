@@ -9,6 +9,7 @@ import '../../carrito/domain/opciones_pedido.dart';
 import '../../carrito/presentation/carrito_providers.dart';
 import '../../catalogo/domain/catalogo.dart';
 import '../../catalogo/presentation/catalogo_providers.dart';
+import '../../direcciones/presentation/direcciones_providers.dart';
 import '../../inicio/presentation/inicio_providers.dart';
 import '../../pagos/presentation/cuenta_providers.dart';
 import '../../sesion/presentation/sesion_activa.dart';
@@ -142,9 +143,18 @@ class EnvioPedido extends _$EnvioPedido {
     ref.read(carritoBloqueadoProvider.notifier).fijar(true);
 
     final carrito = ref.read(carritoActualProvider);
+    // Con el catálogo que la persona tiene a la vista, igual que el carrito:
+    // si ahí un producto ya era solo contado, vio "Contado" y eso se envía.
+    final catalogoVisto = ref.read(catalogoProvider).value;
     final opciones = normalizarOpciones(
       ref.read(opcionesPedidoActualesProvider),
       creditoHabilitado: bodega.creditoHabilitado,
+      hayProductosSoloContado:
+          catalogoVisto != null &&
+          resumirCarrito(
+            catalogoVisto,
+            carrito,
+          ).productosSoloContado.isNotEmpty,
     );
 
     // Con los precios y el stock de ahora, no con los de cuando se abrió el
@@ -251,6 +261,11 @@ class EnvioPedido extends _$EnvioPedido {
             condicion: opciones.condicion,
             metodo: opciones.metodo,
             nota: opciones.nota.trim().isEmpty ? null : opciones.nota.trim(),
+            direccionEntregaId: opciones.direccion?.id,
+            comprobanteRuta: comprobanteParaEnviar(
+              opciones,
+              totalCentimos: resumen.totalCentimos,
+            ),
           )
           .timeout(espera);
     } catch (e) {
@@ -268,8 +283,20 @@ class EnvioPedido extends _$EnvioPedido {
       }
       // La base respondió: ese pedido no existe.
       if (_clavePendiente == clave) _clavePendiente = null;
-      if (fallo.tipo case TipoFallo.stock || TipoFallo.noDisponible) {
+      if (fallo.tipo
+          case TipoFallo.stock ||
+              TipoFallo.noDisponible ||
+              TipoFallo.soloContado) {
         ref.invalidate(catalogoProvider);
+      }
+      // Lo que la base rechazó se quita para que la persona lo vuelva a
+      // elegir. Antes de dejar el aviso, y con el carrito ya desbloqueado
+      // (bloqueado, las opciones no cambian).
+      if (fallo.tipo == TipoFallo.comprobante) {
+        _corregirOpciones((o) => o.copyWith(comprobanteRuta: null));
+      } else if (fallo.tipo == TipoFallo.direccion) {
+        _corregirOpciones((o) => o.copyWith(direccion: null));
+        ref.invalidate(direccionesEntregaProvider);
       }
       return _noEnviado(fallo.mensaje);
     }
@@ -338,6 +365,14 @@ class EnvioPedido extends _$EnvioPedido {
       return null;
     }
     return _noEnviado(mensajeSinConexion);
+  }
+
+  /// Desbloquea el carrito y cambia las opciones del pedido en curso.
+  void _corregirOpciones(OpcionesPedido Function(OpcionesPedido) cambio) {
+    ref.read(carritoBloqueadoProvider.notifier).fijar(false);
+    ref
+        .read(opcionesPedidoActualesProvider.notifier)
+        .fijar(cambio(ref.read(opcionesPedidoActualesProvider)));
   }
 
   /// No se creó nada: deja el [aviso], desbloquea el carrito y conserva la

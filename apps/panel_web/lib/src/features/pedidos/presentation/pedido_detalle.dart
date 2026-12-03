@@ -13,6 +13,7 @@ import '../../clientes/presentation/clientes_providers.dart';
 import '../../reportes/presentation/reportes_providers.dart';
 import '../../sesion/presentation/control_acceso.dart';
 import '../domain/flujo_pedido.dart';
+import 'comprobantes_pago.dart';
 import 'pedido_dialogos.dart';
 import 'pedidos_providers.dart';
 
@@ -136,14 +137,23 @@ class _PedidoDetalleState extends ConsumerState<PedidoDetalle> {
 
   @override
   Widget build(BuildContext context) {
-    final pedidos = ref.watch(pedidosProvider).value ?? const <Pedido>[];
-    final pedido = pedidos.where((p) => p.id == widget.pedidoId).firstOrNull;
+    final consulta = ref.watch(detallePedidoProvider(widget.pedidoId));
+    // Al refrescar, `value` conserva el pedido anterior: no parpadea.
+    final pedido = consulta.value;
     final alCerrar = widget.alCerrar;
 
+    if (!consulta.hasValue) {
+      return consulta.hasError
+          ? EstadoAviso.error(
+              alReintentar: () =>
+                  ref.invalidate(detallePedidoProvider(widget.pedidoId)),
+            )
+          : const EstadoCarga();
+    }
     if (pedido == null) {
       return EstadoAviso(
         icono: Icons.receipt_long_outlined,
-        titulo: 'Este pedido ya no está en la lista',
+        titulo: 'Este pedido ya no está disponible',
         mensaje: 'Elige otro pedido.',
         accion: alCerrar == null
             ? null
@@ -226,14 +236,24 @@ class _PedidoDetalleState extends ConsumerState<PedidoDetalle> {
                                 color: ColoresPanel.neutro900,
                               ),
                             ),
-                            Text(
-                              pedido.direccionEntrega ??
-                                  'Sin dirección de entrega',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: ColoresPanel.neutro500,
+                            if (pedido.despacho == DespachoPedido.recojo)
+                              const Text(
+                                'Recoge en tienda: no hay que llevarlo.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: ColoresPanel.primario700,
+                                ),
+                              )
+                            else
+                              Text(
+                                'Reparto · '
+                                '${pedido.direccionEntrega ?? 'sin dirección de entrega'}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: ColoresPanel.neutro500,
+                                ),
                               ),
-                            ),
                             if (cliente?.telefono case final telefono?)
                               Text(
                                 'Cel. $telefono',
@@ -487,7 +507,7 @@ class _Cobro extends ConsumerWidget {
         ? vence == null
               ? 'A crédito: ${pedido.plazoCreditoDias ?? 0} días desde la '
                     'entrega'
-              : 'A crédito: vence el ${fechaCorta(vence)}'
+              : 'A crédito: vence el ${fechaDeCalendario(vence)}'
         : 'Al contado';
     final metodo = pedido.metodoPago;
 
@@ -569,6 +589,7 @@ class _Cobro extends ConsumerWidget {
               ],
             ),
           ),
+        ComprobantesDePedido(pedido: pedido),
         if (alCobrar != null) ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(

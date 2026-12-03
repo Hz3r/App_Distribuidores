@@ -1,11 +1,16 @@
+import 'dart:developer' as developer;
+
 import 'package:core/core.dart' show supabase;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../shared/elegir_imagen.dart';
 import '../../../shared/lectura_vigente.dart';
 import '../../sesion/presentation/sesion_activa.dart';
+import '../data/comprobantes_repositorio_supabase.dart';
 import '../data/credito_repositorio_supabase.dart';
 import '../domain/carrito.dart';
+import '../domain/comprobantes_repositorio.dart';
 import '../domain/credito_repositorio.dart';
 import '../domain/opciones_pedido.dart';
 
@@ -103,3 +108,75 @@ Future<int> deudaCredito(Ref ref, String distribuidorId, String clienteId) =>
     ref
         .watch(creditoRepositorioProvider)
         .deuda(distribuidorId: distribuidorId, clienteId: clienteId);
+
+/// Repositorio inyectable; las pruebas lo reemplazan con un doble.
+@Riverpod(keepAlive: true)
+ComprobantesRepositorio comprobantesRepositorio(Ref ref) =>
+    ComprobantesRepositorioSupabase(supabase);
+
+/// Aviso cuando el comprobante no se pudo subir.
+const avisoComprobanteFallido =
+    'No se pudo subir el comprobante. Inténtalo de nuevo.';
+
+/// Adjunta el comprobante de pago al pedido en curso: abre la cámara o la
+/// galería, sube la imagen y deja su ruta en las opciones del pedido.
+/// [state] es `true` mientras se elige o se sube; otra llamada se ignora.
+/// Se reinicia al cambiar la membresía activa.
+@Riverpod(keepAlive: true)
+class SubidaComprobante extends _$SubidaComprobante {
+  @override
+  bool build() {
+    ref.watch(membresiaActivaProvider.select((m) => m?.id));
+    return false;
+  }
+
+  /// Devuelve el aviso si no se pudo subir; `null` si quedó adjunto, si la
+  /// persona canceló o si no hizo nada.
+  Future<String?> adjuntar(OrigenImagen origen) async {
+    if (state || ref.read(carritoBloqueadoProvider)) return null;
+    final membresia = ref.read(membresiaActivaProvider);
+    final idMembresia = membresia?.id;
+    final distribuidorId = membresia?.distribuidorId;
+    final clienteId = membresia?.clienteNegocioId;
+    if (idMembresia == null || distribuidorId == null || clienteId == null) {
+      return null;
+    }
+    // Nada de lo que sigue vale si entre tanto cambió la membresía.
+    bool vigente() =>
+        ref.mounted && ref.read(membresiaActivaProvider)?.id == idMembresia;
+
+    state = true;
+    try {
+      final imagen = await ref.read(elegirImagenProvider)(origen);
+      if (imagen == null || !vigente()) return null;
+      final ruta = await ref
+          .read(comprobantesRepositorioProvider)
+          .subir(
+            distribuidorId: distribuidorId,
+            clienteId: clienteId,
+            bytes: imagen.bytes,
+            extension: imagen.extension,
+            tipoMime: imagen.tipoMime,
+          );
+      if (!vigente()) return null;
+      ref
+          .read(opcionesPedidoActualesProvider.notifier)
+          .fijar(
+            ref
+                .read(opcionesPedidoActualesProvider)
+                .copyWith(comprobanteRuta: ruta),
+          );
+      return null;
+    } catch (e, st) {
+      developer.log(
+        'No se pudo subir el comprobante de pago.',
+        name: 'carrito',
+        error: e,
+        stackTrace: st,
+      );
+      return vigente() ? avisoComprobanteFallido : null;
+    } finally {
+      if (vigente()) state = false;
+    }
+  }
+}

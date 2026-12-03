@@ -123,7 +123,7 @@ final class PedidosDelPeriodoProvider
   }
 }
 
-String _$pedidosDelPeriodoHash() => r'9055b529f0eaf0d92dd011365479206a4beaa79e';
+String _$pedidosDelPeriodoHash() => r'6b0145dc2d29603cb891f6260466f3739ef770f6';
 
 /// Pedidos del distribuidor activo creados en [periodo], con sus líneas. Lo
 /// usan el reporte en pantalla y la exportación a Excel, así los dos

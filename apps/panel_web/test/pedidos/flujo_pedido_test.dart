@@ -54,12 +54,15 @@ void main() {
     });
   });
 
-  test('grupoDe junta en camino con listo para recoger', () {
-    expect(grupoDe(EstadoPedido.recibido), GrupoPedidos.porConfirmar);
-    expect(grupoDe(EstadoPedido.enCamino), GrupoPedidos.enCamino);
-    expect(grupoDe(EstadoPedido.listoRecojo), GrupoPedidos.enCamino);
-    expect(grupoDe(EstadoPedido.cancelado), GrupoPedidos.cancelados);
-  });
+  test(
+    'grupoDe separa lo que va en camino de lo que espera a ser recogido',
+    () {
+      expect(grupoDe(EstadoPedido.recibido), GrupoPedidos.porConfirmar);
+      expect(grupoDe(EstadoPedido.enCamino), GrupoPedidos.enCamino);
+      expect(grupoDe(EstadoPedido.listoRecojo), GrupoPedidos.porRecoger);
+      expect(grupoDe(EstadoPedido.cancelado), GrupoPedidos.cancelados);
+    },
+  );
 
   group('cobro', () {
     test('pagado es el total menos el saldo', () {
@@ -104,16 +107,43 @@ void main() {
     });
   });
 
-  test('filtrarPedidos busca por número (con o sin #) y por cliente', () {
-    final a = pedido('a', numero: 1043, clienteId: 'c1');
-    final b = pedido('b', numero: 1050, clienteId: 'c2');
-    const nombres = {'c1': 'Bodega El Roble', 'c2': 'Licorería La Esquina'};
+  group('busquedaDesde', () {
+    const nombres = {
+      'c1': 'Bodega El Roble',
+      'c2': 'Licorería La Esquina',
+      'c3': 'Bodega Robledo',
+    };
 
-    expect(filtrarPedidos([a, b], '', nombres), [a, b]);
-    expect(filtrarPedidos([a, b], '#1043', nombres), [a]);
-    expect(filtrarPedidos([a, b], '105', nombres), [b]);
-    expect(filtrarPedidos([a, b], 'licoreria', nombres), [b]);
-    expect(filtrarPedidos([a, b], 'nada', nombres), isEmpty);
+    test('sin texto no hay búsqueda', () {
+      expect(busquedaDesde('', nombres), isNull);
+      expect(busquedaDesde('  # ', nombres), isNull);
+    });
+
+    test('un número busca ese pedido, con o sin #', () {
+      final b = busquedaDesde(' #1043 ', nombres)!;
+      expect(b.numero, 1043);
+      expect(b.clienteIds, isEmpty);
+      expect(b.sinCoincidencias, isFalse);
+    });
+
+    test('el texto busca clientes sin importar tildes ni mayúsculas', () {
+      expect(busquedaDesde('LICORERIA', nombres)!.clienteIds, ['c2']);
+      expect(busquedaDesde('roble', nombres)!.clienteIds, ['c1', 'c3']);
+      expect(busquedaDesde('roble', nombres)!.numero, isNull);
+    });
+
+    test('si nada coincide, ni se pregunta a la base de datos', () {
+      expect(busquedaDesde('nada', nombres)!.sinCoincidencias, isTrue);
+    });
+  });
+
+  test('estadosDe: cada estado está en una sola etapa', () {
+    expect(estadosDe(GrupoPedidos.enCamino), [EstadoPedido.enCamino]);
+    expect(estadosDe(GrupoPedidos.porRecoger), [EstadoPedido.listoRecojo]);
+    expect(estadosDe(GrupoPedidos.porConfirmar), [EstadoPedido.recibido]);
+    final todos = [for (final g in GrupoPedidos.values) ...estadosDe(g)];
+    expect(todos.toSet(), EstadoPedido.values.toSet());
+    expect(todos, hasLength(EstadoPedido.values.length));
   });
 
   group('precioEstimado', () {

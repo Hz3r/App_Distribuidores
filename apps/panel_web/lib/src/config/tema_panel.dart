@@ -30,6 +30,35 @@ abstract final class ColoresPanel {
   static const Color peligro100 = Color(0xFFFEE2E2);
 }
 
+/// Sombra de las tarjetas, para que se despeguen del fondo de la página.
+const double elevacionTarjeta = 3;
+const Color sombraTarjeta = Color(0x380F172A);
+
+/// La misma sombra para cajas que no son `Material` (la tabla).
+const List<BoxShadow> sombraDeCaja = [
+  BoxShadow(color: Color(0x1F0F172A), blurRadius: 12, offset: Offset(0, 3)),
+];
+
+/// Azul claro en el que terminan las barras con degradado.
+const Color primarioClaro = Color(0xFFA9C8F8);
+
+/// Barras verticales de los gráficos: azul pleno en la base y más claro
+/// hacia la punta.
+const LinearGradient degradadoBarraVertical = LinearGradient(
+  begin: Alignment.bottomCenter,
+  end: Alignment.topCenter,
+  colors: [ColoresPanel.primario500, primarioClaro],
+);
+
+/// Fondo de las páginas, detrás de las tarjetas: un azul muy suave arriba
+/// que se va aclarando hasta el gris del fondo.
+const LinearGradient fondoDePagina = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [ColoresPanel.primario100, Color(0xFFEFF4FD), ColoresPanel.neutro50],
+  stops: [0, 0.45, 1],
+);
+
 /// Tema del panel web.
 ThemeData temaPanel() {
   final esquema =
@@ -115,11 +144,22 @@ ThemeData temaPanel() {
         textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
     ),
-    // Aviso flotante y angosto: a todo lo ancho tapaba el menú lateral.
-    snackBarTheme: const SnackBarThemeData(
+    // Aviso corto: tarjeta blanca, flotante y angosta (a todo lo ancho
+    // tapaba el menú lateral). Se desvanece sola.
+    snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       width: 420,
-      backgroundColor: ColoresPanel.neutro900,
+      backgroundColor: ColoresPanel.blanco,
+      elevation: 8,
+      contentTextStyle: base.textTheme.bodyMedium?.copyWith(
+        fontWeight: FontWeight.w500,
+        color: ColoresPanel.neutro900,
+      ),
+      closeIconColor: ColoresPanel.neutro500,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: ColoresPanel.neutro200),
+      ),
     ),
     dividerTheme: const DividerThemeData(
       color: ColoresPanel.neutro200,

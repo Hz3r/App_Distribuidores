@@ -1,12 +1,19 @@
 import 'package:app_movil/app.dart';
 import 'package:app_movil/src/config/rutas.dart';
+import 'package:app_movil/src/features/carrito/domain/comprobantes_repositorio.dart';
 import 'package:app_movil/src/features/carrito/domain/credito_repositorio.dart';
 import 'package:app_movil/src/features/carrito/presentation/carrito_providers.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo_repositorio.dart';
 import 'package:app_movil/src/features/catalogo/presentation/catalogo_providers.dart';
+import 'package:app_movil/src/features/comprobantes/domain/avisos_pago_repositorio.dart';
+import 'package:app_movil/src/features/comprobantes/presentation/comprobantes_providers.dart';
+import 'package:app_movil/src/features/direcciones/domain/direcciones_repositorio.dart';
+import 'package:app_movil/src/features/direcciones/presentation/direcciones_providers.dart';
 import 'package:app_movil/src/features/inicio/domain/pedidos_resumen_repositorio.dart';
 import 'package:app_movil/src/features/inicio/presentation/inicio_providers.dart';
+import 'package:app_movil/src/features/notificaciones/domain/notificaciones_repositorio.dart';
+import 'package:app_movil/src/features/notificaciones/presentation/notificaciones_providers.dart';
 import 'package:app_movil/src/features/pagos/domain/cuenta_repositorio.dart';
 import 'package:app_movil/src/features/pagos/presentation/cuenta_providers.dart';
 import 'package:app_movil/src/features/pedidos/domain/pedidos_repositorio.dart';
@@ -15,6 +22,10 @@ import 'package:app_movil/src/features/perfil/domain/perfil_repositorio.dart';
 import 'package:app_movil/src/features/perfil/presentation/perfil_providers.dart';
 import 'package:app_movil/src/features/sesion/domain/acceso.dart';
 import 'package:app_movil/src/features/sesion/presentation/control_acceso.dart';
+import 'package:app_movil/src/features/usuarios_negocio/domain/usuarios_negocio_repositorio.dart';
+import 'package:app_movil/src/features/usuarios_negocio/presentation/usuarios_negocio_providers.dart';
+import 'package:app_movil/src/shared/elegir_imagen.dart';
+import 'package:app_movil/src/shared/widgets/avatar_persona.dart';
 import 'package:app_movil/src/router/app_router.dart';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +34,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:material_ui/material_ui.dart';
 
+import '../comprobantes/dobles_comprobantes.dart';
 import '../registro/dobles.dart';
 import '../soporte/dobles_cliente.dart';
 import 'fabricas.dart';
@@ -126,11 +138,14 @@ final ahoraDePrueba = DateTime.utc(2026, 11, 26, 15);
 /// (sin deuda si no se da), [pedidosCreados] (el repositorio que crea y lee
 /// los pedidos; uno vacío si no se da), [perfil] (el repositorio del perfil;
 /// uno sin datos si no se da), [cuenta] (el repositorio de la deuda y los
-/// pagos; uno sin deuda ni pagos si no se da) y [abrirEnlace] (lo que abre
-/// "Llamar" y "WhatsApp"; no abre nada si no se da), con el reloj en
-/// [ahoraDePrueba], y navega a [ubicacion], en un teléfono de [ancho] puntos
-/// lógicos. [control] reemplaza el acceso fijo de la bodega (por ejemplo,
-/// para cambiar de membresía durante la prueba).
+/// pagos; uno sin deuda ni pagos si no se da), [abrirEnlace] (lo que abre
+/// "Llamar" y "WhatsApp"; no abre nada si no se da) y los dobles de
+/// [direcciones], [notificaciones], [usuarios], [comprobantes] (la subida de
+/// fotos al bucket), [avisosPago] (los avisos de "Ya pagué") y [elegirImagen]
+/// (vacíos si no se dan), con el reloj en [ahoraDePrueba], y navega a
+/// [ubicacion], en un teléfono de [ancho] puntos lógicos. [control] reemplaza
+/// el acceso fijo de la bodega (por ejemplo, para cambiar de membresía
+/// durante la prueba).
 ///
 /// Sin reintentos automáticos de Riverpod, para que un error quede a la
 /// vista; con [reintentosPorDefecto] el contenedor usa la política por
@@ -144,6 +159,12 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
   PerfilRepositorio? perfil,
   CuentaRepositorio? cuenta,
   Future<bool> Function(Uri)? abrirEnlace,
+  DireccionesRepositorio? direcciones,
+  NotificacionesRepositorio? notificaciones,
+  UsuariosNegocioRepositorio? usuarios,
+  ComprobantesRepositorio? comprobantes,
+  AvisosPagoRepositorio? avisosPago,
+  ElegirImagen? elegirImagen,
   String ubicacion = AppRutas.catalogo,
   double ancho = 390,
   ControlAcceso? control,
@@ -179,6 +200,26 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
         cuenta ?? CuentaRepositorioFijo(),
       ),
       abrirEnlaceProvider.overrideWithValue(abrirEnlace ?? (_) async => true),
+      direccionesRepositorioProvider.overrideWithValue(
+        direcciones ?? DireccionesRepositorioFijo(),
+      ),
+      notificacionesRepositorioProvider.overrideWithValue(
+        notificaciones ?? NotificacionesRepositorioFijo(),
+      ),
+      usuariosNegocioRepositorioProvider.overrideWithValue(
+        usuarios ?? UsuariosNegocioRepositorioFijo(),
+      ),
+      comprobantesRepositorioProvider.overrideWithValue(
+        comprobantes ?? ComprobantesRepositorioFijo(),
+      ),
+      avisosPagoRepositorioProvider.overrideWithValue(
+        avisosPago ?? AvisosPagoRepositorioFijo(),
+      ),
+      elegirImagenProvider.overrideWithValue(
+        elegirImagen ?? ElegirImagenFijo().call,
+      ),
+      // Sin red en las pruebas: una foto se ve como iniciales.
+      urlAvatarProvider.overrideWithValue((_) => null),
       relojProvider.overrideWithValue(() => ahoraDePrueba),
     ],
   );

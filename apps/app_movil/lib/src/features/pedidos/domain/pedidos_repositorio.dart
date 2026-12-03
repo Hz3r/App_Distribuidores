@@ -12,7 +12,9 @@ abstract interface class PedidosRepositorio {
   /// Crea el pedido con `crear_pedido` y devuelve su id. La base protege el
   /// stock y los precios; repetir la misma [claveIdempotencia] devuelve el
   /// mismo pedido en vez de crear otro. [nota] en blanco se envía como
-  /// `null`.
+  /// `null`. [direccionEntregaId] es la dirección elegida entre las de la
+  /// bodega (`null`: la del negocio) y [comprobanteRuta], la ruta del
+  /// comprobante de pago ya subido (`null`: sin comprobante).
   Future<String> crear({
     required String distribuidorId,
     required List<ItemPedido> items,
@@ -21,6 +23,8 @@ abstract interface class PedidosRepositorio {
     required CondicionPago condicion,
     required MetodoPago metodo,
     String? nota,
+    String? direccionEntregaId,
+    String? comprobanteRuta,
   });
 
   /// Id del pedido de la bodega [clienteId] con esa [claveIdempotencia];

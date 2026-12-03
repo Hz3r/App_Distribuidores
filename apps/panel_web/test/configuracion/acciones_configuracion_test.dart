@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_web/src/features/configuracion/domain/configuracion_repositorio.dart';
 import 'package:panel_web/src/features/configuracion/presentation/configuracion_providers.dart';
+import 'package:panel_web/src/shared/imagenes.dart';
 import 'package:panel_web/src/features/sesion/presentation/control_acceso.dart';
 
 import '../soporte/dobles.dart';
@@ -39,7 +40,7 @@ void main() {
   ConfigTema? temaEnAcceso() =>
       contenedor.read(membresiaActivaProvider)?.distribuidor?.configTema;
 
-  Future<void> guardar(CambioLogo logo, {String nombre = 'Licores'}) =>
+  Future<void> guardar(CambioImagen logo, {String nombre = 'Licores'}) =>
       acciones().guardarMarca(
         nombreComercial: nombre,
         colorPrimario: '#0F766E',
@@ -50,7 +51,7 @@ void main() {
   test('mantener el logo guarda el tema con el mismo logo y no borra nada', () async {
     crear(const ConfigTema(logoUrl: urlLogoD1));
 
-    await guardar(const MantenerLogo(), nombre: '  Licores del Norte  ');
+    await guardar(const MantenerImagen(), nombre: '  Licores del Norte  ');
 
     expect(repositorio.llamadas, [
       'guardarTema d1 nombre=Licores del Norte logo=$urlLogoD1 #0F766E #F2A900',
@@ -61,7 +62,7 @@ void main() {
   test('un logo nuevo se sube, se guarda y se borra el anterior', () async {
     crear(const ConfigTema(logoUrl: urlLogoD1));
 
-    await guardar(NuevoLogo(pngDePrueba));
+    await guardar(NuevaImagen(pngDePrueba));
 
     final nuevo = temaEnAcceso()?.logoUrl;
     expect(nuevo, endsWith('/catalogo/d1/marca/logo-nuevo-1.png'));
@@ -79,7 +80,7 @@ void main() {
       repositorio.fallarEn = 'guardarTema';
 
       await expectLater(
-        guardar(NuevoLogo(pngDePrueba)),
+        guardar(NuevaImagen(pngDePrueba)),
         throwsA(isA<ErrorConfiguracion>()),
       );
 
@@ -97,7 +98,7 @@ void main() {
       crear(const ConfigTema(logoUrl: urlLogoD1));
       repositorio.fallarEn = 'borrarArchivo';
 
-      await guardar(const QuitarLogo());
+      await guardar(const QuitarImagen());
 
       expect(repositorio.llamadas.single, startsWith('guardarTema d1'));
       expect(temaEnAcceso()?.logoUrl, isNull);
@@ -107,7 +108,7 @@ void main() {
   test('quitar un logo que no subió el panel no intenta borrarlo', () async {
     crear(const ConfigTema(logoUrl: 'https://otro.com/logo.png'));
 
-    await guardar(const QuitarLogo());
+    await guardar(const QuitarImagen());
 
     expect(repositorio.llamadas, hasLength(1));
     expect(temaEnAcceso()?.logoUrl, isNull);
@@ -117,7 +118,7 @@ void main() {
     crear(const ConfigTema());
 
     await expectLater(
-      guardar(NuevoLogo(Uint8List.fromList('%PDF-1.7'.codeUnits))),
+      guardar(NuevaImagen(Uint8List.fromList('%PDF-1.7'.codeUnits))),
       throwsA(
         isA<ErrorConfiguracion>().having(
           (e) => e.motivo,

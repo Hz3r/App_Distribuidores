@@ -174,6 +174,79 @@ void main() {
     expect(find.text('Crear producto'), findsNothing);
   });
 
+  testWidgets('un producto nuevo acepta crédito salvo que se apague: '
+      'entonces se guarda como solo contado', (tester) async {
+    final catalogo = catalogoDemo();
+    await montarSeccion(tester, const ProductosScreen(), catalogo: catalogo);
+
+    await tester.tap(find.text('Nuevo producto'));
+    await tester.pumpAndSettle();
+
+    final credito = find.widgetWithText(
+      SwitchListTile,
+      'Se puede pagar a crédito',
+    );
+    await tester.ensureVisible(credito);
+    // Por defecto se vende al contado y a crédito.
+    expect(tester.widget<SwitchListTile>(credito).value, isTrue);
+    await tester.tap(credito);
+    await tester.pump();
+    expect(tester.widget<SwitchListTile>(credito).value, isFalse);
+
+    await tester.enterText(campoCon('Nombre'), 'Cigarros');
+    await tester.enterText(campoCon('Precio'), '9');
+    await tester.ensureVisible(find.text('Crear producto'));
+    await tester.tap(find.text('Crear producto'));
+    await tester.pumpAndSettle();
+
+    expect(catalogo.llamadas, [
+      'crearProducto d1 Cigarros unidad=unidad categoria=null activo=true '
+          'soloContado',
+      'crearPresentacion p-nuevo Unidad x1 900 orden=0',
+    ]);
+  });
+
+  testWidgets('un producto solo contado se marca en la lista, y al editarlo '
+      'se puede volver a aceptar crédito', (tester) async {
+    final catalogo = catalogoDemo();
+    catalogo.productos = [
+      for (final p in catalogo.productos)
+        p.id == 'p1' ? p.copyWith(aceptaCredito: false) : p,
+    ];
+    await montarSeccion(tester, const ProductosScreen(), catalogo: catalogo);
+
+    expect(find.text('Solo contado'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Editar Cerveza Lager'));
+    await tester.pumpAndSettle();
+    final credito = find.widgetWithText(
+      SwitchListTile,
+      'Se puede pagar a crédito',
+    );
+    await tester.ensureVisible(credito);
+    expect(tester.widget<SwitchListTile>(credito).value, isFalse);
+
+    // Sin tocarlo, guardar lo deja como estaba.
+    await tester.ensureVisible(find.text('Guardar cambios'));
+    await tester.tap(find.text('Guardar cambios'));
+    await tester.pumpAndSettle();
+    expect(
+      catalogo.llamadas.first,
+      'actualizarProducto p1 Cerveza Lager soloContado',
+    );
+
+    catalogo.llamadas.clear();
+    await tester.tap(find.byTooltip('Editar Cerveza Lager'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(credito);
+    await tester.tap(credito);
+    await tester.pump();
+    await tester.ensureVisible(find.text('Guardar cambios'));
+    await tester.tap(find.text('Guardar cambios'));
+    await tester.pumpAndSettle();
+    expect(catalogo.llamadas.first, 'actualizarProducto p1 Cerveza Lager');
+  });
+
   testWidgets('editar: abre con los datos, y un SKU repetido se explica sin '
       'cerrar el formulario', (tester) async {
     final catalogo = catalogoDemo()
@@ -198,5 +271,102 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Editar producto'), findsOneWidget);
+  });
+
+  testWidgets('en celular cada producto es una tarjeta con su nombre, precio '
+      'y disponible', (tester) async {
+    await montarSeccion(
+      tester,
+      const ProductosScreen(),
+      catalogo: catalogoDemo(),
+      tamano: const Size(390, 844),
+    );
+
+    // Antes la tabla angosta escondía el nombre del producto.
+    expect(find.text('Cerveza Lager'), findsOneWidget);
+    expect(find.text('Botella · S/ 8.50'), findsOneWidget);
+    expect(find.text('600 botellas'), findsOneWidget);
+    expect(find.text('Precio base'), findsNWidgets(2));
+    expect(find.byType(Switch), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('en celular el formulario apila sus campos: la presentación se '
+      'lee entera y su interruptor no se sale', (tester) async {
+    await montarSeccion(
+      tester,
+      const ProductosScreen(),
+      catalogo: catalogoDemo(),
+      tamano: const Size(390, 844),
+    );
+
+    // En celular la tarjeta entera abre el formulario.
+    await tester.tap(find.text('Cerveza Lager'));
+    await tester.pumpAndSettle();
+    expect(find.text('Editar producto'), findsOneWidget);
+    // Nada se desborda (antes el interruptor de la presentación se salía).
+    expect(tester.takeException(), isNull);
+
+    final marca = tester.getRect(campoCon('Marca (opcional)'));
+    final sku = tester.getRect(campoCon('SKU o código (opcional)'));
+    expect(sku.top, greaterThan(marca.bottom));
+    expect(sku.width, marca.width);
+
+    // El nombre de la presentación ocupa su propia línea; "Trae", el precio
+    // y el interruptor van debajo, dentro de la ventana.
+    final nombre = tester.getRect(campoCon('Presentación 1'));
+    final trae = tester.getRect(campoCon('Trae').first);
+    final precio = tester.getRect(campoCon('Precio').first);
+    expect(nombre.width, marca.width);
+    expect(trae.top, greaterThan(nombre.bottom));
+    expect(precio.top, trae.top);
+    expect(precio.left, greaterThan(trae.right));
+    final interruptor = tester.getRect(
+      find
+          .descendant(of: find.byType(Dialog), matching: find.byType(Switch))
+          .first,
+    );
+    expect(interruptor.left, greaterThan(precio.right));
+    expect(interruptor.right, lessThanOrEqualTo(nombre.right));
+  });
+
+  testWidgets('en celular, al crear, "Se cuenta en" y "Cuánto puedes ofrecer" '
+      'van uno debajo del otro', (tester) async {
+    await montarSeccion(
+      tester,
+      const ProductosScreen(),
+      catalogo: catalogoDemo(),
+      tamano: const Size(390, 844),
+    );
+
+    await tester.tap(find.text('Nuevo producto'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final unidad = tester.getRect(campoCon('Se cuenta en'));
+    final ofrecer = tester.getRect(campoCon('Cuánto puedes ofrecer'));
+    expect(ofrecer.top, greaterThan(unidad.bottom));
+    expect(ofrecer.width, unidad.width);
+  });
+
+  testWidgets('en escritorio el formulario sigue con sus campos lado a lado', (
+    tester,
+  ) async {
+    await montarSeccion(
+      tester,
+      const ProductosScreen(),
+      catalogo: catalogoDemo(),
+    );
+
+    await tester.tap(find.byTooltip('Editar Cerveza Lager'));
+    await tester.pumpAndSettle();
+
+    final marca = tester.getRect(campoCon('Marca (opcional)'));
+    final sku = tester.getRect(campoCon('SKU o código (opcional)'));
+    expect(sku.top, marca.top);
+    final nombre = tester.getRect(campoCon('Presentación 1'));
+    final trae = tester.getRect(campoCon('Trae').first);
+    expect(trae.top, nombre.top);
+    expect(trae.width, 96);
   });
 }

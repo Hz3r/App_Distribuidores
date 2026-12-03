@@ -96,6 +96,10 @@ flowchart LR
 - Solo se usa la **publishable key** (`sb_publishable_...`). La **secret key** (`sb_secret_...`) nunca entra al cliente ni al repo.
 - Si faltan las claves, la app muestra `PantallaConfigFaltante` en lugar de fallar en silencio.
 
-## Notificaciones (pendiente)
+## Notificaciones (push pendiente)
+
+Los avisos **dentro de la app** ya existen (migración 10): la base crea una fila en
+`notificaciones` por cada cambio de un pedido y la app móvil las muestra en la campana del inicio
+y en "Notificaciones", al día por Realtime. Lo pendiente es el **push**:
 
 FCM está preparado como dependencia en `app_movil` (`firebase_core`, `firebase_messaging`) pero **no se inicializa**. Pasos en el README.

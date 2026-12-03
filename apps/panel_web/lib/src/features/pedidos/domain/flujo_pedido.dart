@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:core/core.dart';
 
 import '../../../shared/formato.dart';
+import 'pedidos_repositorio.dart';
+import '../../../shared/zona_horaria.dart';
 
 /// Pestañas de la pantalla Pedidos, en el orden en que se trabaja un pedido.
 enum GrupoPedidos {
@@ -12,8 +14,11 @@ enum GrupoPedidos {
   /// Aceptados: se están preparando.
   confirmados,
 
-  /// Van hacia el cliente o esperan que los recoja.
+  /// Reparto: van hacia el cliente.
   enCamino,
+
+  /// Recojo: están listos y esperan a que el cliente pase por ellos.
+  porRecoger,
 
   entregados,
   cancelados,
@@ -22,10 +27,17 @@ enum GrupoPedidos {
 GrupoPedidos grupoDe(EstadoPedido estado) => switch (estado) {
   EstadoPedido.recibido => GrupoPedidos.porConfirmar,
   EstadoPedido.confirmado => GrupoPedidos.confirmados,
-  EstadoPedido.enCamino || EstadoPedido.listoRecojo => GrupoPedidos.enCamino,
+  EstadoPedido.enCamino => GrupoPedidos.enCamino,
+  EstadoPedido.listoRecojo => GrupoPedidos.porRecoger,
   EstadoPedido.entregado => GrupoPedidos.entregados,
   EstadoPedido.cancelado => GrupoPedidos.cancelados,
 };
+
+/// Estados de la base de datos que forman cada etapa.
+List<EstadoPedido> estadosDe(GrupoPedidos grupo) => [
+  for (final estado in EstadoPedido.values)
+    if (grupoDe(estado) == grupo) estado,
+];
 
 /// El siguiente estado al que avanza [pedido], o null si ya terminó
 /// (contrato, sección 4).
@@ -58,26 +70,28 @@ bool creditoVencido(Pedido pedido, DateTime ahora) {
   final vence = pedido.venceEn;
   if (vence == null || pedido.saldoPendienteCentimos <= 0) return false;
   if (pedido.estado == EstadoPedido.cancelado) return false;
-  final hoy = DateTime(ahora.year, ahora.month, ahora.day);
-  return DateTime(vence.year, vence.month, vence.day).isBefore(hoy);
+  // `vence_en` es una fecha de calendario del distribuidor: se compara
+  // con su "hoy", no con el de la computadora.
+  return diaCalendario(vence).isBefore(diaDistribuidor(ahora));
 }
 
-/// Pedidos que coinciden con la búsqueda: número (con o sin `#`) o nombre
-/// del cliente. Conserva el orden.
-List<Pedido> filtrarPedidos(
-  List<Pedido> pedidos,
-  String busqueda,
+/// Convierte lo escrito en el buscador en una [BusquedaPedidos]: un número
+/// (con o sin `#`) busca ese pedido exacto; el texto, los clientes cuyo
+/// nombre lo contiene (sin importar tildes ni mayúsculas). Null si no hay
+/// nada escrito.
+BusquedaPedidos? busquedaDesde(
+  String texto,
   Map<String, String> nombreCliente,
 ) {
-  final buscado = normalizarBusqueda(busqueda).replaceFirst('#', '');
-  if (buscado.isEmpty) return pedidos;
-  return [
-    for (final p in pedidos)
-      if ('${p.numero}'.contains(buscado) ||
-          normalizarBusqueda(nombreCliente[p.clienteId] ?? '')
-              .contains(buscado))
-        p,
-  ];
+  final buscado = normalizarBusqueda(texto).replaceFirst('#', '').trim();
+  if (buscado.isEmpty) return null;
+  return BusquedaPedidos(
+    numero: int.tryParse(buscado),
+    clienteIds: [
+      for (final MapEntry(key: id, value: nombre) in nombreCliente.entries)
+        if (normalizarBusqueda(nombre).contains(buscado)) id,
+    ],
+  );
 }
 
 /// Precio unitario que se cobraría por [cantidad] de [presentacion] a un

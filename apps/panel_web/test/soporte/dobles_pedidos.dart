@@ -1,4 +1,6 @@
 import 'package:core/core.dart';
+import 'package:panel_web/src/features/pedidos/domain/comprobantes.dart';
+import 'package:panel_web/src/features/pedidos/domain/flujo_pedido.dart';
 import 'package:panel_web/src/features/pedidos/domain/pedidos_repositorio.dart';
 
 import 'dobles_clientes.dart';
@@ -92,16 +94,50 @@ Pago pago(
   );
 }
 
+/// Comprobante de prueba: por defecto, S/ 60.00 por Yape o Plin, en
+/// revisión, enviado hace media hora.
+ComprobantePago comprobante(
+  String id, {
+  required String pedidoId,
+  String clienteId = 'c1',
+  int monto = 6000,
+  MetodoPago metodo = MetodoPago.billeteraDigital,
+  String? operacion,
+  EstadoComprobante estado = EstadoComprobante.pendiente,
+  String? motivoRechazo,
+  DateTime? creadoEn,
+}) {
+  return ComprobantePago(
+    id: id,
+    distribuidorId: 'd1',
+    pedidoId: pedidoId,
+    clienteId: clienteId,
+    montoCentimos: monto,
+    metodo: metodo,
+    numeroOperacion: operacion,
+    imagenRuta: 'd1/$clienteId/$id.jpg',
+    estado: estado,
+    motivoRechazo: motivoRechazo,
+    creadoEn: creadoEn ?? ahoraDePrueba.subtract(const Duration(minutes: 30)),
+  );
+}
+
 /// Doble de [PedidosRepositorio]: devuelve listas fijas y anota cada
 /// escritura en [llamadas], en orden. [fallarEn] hace fallar la operación
-/// con ese nombre. Un cambio de estado se refleja en [pedidos].
+/// con ese nombre. Un cambio de estado se refleja en [pedidos], y revisar
+/// un comprobante, en [comprobantes].
 class PedidosDoble implements PedidosRepositorio {
-  PedidosDoble({List<Pedido>? pedidos, Map<String, List<Pago>>? pagos})
-    : pedidos = pedidos ?? [],
-      pagos = pagos ?? {};
+  PedidosDoble({
+    List<Pedido>? pedidos,
+    Map<String, List<Pago>>? pagos,
+    List<ComprobantePago>? comprobantes,
+  }) : pedidos = pedidos ?? [],
+       pagos = pagos ?? {},
+       comprobantes = comprobantes ?? [];
 
   List<Pedido> pedidos;
   Map<String, List<Pago>> pagos;
+  List<ComprobantePago> comprobantes;
   final llamadas = <String>[];
   String? fallarEn;
   MotivoErrorPedidos motivo = MotivoErrorPedidos.desconocido;
@@ -112,14 +148,50 @@ class PedidosDoble implements PedidosRepositorio {
     llamadas.add('$operacion $detalle');
   }
 
+  /// Cada página pedida: `grupo desde+cantidad busqueda`.
+  final paginas = <String>[];
+
   @override
-  Future<List<Pedido>> listarPedidos(
+  Future<Map<GrupoPedidos, int>> contarPorGrupo(String distribuidorId) async {
+    if (fallarEn == 'contarPorGrupo') throw ErrorPedidos(motivo);
+    return {
+      for (final grupo in GrupoPedidos.values)
+        grupo: pedidos.where((p) => grupoDe(p.estado) == grupo).length,
+    };
+  }
+
+  /// Devuelve [pedidos] en el orden en que están (los dobles se arman del
+  /// más nuevo al más antiguo), filtrados por etapa y búsqueda.
+  @override
+  Future<PaginaPedidos> listarPagina(
     String distribuidorId, {
-    int limite = 300,
+    required GrupoPedidos grupo,
+    required int desde,
+    required int cantidad,
+    BusquedaPedidos? busqueda,
   }) async {
     lecturas++;
-    if (fallarEn == 'listarPedidos') throw ErrorPedidos(motivo);
-    return pedidos;
+    paginas.add(
+      '${grupo.name} $desde+$cantidad '
+      '${busqueda == null ? '-' : 'n=${busqueda.numero} c=${busqueda.clienteIds.join(',')}'}',
+    );
+    if (fallarEn == 'listarPagina') throw ErrorPedidos(motivo);
+    final coinciden = [
+      for (final p in pedidos)
+        if (grupoDe(p.estado) == grupo &&
+            (busqueda == null ||
+                p.numero == busqueda.numero ||
+                busqueda.clienteIds.contains(p.clienteId)))
+          p,
+    ];
+    final tanda = coinciden.skip(desde).take(cantidad).toList();
+    return PaginaPedidos(tanda, hayMas: coinciden.length > desde + cantidad);
+  }
+
+  @override
+  Future<Pedido?> leerPedido(String pedidoId) async {
+    if (fallarEn == 'leerPedido') throw ErrorPedidos(motivo);
+    return pedidos.where((p) => p.id == pedidoId).firstOrNull;
   }
 
   /// Fecha con la que se pidió el último resumen.
@@ -160,16 +232,55 @@ class PedidosDoble implements PedidosRepositorio {
       pagos[pedidoId] ?? const [];
 
   @override
+  Future<List<Pedido>> listarConSaldo(String distribuidorId) async {
+    if (fallarEn == 'listarConSaldo') throw ErrorPedidos(motivo);
+    return [
+      for (final p in pedidos)
+        if (p.estado != EstadoPedido.cancelado && p.saldoPendienteCentimos > 0)
+          p,
+    ];
+  }
+
+  @override
+  Future<List<Pedido>> listarPedidosDeCliente(String clienteId) async {
+    if (fallarEn == 'listarPedidosDeCliente') throw ErrorPedidos(motivo);
+    return [
+      for (final p in pedidos)
+        if (p.clienteId == clienteId) p,
+    ];
+  }
+
+  @override
+  Future<List<Pago>> listarPagosDeCliente(
+    String clienteId, {
+    int limite = 100,
+  }) async {
+    if (fallarEn == 'listarPagosDeCliente') throw ErrorPedidos(motivo);
+    final suyos = [
+      for (final lista in pagos.values)
+        for (final pago in lista)
+          if (pago.clienteId == clienteId) pago,
+    ]..sort((a, b) => b.creadoEn.compareTo(a.creadoEn));
+    return suyos.take(limite).toList();
+  }
+
+  @override
   Future<String> crearPedido(String distribuidorId, NuevoPedido nuevo) async {
     _anotar(
       'crearPedido',
       '$distribuidorId cliente=${nuevo.clienteId} '
           '${nuevo.lineas.map((l) => '${l.presentacionId}x${l.cantidad}').join(',')} '
-          '${nuevo.condicionPago.name} metodo=${nuevo.metodoPago?.name} '
+          '${nuevo.despacho.name} ${nuevo.condicionPago.name} '
+          'metodo=${nuevo.metodoPago?.name} '
           'nota=${nuevo.nota}',
     );
     pedidos = [
-      pedido('nuevo', numero: 99, clienteId: nuevo.clienteId),
+      pedido(
+        'nuevo',
+        numero: 99,
+        clienteId: nuevo.clienteId,
+        despacho: nuevo.despacho,
+      ),
       ...pedidos,
     ];
     return 'nuevo';
@@ -207,5 +318,100 @@ class PedidosDoble implements PedidosRepositorio {
   @override
   Future<void> anularPago(String pagoId, String motivo) async {
     _anotar('anularPago', '$pagoId $motivo');
+  }
+
+  @override
+  Future<List<ComprobantePorRevisar>> listarComprobantesPendientes(
+    String distribuidorId,
+  ) async {
+    if (fallarEn == 'listarComprobantesPendientes') throw ErrorPedidos(motivo);
+    final porRevisar = <ComprobantePorRevisar>[];
+    for (final c in comprobantes) {
+      final suPedido = pedidos.where((p) => p.id == c.pedidoId).firstOrNull;
+      if (c.estado != EstadoComprobante.pendiente || suPedido == null) continue;
+      porRevisar.add(
+        ComprobantePorRevisar(
+          comprobante: c,
+          numeroPedido: suPedido.numero,
+          estadoPedido: suPedido.estado,
+          saldoPendienteCentimos: suPedido.saldoPendienteCentimos,
+        ),
+      );
+    }
+    return porRevisar..sort(
+      (a, b) => a.comprobante.creadoEn.compareTo(b.comprobante.creadoEn),
+    );
+  }
+
+  @override
+  Future<List<ComprobantePago>> listarComprobantes(String pedidoId) async {
+    if (fallarEn == 'listarComprobantes') throw ErrorPedidos(motivo);
+    return [
+      for (final c in comprobantes)
+        if (c.pedidoId == pedidoId) c,
+    ];
+  }
+
+  /// Rutas de las fotos que se pidieron ver.
+  final fotosPedidas = <String>[];
+
+  @override
+  Future<String> urlComprobante(String imagenRuta) async {
+    fotosPedidas.add(imagenRuta);
+    if (fallarEn == 'urlComprobante') throw ErrorPedidos(motivo);
+    return 'https://fotos.prueba/$imagenRuta?token=x';
+  }
+
+  @override
+  Future<void> aprobarComprobante(
+    String comprobanteId, {
+    int? montoCentimos,
+  }) async {
+    _anotar('aprobarComprobante', '$comprobanteId monto=$montoCentimos');
+    final aprobado = comprobantes.firstWhere((c) => c.id == comprobanteId);
+    final cobrado = montoCentimos ?? aprobado.montoCentimos;
+    comprobantes = [
+      for (final c in comprobantes)
+        if (c.id == comprobanteId)
+          c.copyWith(
+            estado: EstadoComprobante.aprobado,
+            pagoId: 'pg-$comprobanteId',
+          )
+        else
+          c,
+    ];
+    pedidos = [
+      for (final p in pedidos)
+        if (p.id == aprobado.pedidoId)
+          p.copyWith(
+            saldoPendienteCentimos: p.saldoPendienteCentimos - cobrado,
+            estadoPago: p.saldoPendienteCentimos == cobrado
+                ? EstadoPago.pagado
+                : EstadoPago.parcial,
+          )
+        else
+          p,
+    ];
+    pagos[aprobado.pedidoId] = [
+      ...?pagos[aprobado.pedidoId],
+      pago(
+        'pg-$comprobanteId',
+        pedidoId: aprobado.pedidoId,
+        monto: cobrado,
+        metodo: aprobado.metodo,
+      ),
+    ];
+  }
+
+  @override
+  Future<void> rechazarComprobante(String comprobanteId, String motivo) async {
+    _anotar('rechazarComprobante', '$comprobanteId $motivo');
+    comprobantes = [
+      for (final c in comprobantes)
+        if (c.id == comprobanteId)
+          c.copyWith(estado: EstadoComprobante.rechazado, motivoRechazo: motivo)
+        else
+          c,
+    ];
   }
 }

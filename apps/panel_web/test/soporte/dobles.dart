@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:panel_web/src/features/productos/domain/catalogo_repositorio.dart';
@@ -6,6 +7,7 @@ import 'package:panel_web/src/features/sesion/domain/acceso.dart';
 import 'package:panel_web/src/features/sesion/domain/autenticacion.dart';
 import 'package:panel_web/src/features/sesion/domain/membresias_repositorio.dart';
 import 'package:panel_web/src/features/sesion/presentation/control_acceso.dart';
+import 'package:panel_web/src/shared/imagenes.dart';
 
 /// Membresía con su distribuidor embebido. Por defecto, admin activo.
 Membresia membresia(
@@ -151,6 +153,7 @@ Producto producto(
   int fisico = 100,
   int comprometido = 0,
   bool activo = true,
+  bool aceptaCredito = true,
   List<Presentacion> presentaciones = const [],
 }) {
   return Producto(
@@ -165,6 +168,7 @@ Producto producto(
     stockComprometido: comprometido,
     activo: activo,
     creadoEn: DateTime.utc(2026),
+    aceptaCredito: aceptaCredito,
     presentaciones: presentaciones,
   );
 }
@@ -232,11 +236,72 @@ class CatalogoDoble implements CatalogoRepositorio {
   }
 
   @override
-  Future<Categoria> crearCategoria(String distribuidorId, String nombre) async {
-    _anotar('crearCategoria', nombre);
-    final nueva = categoria('c-nueva', nombre);
+  Future<Categoria> crearCategoria(
+    String distribuidorId,
+    String nombre, {
+    int orden = 0,
+    String? imagenUrl,
+  }) async {
+    _anotar(
+      'crearCategoria',
+      imagenUrl == null ? nombre : '$nombre foto=$imagenUrl',
+    );
+    final nueva = categoria(
+      'c-nueva',
+      nombre,
+    ).copyWith(orden: orden, imagenUrl: imagenUrl);
     categorias = [...categorias, nueva];
     return nueva;
+  }
+
+  @override
+  Future<void> actualizarCategoria(
+    CambioCategoria cambio, {
+    String? imagenUrl,
+  }) async {
+    final cambiaFoto = cambio.foto is! MantenerImagen;
+    _anotar(
+      'actualizarCategoria',
+      '${cambio.id} nombre=${cambio.nombre} orden=${cambio.orden} '
+          'activo=${cambio.activo}${cambiaFoto ? ' foto=$imagenUrl' : ''}',
+    );
+    categorias = [
+      for (final c in categorias)
+        if (c.id == cambio.id)
+          c.copyWith(
+            nombre: cambio.nombre ?? c.nombre,
+            orden: cambio.orden ?? c.orden,
+            activo: cambio.activo ?? c.activo,
+            imagenUrl: cambiaFoto ? imagenUrl : c.imagenUrl,
+          )
+        else
+          c,
+    ]..sort((a, b) => a.orden.compareTo(b.orden));
+  }
+
+  int subidas = 0;
+
+  @override
+  Future<String> subirFoto(
+    String distribuidorId,
+    Uint8List bytes,
+    TipoImagen tipo, {
+    String? carpeta,
+  }) async {
+    _anotar(
+      'subirFoto',
+      '$distribuidorId ${tipo.name} ${bytes.length}'
+          '${carpeta == null ? '' : ' en $carpeta'}',
+    );
+    subidas++;
+    return 'https://demo.supabase.co/storage/v1/object/public/catalogo/'
+        '${carpeta ?? carpetaFotos(distribuidorId)}'
+        'foto-$subidas.${tipo.extension}';
+  }
+
+  @override
+  Future<void> borrarArchivo(String ruta) async {
+    _anotar('borrarArchivo', ruta);
   }
 
   @override
@@ -247,7 +312,9 @@ class CatalogoDoble implements CatalogoRepositorio {
     _anotar(
       'crearProducto',
       '$distribuidorId ${datos.nombre} unidad=${datos.unidadBase} '
-          'categoria=${datos.categoriaId} activo=${datos.activo}',
+          'categoria=${datos.categoriaId} activo=${datos.activo}'
+          '${datos.imagenUrl == null ? '' : ' foto=${datos.imagenUrl}'}'
+          '${datos.aceptaCredito ? '' : ' soloContado'}',
     );
     return 'p-nuevo';
   }
@@ -257,7 +324,12 @@ class CatalogoDoble implements CatalogoRepositorio {
     String productoId,
     DatosProducto datos,
   ) async {
-    _anotar('actualizarProducto', '$productoId ${datos.nombre}');
+    _anotar(
+      'actualizarProducto',
+      '$productoId ${datos.nombre}'
+          '${datos.imagenUrl == null ? '' : ' foto=${datos.imagenUrl}'}'
+          '${datos.aceptaCredito ? '' : ' soloContado'}',
+    );
   }
 
   @override

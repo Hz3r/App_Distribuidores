@@ -1,9 +1,9 @@
 import 'dart:developer' as developer;
-import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../shared/widgets/ajustar_imagen_dialogo.dart';
 import '../../sesion/presentation/control_acceso.dart';
 import '../data/configuracion_repositorio_supabase.dart';
 import '../data/selector_imagen_navegador.dart';
@@ -23,6 +23,10 @@ ConfiguracionRepositorio configuracionRepositorio(Ref ref) =>
 @Riverpod(keepAlive: true)
 SelectorImagen selectorImagen(Ref ref) => const SelectorImagenNavegador();
 
+/// Paso de encuadre antes de subir una imagen (logo, foto de producto).
+@Riverpod(keepAlive: true)
+AjustadorImagen ajustadorImagen(Ref ref) => const AjustadorConDialogo();
+
 /// Plan del distribuidor activo, o null si no tiene suscripción.
 @riverpod
 Future<PlanVigente?> planVigente(Ref ref) async {
@@ -32,25 +36,6 @@ Future<PlanVigente?> planVigente(Ref ref) async {
       .watch(configuracionRepositorioProvider)
       .listarSuscripciones(membresia.distribuidorId);
   return elegirPlan(todas);
-}
-
-/// Qué hacer con el logo al guardar la marca.
-sealed class CambioLogo {
-  const CambioLogo();
-}
-
-final class MantenerLogo extends CambioLogo {
-  const MantenerLogo();
-}
-
-final class QuitarLogo extends CambioLogo {
-  const QuitarLogo();
-}
-
-final class NuevoLogo extends CambioLogo {
-  const NuevoLogo(this.bytes);
-
-  final Uint8List bytes;
 }
 
 /// Escrituras de la configuración. Tras guardar, actualizan el distribuidor
@@ -97,7 +82,7 @@ class AccionesConfiguracion {
     required String nombreComercial,
     required String colorPrimario,
     required String colorSecundario,
-    required CambioLogo logo,
+    required CambioImagen logo,
   }) async {
     final distribuidor = _distribuidor;
     final anterior = distribuidor.configTema.logoUrl;
@@ -105,11 +90,11 @@ class AccionesConfiguracion {
     String? subido;
     final String? logoUrl;
     switch (logo) {
-      case MantenerLogo():
+      case MantenerImagen():
         logoUrl = anterior;
-      case QuitarLogo():
+      case QuitarImagen():
         logoUrl = null;
-      case NuevoLogo(:final bytes):
+      case NuevaImagen(:final bytes):
         final tipo = tipoDeImagen(bytes);
         if (tipo == null || validarLogo(bytes) != null) {
           throw const ErrorConfiguracion(MotivoErrorConfiguracion.datoInvalido);

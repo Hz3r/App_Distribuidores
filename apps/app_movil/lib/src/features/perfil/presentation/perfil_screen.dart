@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../config/rutas.dart';
 import '../../../shared/tema_app.dart';
+import '../../../shared/widgets/avatar_persona.dart';
+import '../../../shared/widgets/hoja_origen_imagen.dart';
 import '../../../shared/widgets/texto_ajustable.dart';
 import '../../inicio/presentation/inicio_providers.dart';
 import '../../pagos/presentation/abrir_pagos.dart';
@@ -36,7 +38,14 @@ class PerfilScreen extends ConsumerWidget {
         (a) => a is ConAcceso && a.membresias.length > 1,
       ),
     );
-    final persona = observarPerfil(ref).perfil?.nombre.trim() ?? '';
+    final perfil = observarPerfil(ref).perfil;
+    final persona = perfil?.nombre.trim() ?? '';
+    final avatarRuta = perfil?.avatarRuta;
+    final cambiandoFoto = ref.watch(fotoPerfilProvider);
+    // Sin el perfil a la vista no se sabe qué foto hay: no se cambia.
+    final alCambiarFoto = perfil == null || cambiandoFoto
+        ? null
+        : () => _cambiarFoto(context, ref, rutaActual: avatarRuta);
     final distribuidor = membresia.distribuidor?.nombreVisible ?? '';
     // La deuda solo se lee para la bodega: el repartidor no ve esta fila.
     final deuda = esRepartidor
@@ -60,6 +69,9 @@ class PerfilScreen extends ConsumerWidget {
             if (esRepartidor)
               _TarjetaPerfil(
                 iniciales: iniciales(persona),
+                avatarRuta: avatarRuta,
+                cambiandoFoto: cambiandoFoto,
+                alCambiarFoto: alCambiarFoto,
                 titulo: persona,
                 detalle: 'Repartidor de $distribuidor',
               )
@@ -68,6 +80,9 @@ class PerfilScreen extends ConsumerWidget {
                 iniciales: iniciales(
                   membresia.clienteNegocio?.nombreNegocio ?? '',
                 ),
+                avatarRuta: avatarRuta,
+                cambiandoFoto: cambiandoFoto,
+                alCambiarFoto: alCambiarFoto,
                 titulo: membresia.clienteNegocio?.nombreNegocio ?? '',
                 lineaContacto: _lineaContacto(
                   persona,
@@ -96,20 +111,20 @@ class PerfilScreen extends ConsumerWidget {
                         : null,
                     alTocar: () => abrirPagosYDeuda(context, ref),
                   ),
-                  const _Fila(
+                  _Fila(
                     icono: Icons.location_on_outlined,
                     titulo: 'Direcciones de entrega',
-                    proximamente: true,
+                    alTocar: () => context.go(AppRutas.direcciones),
                   ),
-                  const _Fila(
+                  _Fila(
                     icono: Icons.group_outlined,
                     titulo: 'Usuarios del negocio',
-                    proximamente: true,
+                    alTocar: () => context.go(AppRutas.usuariosNegocio),
                   ),
-                  const _Fila(
+                  _Fila(
                     icono: Icons.notifications_outlined,
                     titulo: 'Notificaciones',
-                    proximamente: true,
+                    alTocar: () => context.push(AppRutas.notificaciones),
                   ),
                   _Fila(
                     icono: Icons.support_agent_outlined,
@@ -174,6 +189,33 @@ Future<void> _contactar(
     );
 }
 
+/// Abre la hoja para tomar o elegir la foto de perfil (y quitarla, si hay
+/// una en [rutaActual]) y avisa el resultado.
+Future<void> _cambiarFoto(
+  BuildContext context,
+  WidgetRef ref, {
+  required String? rutaActual,
+}) async {
+  final avisos = ScaffoldMessenger.of(context);
+  final control = ref.read(fotoPerfilProvider.notifier);
+  final eleccion = await mostrarHojaOrigenImagen(
+    context,
+    textoQuitar: rutaActual == null ? null : 'Quitar foto',
+  );
+  final aviso = switch (eleccion) {
+    null => null,
+    ElegirDesde(:final origen) => await control.cambiar(
+      origen,
+      rutaActual: rutaActual,
+    ),
+    QuitarImagen() => await control.quitar(rutaActual: rutaActual),
+  };
+  if (aviso == null) return;
+  avisos
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(aviso)));
+}
+
 /// Pide confirmación y, si se acepta, cierra la sesión.
 Future<void> _cerrarSesion(BuildContext context, WidgetRef ref) async {
   final confirmada = await showDialog<bool>(
@@ -197,11 +239,15 @@ Future<void> _cerrarSesion(BuildContext context, WidgetRef ref) async {
   await cerrarSesionConAviso(context, ref);
 }
 
-/// Círculo con iniciales, el nombre, una línea de contacto opcional y el
-/// detalle (de qué distribuidor es). Con [alEditar], un lápiz a la derecha.
+/// La foto de la persona (o las iniciales), el nombre, una línea de contacto
+/// opcional y el detalle (de qué distribuidor es). Tocar la foto la cambia
+/// ([alCambiarFoto]). Con [alEditar], un lápiz a la derecha.
 class _TarjetaPerfil extends StatelessWidget {
   const _TarjetaPerfil({
     required this.iniciales,
+    required this.avatarRuta,
+    required this.cambiandoFoto,
+    required this.alCambiarFoto,
     required this.titulo,
     required this.detalle,
     this.lineaContacto = '',
@@ -209,6 +255,16 @@ class _TarjetaPerfil extends StatelessWidget {
   });
 
   final String iniciales;
+
+  /// Ruta de la foto de la persona en el bucket `avatares`; `null` si no
+  /// tiene.
+  final String? avatarRuta;
+
+  /// Se está subiendo o quitando la foto.
+  final bool cambiandoFoto;
+
+  /// `null` mientras no se puede cambiar.
+  final VoidCallback? alCambiarFoto;
   final String titulo;
   final String lineaContacto;
   final String detalle;
@@ -222,19 +278,13 @@ class _TarjetaPerfil extends StatelessWidget {
       decoration: _decoracionTarjeta,
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 28,
-            backgroundColor: ColoresApp.azulSuave,
-            child: Text(
-              iniciales,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: ColoresApp.azul,
-              ),
-            ),
+          _FotoEditable(
+            iniciales: iniciales,
+            avatarRuta: avatarRuta,
+            cambiando: cambiandoFoto,
+            alCambiar: alCambiarFoto,
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 6),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -268,6 +318,63 @@ class _TarjetaPerfil extends StatelessWidget {
               onPressed: alEditar,
               icon: const Icon(Icons.edit_outlined),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// La foto de perfil con una camarita encima: tocarla abre las opciones
+/// para cambiarla. Mientras [cambiando], muestra el progreso.
+class _FotoEditable extends StatelessWidget {
+  const _FotoEditable({
+    required this.iniciales,
+    required this.avatarRuta,
+    required this.cambiando,
+    required this.alCambiar,
+  });
+
+  final String iniciales;
+  final String? avatarRuta;
+  final bool cambiando;
+  final VoidCallback? alCambiar;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: 'Cambiar foto de perfil',
+      onPressed: alCambiar,
+      padding: const EdgeInsets.all(4),
+      icon: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          AvatarPersona(iniciales: iniciales, avatarRuta: avatarRuta),
+          Positioned(
+            right: -2,
+            bottom: -2,
+            child: Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: ColoresApp.azul,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: cambiando
+                  ? const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.photo_camera,
+                      size: 13,
+                      color: Colors.white,
+                    ),
+            ),
+          ),
         ],
       ),
     );
@@ -372,61 +479,50 @@ class _Lista extends StatelessWidget {
   }
 }
 
-/// Una fila de la lista. Con [proximamente] queda deshabilitada y lo dice;
-/// con [destructiva], se ve en rojo; con [detalle], lo muestra a la derecha.
+/// Una fila de la lista. Con [destructiva], se ve en rojo; con [detalle], lo
+/// muestra a la derecha.
 class _Fila extends StatelessWidget {
   const _Fila({
     required this.icono,
     required this.titulo,
-    this.alTocar,
+    required this.alTocar,
     this.detalle,
-    this.proximamente = false,
     this.destructiva = false,
   });
 
   final IconData icono;
   final String titulo;
-  final VoidCallback? alTocar;
+  final VoidCallback alTocar;
   final String? detalle;
-  final bool proximamente;
   final bool destructiva;
 
   @override
   Widget build(BuildContext context) {
     final color = destructiva ? ColoresApp.error : ColoresApp.texto;
     return ListTile(
-      enabled: !proximamente,
-      onTap: proximamente ? null : alTocar,
-      leading: Icon(icono, color: proximamente ? ColoresApp.textoSuave : color),
+      onTap: alTocar,
+      leading: Icon(icono, color: color),
       title: Text(
         titulo,
-        style: TextStyle(
-          fontWeight: FontWeight.w600,
-          color: proximamente ? ColoresApp.textoSuave : color,
-        ),
+        style: TextStyle(fontWeight: FontWeight.w600, color: color),
       ),
-      trailing: proximamente
-          ? const Text(
-              'Próximamente',
-              style: TextStyle(fontSize: 12, color: ColoresApp.textoSuave),
-            )
-          : (destructiva
-                ? null
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (detalle != null)
-                        Text(
-                          detalle!,
-                          key: const ValueKey('monto-deuda'),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: ColoresApp.texto,
-                          ),
-                        ),
-                      const Icon(Icons.chevron_right),
-                    ],
-                  )),
+      trailing: destructiva
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (detalle != null)
+                  Text(
+                    detalle!,
+                    key: const ValueKey('monto-deuda'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: ColoresApp.texto,
+                    ),
+                  ),
+                const Icon(Icons.chevron_right),
+              ],
+            ),
     );
   }
 }

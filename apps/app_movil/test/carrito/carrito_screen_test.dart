@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:app_movil/src/config/rutas.dart';
+import 'package:app_movil/src/features/carrito/domain/opciones_pedido.dart';
 import 'package:app_movil/src/features/carrito/presentation/carrito_providers.dart';
 import 'package:app_movil/src/features/carrito/presentation/carrito_screen.dart';
 import 'package:app_movil/src/features/carrito/presentation/widgets/tarjeta_entrega_pago.dart';
+import 'package:app_movil/src/shared/elegir_imagen.dart';
 import 'package:app_movil/src/shared/tema_app.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo.dart';
 import 'package:app_movil/src/features/pedidos/presentation/envio_pedido.dart';
@@ -20,6 +22,7 @@ import '../catalogo/montar_cliente.dart';
 import '../pagos/fabricas_pagos.dart' show pedidoConSaldo;
 import '../registro/dobles.dart';
 import '../soporte/dobles_cliente.dart';
+import '../soporte/fabricas_cliente.dart';
 
 /// Catálogo de la prueba: "Cerveza Rubia" (caja de S/ 62.90, stock 340),
 /// "Cerveza Negra" (caja de S/ 45.00, stock 120) y "Ron" con solo 5.
@@ -101,6 +104,9 @@ void main() {
     CuentaRepositorioFijo? cuenta,
     PedidosRepositorioFijo? pedidos,
     CatalogoRepositorioFijo? catalogos,
+    DireccionesRepositorioFijo? direcciones,
+    ComprobantesRepositorioFijo? comprobantes,
+    ElegirImagenFijo? elegirImagen,
     String ubicacion = AppRutas.carrito,
   }) async {
     final montado = await montarCliente(
@@ -110,6 +116,9 @@ void main() {
       credito: credito,
       cuenta: cuenta,
       pedidosCreados: pedidos,
+      direcciones: direcciones,
+      comprobantes: comprobantes,
+      elegirImagen: elegirImagen?.call,
       ubicacion: AppRutas.catalogo,
     );
     container = montado.container;
@@ -297,6 +306,58 @@ void main() {
     expect(credito.lecturas, [(distribuidorId: 'd1', clienteId: 'cn-d1')]);
   });
 
+  testWidgets('con un producto solo contado, "Crédito" se ve pero no se puede '
+      'elegir, y vuelve al quitarlo', (tester) async {
+    final base = catalogoDelCarrito();
+    final catalogo = Catalogo(
+      distribuidorId: base.distribuidorId,
+      clienteNegocioId: base.clienteNegocioId,
+      categorias: base.categorias,
+      productos: [
+        for (final p in base.productos)
+          p.id == 'p3' ? p.copyWith(aceptaCredito: false) : p,
+      ],
+      preciosLista: base.preciosLista,
+    );
+    await montar(
+      tester,
+      lineas: {'p2-caja': 1, 'p3-bot': 1},
+      control: accesoDe(credito: true, limite: 500000),
+      catalogos: CatalogoRepositorioFijo(catalogo),
+    );
+    // La bodega había elegido crédito antes de sumar el ron.
+    container
+        .read(opcionesPedidoActualesProvider.notifier)
+        .fijar(const OpcionesPedido(condicion: CondicionPago.credito));
+    await tester.pumpAndSettle();
+
+    ChoiceChip chip(String texto) =>
+        tester.widget(find.widgetWithText(ChoiceChip, texto));
+
+    expect(chip('Crédito').onSelected, isNull);
+    expect(chip('Crédito').selected, isFalse);
+    expect(chip('Contado').selected, isTrue);
+    expect(
+      find.text(
+        'Ron Añejo 750 ml solo se vende al contado. Para pagar a crédito, '
+        'quítalo del carrito.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Disponible S/'), findsNothing);
+    // Al contado se puede confirmar.
+    expect(botonConfirmar(tester).onPressed, isNotNull);
+
+    container.read(carritoActualProvider.notifier).quitar('p3-bot');
+    await tester.pumpAndSettle();
+
+    // Sin el ron vuelve lo que había elegido.
+    expect(chip('Crédito').onSelected, isNotNull);
+    expect(chip('Crédito').selected, isTrue);
+    expect(find.textContaining('solo se vende al contado'), findsNothing);
+    expect(find.text('Disponible S/ 5,000.00'), findsOneWidget);
+  });
+
   testWidgets('crédito: el total que supera lo disponible bloquea confirmar', (
     tester,
   ) async {
@@ -428,23 +489,276 @@ void main() {
     expect(botonConfirmar(tester).onPressed, isNotNull);
   });
 
-  testWidgets('"Cambiar" lleva a Datos del negocio', (tester) async {
-    final montado = await montarCliente(
-      tester,
-      repositorio: CatalogoRepositorioFijo(catalogoDelCarrito()),
-      control: accesoDe(),
-      ubicacion: AppRutas.carrito,
-    );
-    container = montado.container;
-    container
-        .read(carritoActualProvider.notifier)
-        .agregar('p2-caja', 1, disponible: 100);
-    await tester.pumpAndSettle();
+  testWidgets('"Cambiar" abre las direcciones; editar la del negocio lleva a '
+      'Datos del negocio', (tester) async {
+    await montar(tester, lineas: {'p2-caja': 1});
 
     await tocar(tester, find.text('Cambiar'));
+    expect(find.text('¿A dónde enviamos tu pedido?'), findsOneWidget);
+    expect(find.text('Dirección del negocio'), findsOneWidget);
 
-    expect(montado.router.state.matchedLocation, AppRutas.datosNegocio);
-    expect(montado.router.state.uri.queryParameters['volver'], 'carrito');
+    await tocar(tester, find.text('Editar la dirección del negocio'));
+
+    expect(router.state.matchedLocation, AppRutas.datosNegocio);
+    expect(router.state.uri.queryParameters['volver'], 'carrito');
+  });
+
+  testWidgets('"Administrar direcciones" lleva a Direcciones de entrega', (
+    tester,
+  ) async {
+    await montar(tester, lineas: {'p2-caja': 1});
+
+    await tocar(tester, find.text('Cambiar'));
+    await tocar(tester, find.text('Administrar direcciones'));
+
+    expect(router.state.matchedLocation, AppRutas.direcciones);
+  });
+
+  testWidgets('elegir otra dirección la muestra y viaja con el pedido; se '
+      'puede volver a la del negocio', (tester) async {
+    final pedidos = PedidosRepositorioFijo();
+    await montar(
+      tester,
+      lineas: {'p2-caja': 1},
+      pedidos: pedidos,
+      direcciones: DireccionesRepositorioFijo([direccionDePrueba('dir-1')]),
+    );
+
+    await tocar(tester, find.text('Cambiar'));
+    await tocar(tester, find.text('Almacén'));
+
+    expect(find.text('Almacén: Jr. Unión 456, Comas'), findsOneWidget);
+    expect(find.text('Av. Los Olivos 123, Comas'), findsNothing);
+    expect(
+      container.read(opcionesPedidoActualesProvider).direccion?.id,
+      'dir-1',
+    );
+
+    await tocar(tester, find.text('Cambiar'));
+    await tocar(tester, find.text('Dirección del negocio'));
+    expect(find.text('Av. Los Olivos 123, Comas'), findsOneWidget);
+    expect(container.read(opcionesPedidoActualesProvider).direccion, isNull);
+
+    await tocar(tester, find.text('Cambiar'));
+    await tocar(tester, find.text('Almacén'));
+    await tocar(tester, find.text('Confirmar pedido'));
+
+    expect(pedidos.llamadasCrear.single.direccionEntregaId, 'dir-1');
+  });
+
+  testWidgets('sin dirección del negocio, una dirección elegida permite '
+      'pedir con reparto', (tester) async {
+    await montar(
+      tester,
+      lineas: {'p2-caja': 1},
+      control: accesoDe(direccion: null),
+      direcciones: DireccionesRepositorioFijo([direccionDePrueba('dir-1')]),
+    );
+    expect(botonConfirmar(tester).onPressed, isNull);
+
+    await tocar(tester, find.text('Cambiar'));
+    await tocar(tester, find.text('Almacén'));
+
+    expect(botonConfirmar(tester).onPressed, isNotNull);
+  });
+
+  group('comprobante de pago', () {
+    late ComprobantesRepositorioFijo comprobantes;
+    late ElegirImagenFijo elegir;
+    late PedidosRepositorioFijo pedidos;
+
+    setUp(() {
+      comprobantes = ComprobantesRepositorioFijo();
+      elegir = ElegirImagenFijo();
+      pedidos = PedidosRepositorioFijo();
+    });
+
+    Future<void> montarConYape(WidgetTester tester) async {
+      await montar(
+        tester,
+        lineas: {'p2-caja': 1},
+        pedidos: pedidos,
+        comprobantes: comprobantes,
+        elegirImagen: elegir,
+      );
+      await tocar(tester, find.text('Yape/Plin'));
+    }
+
+    const motivo = 'Adjunta el comprobante de tu pago para enviar el pedido.';
+
+    testWidgets('en efectivo no se pide y el pedido se puede confirmar', (
+      tester,
+    ) async {
+      await montar(tester, lineas: {'p2-caja': 1});
+
+      expect(find.text('Comprobante de pago'), findsNothing);
+      expect(find.text(motivo), findsNothing);
+      expect(botonConfirmar(tester).onPressed, isNotNull);
+    });
+
+    testWidgets('con Yape/Plin se pide: sin él no se confirma', (tester) async {
+      await montarConYape(tester);
+
+      expect(find.text('Comprobante de pago'), findsOneWidget);
+      expect(find.text('Adjuntar comprobante'), findsOneWidget);
+      expect(find.text(motivo), findsOneWidget);
+      expect(botonConfirmar(tester).onPressed, isNull);
+    });
+
+    testWidgets('con transferencia también', (tester) async {
+      await montar(tester, lineas: {'p2-caja': 1});
+      await tocar(tester, find.text('Transferencia'));
+
+      expect(
+        find.textContaining('la foto de tu transferencia'),
+        findsOneWidget,
+      );
+      expect(botonConfirmar(tester).onPressed, isNull);
+    });
+
+    testWidgets('al adjuntarlo se sube, se confirma y viaja con el pedido', (
+      tester,
+    ) async {
+      await montarConYape(tester);
+
+      await tocar(tester, find.text('Adjuntar comprobante'));
+      await tocar(tester, find.text('Elegir de la galería'));
+
+      expect(elegir.origenes, [OrigenImagen.galeria]);
+      expect(comprobantes.subidas.single, (
+        distribuidorId: 'd1',
+        clienteId: 'cn-d1',
+        bytes: 3,
+        extension: 'jpg',
+        tipoMime: 'image/jpeg',
+      ));
+      expect(find.text('Comprobante adjunto'), findsOneWidget);
+      expect(find.text('Adjuntar comprobante'), findsNothing);
+      expect(find.text(motivo), findsNothing);
+      expect(botonConfirmar(tester).onPressed, isNotNull);
+
+      await tocar(tester, find.text('Confirmar pedido'));
+
+      final llamada = pedidos.llamadasCrear.single;
+      expect(llamada.metodo, MetodoPago.billeteraDigital);
+      expect(llamada.comprobanteRuta, 'd1/cn-d1/pago-1.jpg');
+    });
+
+    testWidgets('se puede tomar con la cámara', (tester) async {
+      await montarConYape(tester);
+
+      await tocar(tester, find.text('Adjuntar comprobante'));
+      await tocar(tester, find.text('Tomar foto'));
+
+      expect(elegir.origenes, [OrigenImagen.camara]);
+      expect(find.text('Comprobante adjunto'), findsOneWidget);
+    });
+
+    testWidgets('quitarlo vuelve a bloquear el pedido', (tester) async {
+      await montarConYape(tester);
+      await tocar(tester, find.text('Adjuntar comprobante'));
+      await tocar(tester, find.text('Elegir de la galería'));
+
+      await tocar(tester, find.byTooltip('Quitar comprobante'));
+
+      expect(find.text('Adjuntar comprobante'), findsOneWidget);
+      expect(botonConfirmar(tester).onPressed, isNull);
+    });
+
+    testWidgets('si la persona cancela la imagen, no se adjunta nada', (
+      tester,
+    ) async {
+      elegir.imagen = null;
+      await montarConYape(tester);
+
+      await tocar(tester, find.text('Adjuntar comprobante'));
+      await tocar(tester, find.text('Elegir de la galería'));
+
+      expect(comprobantes.subidas, isEmpty);
+      expect(find.text('Adjuntar comprobante'), findsOneWidget);
+    });
+
+    testWidgets('si no se puede subir, avisa y sigue sin comprobante', (
+      tester,
+    ) async {
+      comprobantes.error = Exception('sin red');
+      await montarConYape(tester);
+
+      await tocar(tester, find.text('Adjuntar comprobante'));
+      await tocar(tester, find.text('Elegir de la galería'));
+
+      expect(find.text(avisoComprobanteFallido), findsOneWidget);
+      expect(find.text('Adjuntar comprobante'), findsOneWidget);
+      expect(botonConfirmar(tester).onPressed, isNull);
+      await dejarPasarAviso(tester);
+    });
+
+    testWidgets('mientras sube, lo dice', (tester) async {
+      comprobantes.respuesta = Completer<void>();
+      await montarConYape(tester);
+
+      await tocar(tester, find.text('Adjuntar comprobante'));
+      await tester.tap(find.text('Elegir de la galería'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('Subiendo comprobante…'), findsOneWidget);
+
+      comprobantes.respuesta!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Comprobante adjunto'), findsOneWidget);
+    });
+
+    testWidgets('a crédito no se pide: el pedido se envía directo', (
+      tester,
+    ) async {
+      await montar(
+        tester,
+        lineas: {'p2-caja': 1},
+        pedidos: pedidos,
+        control: accesoDe(credito: true, limite: 50000),
+      );
+      await tocar(tester, find.text('Yape/Plin'));
+      expect(find.text('Comprobante de pago'), findsOneWidget);
+
+      await tocar(tester, find.text('Crédito'));
+
+      expect(find.text('Comprobante de pago'), findsNothing);
+      expect(
+        find.text('A crédito tu pedido se envía directo, sin comprobante.'),
+        findsOneWidget,
+      );
+      expect(botonConfirmar(tester).onPressed, isNotNull);
+
+      await tocar(tester, find.text('Confirmar pedido'));
+
+      final llamada = pedidos.llamadasCrear.single;
+      expect(llamada.condicion, CondicionPago.credito);
+      expect(llamada.comprobanteRuta, isNull);
+    });
+
+    testWidgets('si la base rechaza el comprobante, lo quita y lo dice', (
+      tester,
+    ) async {
+      pedidos.errorCrear = const PostgrestException(
+        message: 'El comprobante de pago ya se usó en otro pedido',
+        code: 'P0007',
+      );
+      await montarConYape(tester);
+      await tocar(tester, find.text('Adjuntar comprobante'));
+      await tocar(tester, find.text('Elegir de la galería'));
+
+      await tocar(tester, find.text('Confirmar pedido'));
+
+      expect(
+        find.text(
+          'No pudimos usar tu comprobante de pago. Adjúntalo de nuevo.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Adjuntar comprobante'), findsOneWidget);
+      expect(botonConfirmar(tester).onPressed, isNull);
+    });
   });
 
   testWidgets('el método de pago y la nota quedan en las opciones', (

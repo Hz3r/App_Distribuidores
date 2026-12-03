@@ -6,12 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../config/rutas.dart';
 import '../../../shared/lectura_vigente.dart';
 import '../../../shared/tema_app.dart';
-import '../../../shared/widgets/boton_circular.dart';
 import '../../../shared/widgets/texto_ajustable.dart';
 import '../../catalogo/domain/catalogo.dart';
 import '../../catalogo/domain/filtros_catalogo.dart';
 import '../../catalogo/presentation/catalogo_providers.dart';
 import '../../catalogo/presentation/widgets/tarjeta_producto.dart';
+import '../../notificaciones/presentation/campana_notificaciones.dart';
 import '../../pagos/presentation/abrir_pagos.dart';
 import '../../pagos/presentation/cuenta_providers.dart';
 import '../../pedidos/presentation/widgets/etiqueta_estado.dart';
@@ -219,8 +219,7 @@ class _Margen extends StatelessWidget {
   );
 }
 
-/// Avatar de la tienda, distribuidor, saludo y la campana (sin acción hasta
-/// que haya notificaciones).
+/// Avatar de la tienda, distribuidor, saludo y la campana de notificaciones.
 class _Encabezado extends StatelessWidget {
   const _Encabezado({required this.distribuidor, required this.saludo});
 
@@ -264,11 +263,7 @@ class _Encabezado extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        const BotonCircular(
-          icono: Icons.notifications_none,
-          tooltip: 'Notificaciones',
-          onPressed: null,
-        ),
+        const CampanaNotificaciones(),
       ],
     );
   }
@@ -530,8 +525,8 @@ class _TituloSeccion extends StatelessWidget {
   }
 }
 
-/// Categorías desplazables: un recuadro con el icono de etiqueta y el
-/// nombre debajo.
+/// Categorías desplazables: un recuadro con la foto que le puso el
+/// distribuidor (o el icono de etiqueta si no tiene) y el nombre debajo.
 class _FilaCategorias extends StatelessWidget {
   const _FilaCategorias({required this.categorias, required this.alElegir});
 
@@ -564,15 +559,13 @@ class _FilaCategorias extends StatelessWidget {
                   Container(
                     width: _lado,
                     height: _lado,
+                    clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
                       color: Colors.white,
                       border: Border.all(color: ColoresApp.borde),
                       borderRadius: BorderRadius.circular(radioApp),
                     ),
-                    child: const Icon(
-                      Icons.sell_outlined,
-                      color: ColoresApp.azul,
-                    ),
+                    child: _FotoCategoria(url: categoria.imagenUrl),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -591,6 +584,32 @@ class _FilaCategorias extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// Foto de una categoría, llenando su recuadro. Sin [url], mientras carga o
+/// si no carga, el icono de etiqueta.
+class _FotoCategoria extends StatelessWidget {
+  const _FotoCategoria({required this.url});
+
+  final String? url;
+
+  @override
+  Widget build(BuildContext context) {
+    const icono = Center(
+      child: Icon(Icons.sell_outlined, color: ColoresApp.azul),
+    );
+    final url = this.url;
+    if (url == null || url.isEmpty) return icono;
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      // El nombre va debajo: la foto no le suma nada a un lector de pantalla.
+      excludeFromSemantics: true,
+      errorBuilder: (_, _, _) => icono,
+      frameBuilder: (_, imagen, cuadro, sincronica) =>
+          sincronica || cuadro != null ? imagen : icono,
     );
   }
 }

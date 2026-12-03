@@ -223,3 +223,64 @@ final class MiPerfilProvider
 }
 
 String _$miPerfilHash() => r'd1845d639db5f885603f191f0bc7443174f3ceb0';
+
+/// Cambia o quita la foto de perfil de la persona. [state] es `true`
+/// mientras hay un cambio en curso; otro se ignora.
+
+@ProviderFor(FotoPerfil)
+final fotoPerfilProvider = FotoPerfilProvider._();
+
+/// Cambia o quita la foto de perfil de la persona. [state] es `true`
+/// mientras hay un cambio en curso; otro se ignora.
+final class FotoPerfilProvider extends $NotifierProvider<FotoPerfil, bool> {
+  /// Cambia o quita la foto de perfil de la persona. [state] es `true`
+  /// mientras hay un cambio en curso; otro se ignora.
+  FotoPerfilProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'fotoPerfilProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$fotoPerfilHash();
+
+  @$internal
+  @override
+  FotoPerfil create() => FotoPerfil();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$fotoPerfilHash() => r'ed055ff0cfe975214aa94b09007d4c083eff6a5e';
+
+/// Cambia o quita la foto de perfil de la persona. [state] es `true`
+/// mientras hay un cambio en curso; otro se ignora.
+
+abstract class _$FotoPerfil extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}

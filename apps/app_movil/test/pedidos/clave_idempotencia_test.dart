@@ -6,6 +6,8 @@ import 'package:app_movil/src/features/pedidos/domain/clave_idempotencia.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../soporte/fabricas_cliente.dart';
+
 final _uuidV4 = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
 );
@@ -72,6 +74,21 @@ void main() {
       expect(
         huellaIntento(base.agregar('c', 1, disponible: 9), opciones),
         isNot(huellaIntento(base, opciones)),
+      );
+    });
+
+    test('cambia con la dirección elegida y con el comprobante', () {
+      final huella = huellaIntento(base, opciones);
+      expect(
+        huellaIntento(
+          base,
+          opciones.copyWith(direccion: direccionDePrueba('dir-1')),
+        ),
+        isNot(huella),
+      );
+      expect(
+        huellaIntento(base, opciones.copyWith(comprobanteRuta: 'ruta')),
+        isNot(huella),
       );
     });
 

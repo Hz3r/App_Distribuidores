@@ -1,17 +1,24 @@
 import 'dart:developer' as developer;
+import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/imagenes.dart';
 import '../domain/catalogo_repositorio.dart';
 
 /// [CatalogoRepositorio] sobre Supabase. Manda solo las columnas que el
 /// contrato deja escribir (sección 2, "Grants por columna") y traduce los
 /// errores de Postgres a [ErrorCatalogo].
 class CatalogoRepositorioSupabase implements CatalogoRepositorio {
-  CatalogoRepositorioSupabase(this._cliente);
+  CatalogoRepositorioSupabase(this._cliente, {DateTime Function()? reloj})
+    : _reloj = reloj ?? DateTime.now;
 
   final SupabaseClient _cliente;
+  final DateTime Function() _reloj;
+
+  /// Bucket público de imágenes del catálogo (contrato, módulo 2).
+  static const _bucket = 'catalogo';
 
   @override
   Future<List<Categoria>> listarCategorias(String distribuidorId) {
@@ -43,15 +50,65 @@ class CatalogoRepositorioSupabase implements CatalogoRepositorio {
   }
 
   @override
-  Future<Categoria> crearCategoria(String distribuidorId, String nombre) {
+  Future<Categoria> crearCategoria(
+    String distribuidorId,
+    String nombre, {
+    int orden = 0,
+    String? imagenUrl,
+  }) {
     return _intentar(() async {
       final fila = await _cliente
           .from('categorias')
-          .insert({'distribuidor_id': distribuidorId, 'nombre': nombre})
+          .insert({
+            'distribuidor_id': distribuidorId,
+            'nombre': nombre,
+            'orden': orden,
+            'imagen_url': ?imagenUrl,
+          })
           .select()
           .single();
       return Categoria.fromJson(fila);
     });
+  }
+
+  @override
+  Future<void> actualizarCategoria(
+    CambioCategoria cambio, {
+    String? imagenUrl,
+  }) {
+    return _actualizar('categorias', cambio.id, {
+      'nombre': ?cambio.nombre,
+      'orden': ?cambio.orden,
+      'activo': ?cambio.activo,
+      // Con null se quita la foto: por eso depende de `foto`, no de la URL.
+      if (cambio.foto is! MantenerImagen) 'imagen_url': imagenUrl,
+    });
+  }
+
+  @override
+  Future<String> subirFoto(
+    String distribuidorId,
+    Uint8List bytes,
+    TipoImagen tipo, {
+    String? carpeta,
+  }) {
+    return _intentar(() async {
+      final ruta =
+          '${carpeta ?? carpetaFotos(distribuidorId)}'
+          'foto-${_reloj().microsecondsSinceEpoch}.${tipo.extension}';
+      final almacen = _cliente.storage.from(_bucket);
+      await almacen.uploadBinary(
+        ruta,
+        bytes,
+        fileOptions: FileOptions(contentType: tipo.mime, cacheControl: '3600'),
+      );
+      return almacen.getPublicUrl(ruta);
+    });
+  }
+
+  @override
+  Future<void> borrarArchivo(String ruta) {
+    return _intentar(() => _cliente.storage.from(_bucket).remove([ruta]));
   }
 
   @override
@@ -154,8 +211,10 @@ class CatalogoRepositorioSupabase implements CatalogoRepositorio {
     'marca': _oNulo(datos.marca),
     // La BD exige SKU nulo o no vacío.
     'sku': _oNulo(datos.sku),
+    'imagen_url': datos.imagenUrl,
     'unidad_base': datos.unidadBase,
     'activo': datos.activo,
+    'acepta_credito': datos.aceptaCredito,
   };
 
   Map<String, Object?> _columnasPresentacion(
@@ -198,6 +257,13 @@ class CatalogoRepositorioSupabase implements CatalogoRepositorio {
       };
       _registrar(e, st);
       throw ErrorCatalogo(motivo);
+    } on StorageException catch (e, st) {
+      _registrar(e, st);
+      throw ErrorCatalogo(switch (e.statusCode) {
+        '401' || '403' => MotivoErrorCatalogo.sinPermiso,
+        '400' || '413' || '415' => MotivoErrorCatalogo.datoInvalido,
+        _ => MotivoErrorCatalogo.desconocido,
+      });
     } catch (e, st) {
       _registrar(e, st);
       throw const ErrorCatalogo(MotivoErrorCatalogo.desconocido);

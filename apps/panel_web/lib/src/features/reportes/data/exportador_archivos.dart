@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:core/core.dart';
 import 'package:file_picker/file_picker.dart';
 
+import '../../clientes/data/excel_clientes.dart';
+import '../../clientes/domain/cliente_exportado.dart';
 import '../domain/exportador.dart';
 import '../domain/periodo.dart';
 import 'excel_pedidos.dart';
@@ -44,6 +46,20 @@ class ExportadorArchivos implements Exportador {
     return _guardar(
       nombre: 'pedidos_${periodo.paraArchivo}.xlsx',
       bytes: armarExcelPedidos(pedidos, nombreCliente: nombreCliente),
+      tipoMime: tipoXlsx,
+    );
+  }
+
+  @override
+  Future<void> exportarClientes({
+    required List<ClienteExportado> clientes,
+    required int anio,
+    required DateTime dia,
+  }) {
+    String dos(int n) => '$n'.padLeft(2, '0');
+    return _guardar(
+      nombre: 'clientes_${dia.year}-${dos(dia.month)}-${dos(dia.day)}.xlsx',
+      bytes: armarExcelClientes(clientes, anio: anio),
       tipoMime: tipoXlsx,
     );
   }

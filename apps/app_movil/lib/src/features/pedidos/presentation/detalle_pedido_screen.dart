@@ -8,6 +8,7 @@ import '../../../shared/fechas.dart';
 import '../../../shared/lectura_vigente.dart';
 import '../../../shared/tema_app.dart';
 import '../../catalogo/presentation/widgets/mensaje_estado.dart';
+import '../../comprobantes/presentation/seccion_aviso_pago.dart';
 import '../../inicio/presentation/inicio_providers.dart';
 import '../../pagos/presentation/cuenta_providers.dart';
 import '../../pagos/presentation/widgets/fila_pago.dart';
@@ -235,6 +236,8 @@ class _Detalle extends StatelessWidget {
                 etiqueta: 'Estado del pago',
                 valor: etiquetaEstadoPago(pedido.estadoPago),
               ),
+              if (pedido.comprobanteRuta != null)
+                const _Fila(etiqueta: 'Comprobante de pago', valor: 'Enviado'),
               if (credito) ...[
                 _Fila(
                   etiqueta: 'Saldo pendiente',
@@ -257,6 +260,8 @@ class _Detalle extends StatelessWidget {
           ),
         ),
         _SeccionPagos(pedido: pedido, ahora: ahora),
+        // "Ya pagué" y los comprobantes enviados (migración 11).
+        SeccionAvisoPago(pedido: pedido),
         const SizedBox(height: 20),
         FilledButton(onPressed: alRepetir, child: const Text('Repetir pedido')),
         if (pedido.estado == EstadoPedido.recibido) ...[

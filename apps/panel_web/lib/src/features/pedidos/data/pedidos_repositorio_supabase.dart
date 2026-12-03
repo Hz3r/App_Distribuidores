@@ -3,6 +3,8 @@ import 'dart:developer' as developer;
 import 'package:core/core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../domain/comprobantes.dart';
+import '../domain/flujo_pedido.dart';
 import '../domain/pedidos_repositorio.dart';
 
 /// [PedidosRepositorio] sobre Supabase. Lee con `select` y escribe solo con
@@ -14,19 +16,80 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
 
   // `order` de supabase-dart ordena de mayor a menor si no se le dice.
 
+  /// Líneas y eventos: lo que necesita la lista y el detalle.
+  static const _conDetalle =
+      '*, items:pedido_items(*), eventos:pedido_eventos(*)';
+
+  List<String> _estadosDe(GrupoPedidos grupo) => [
+    for (final estado in estadosDe(grupo)) _estado(estado),
+  ];
+
   @override
-  Future<List<Pedido>> listarPedidos(
+  Future<Map<GrupoPedidos, int>> contarPorGrupo(String distribuidorId) {
+    return _intentar(() async {
+      // Un conteo por etapa: la base de datos cuenta y no manda filas.
+      final cuentas = await Future.wait([
+        for (final grupo in GrupoPedidos.values)
+          _cliente
+              .from('pedidos')
+              .count(CountOption.exact)
+              .eq('distribuidor_id', distribuidorId)
+              .inFilter('estado', _estadosDe(grupo)),
+      ]);
+      return {
+        for (final (i, grupo) in GrupoPedidos.values.indexed) grupo: cuentas[i],
+      };
+    });
+  }
+
+  @override
+  Future<PaginaPedidos> listarPagina(
     String distribuidorId, {
-    int limite = 300,
+    required GrupoPedidos grupo,
+    required int desde,
+    required int cantidad,
+    BusquedaPedidos? busqueda,
   }) {
     return _intentar(() async {
-      final filas = await _cliente
+      if (busqueda != null && busqueda.sinCoincidencias) {
+        return const PaginaPedidos([], hayMas: false);
+      }
+      var consulta = _cliente
           .from('pedidos')
-          .select('*, items:pedido_items(*), eventos:pedido_eventos(*)')
+          .select(_conDetalle)
           .eq('distribuidor_id', distribuidorId)
+          .inFilter('estado', _estadosDe(grupo));
+      if (busqueda != null) {
+        consulta = consulta.or(
+          [
+            if (busqueda.numero case final numero?) 'numero.eq.$numero',
+            if (busqueda.clienteIds.isNotEmpty)
+              'cliente_id.in.(${busqueda.clienteIds.join(',')})',
+          ].join(','),
+        );
+      }
+      // Se pide uno de más para saber si queda otra página. El id desempata
+      // pedidos del mismo instante, así no se repiten ni se pierden.
+      final filas = await consulta
           .order('creado_en', ascending: false)
-          .limit(limite);
-      return [for (final fila in filas) _ordenado(Pedido.fromJson(fila))];
+          .order('id', ascending: false)
+          .range(desde, desde + cantidad);
+      return PaginaPedidos([
+        for (final fila in filas.take(cantidad))
+          _ordenado(Pedido.fromJson(fila)),
+      ], hayMas: filas.length > cantidad);
+    });
+  }
+
+  @override
+  Future<Pedido?> leerPedido(String pedidoId) {
+    return _intentar(() async {
+      final fila = await _cliente
+          .from('pedidos')
+          .select(_conDetalle)
+          .eq('id', pedidoId)
+          .maybeSingle();
+      return fila == null ? null : _ordenado(Pedido.fromJson(fila));
     });
   }
 
@@ -35,16 +98,18 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
     String distribuidorId,
     DateTime desde,
   ) {
-    return _intentar(() async {
-      final filas = await _cliente
-          .from('pedidos')
-          .select()
-          .eq('distribuidor_id', distribuidorId)
-          .gte('creado_en', desde.toUtc().toIso8601String())
-          .order('creado_en', ascending: false)
-          .limit(1000);
-      return filas.map(Pedido.fromJson).toList();
-    });
+    return _intentar(
+      () => _porPaginas(
+        (inicio, fin) => _cliente
+            .from('pedidos')
+            .select()
+            .eq('distribuidor_id', distribuidorId)
+            .gte('creado_en', desde.toUtc().toIso8601String())
+            .order('creado_en', ascending: false)
+            .order('id', ascending: false)
+            .range(inicio, fin),
+      ),
+    );
   }
 
   /// Filas por página; igual al tope de filas por consulta de la API.
@@ -92,6 +157,69 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
   }
 
   @override
+  Future<List<Pedido>> listarConSaldo(String distribuidorId) {
+    return _intentar(
+      () => _porPaginas(
+        (inicio, fin) => _cliente
+            .from('pedidos')
+            .select()
+            .eq('distribuidor_id', distribuidorId)
+            .neq('estado', 'cancelado')
+            .gt('saldo_pendiente_centimos', 0)
+            .order('creado_en', ascending: false)
+            .order('id', ascending: false)
+            .range(inicio, fin),
+      ),
+    );
+  }
+
+  @override
+  Future<List<Pedido>> listarPedidosDeCliente(String clienteId) {
+    return _intentar(
+      () => _porPaginas(
+        (inicio, fin) => _cliente
+            .from('pedidos')
+            .select('*, items:pedido_items(*)')
+            .eq('cliente_id', clienteId)
+            .order('creado_en', ascending: false)
+            .order('id', ascending: false)
+            .range(inicio, fin),
+      ),
+    );
+  }
+
+  @override
+  Future<List<Pago>> listarPagosDeCliente(
+    String clienteId, {
+    int limite = 100,
+  }) {
+    return _intentar(() async {
+      final filas = await _cliente
+          .from('pagos')
+          .select()
+          .eq('cliente_id', clienteId)
+          .order('creado_en', ascending: false)
+          .limit(limite);
+      return filas.map(Pago.fromJson).toList();
+    });
+  }
+
+  /// Junta [consulta] por páginas de [_pagina] filas, hasta [_maximoPaginas]:
+  /// la API corta cada respuesta en 1000 filas.
+  Future<List<Pedido>> _porPaginas(
+    Future<List<Map<String, dynamic>>> Function(int inicio, int fin) consulta,
+  ) async {
+    final pedidos = <Pedido>[];
+    for (var pagina = 0; pagina < _maximoPaginas; pagina++) {
+      final inicio = pagina * _pagina;
+      final filas = await consulta(inicio, inicio + _pagina - 1);
+      pedidos.addAll(filas.map(Pedido.fromJson));
+      if (filas.length < _pagina) break;
+    }
+    return pedidos;
+  }
+
+  @override
   Future<String> crearPedido(String distribuidorId, NuevoPedido pedido) {
     return _intentar(() async {
       final id = await _cliente.rpc<String>(
@@ -106,8 +234,10 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
               },
           ],
           'p_clave_idempotencia': pedido.claveIdempotencia,
-          // El MVP solo reparte a la tienda (decisión de producto).
-          'p_despacho': 'reparto',
+          'p_despacho': switch (pedido.despacho) {
+            DespachoPedido.reparto => 'reparto',
+            DespachoPedido.recojo => 'recojo',
+          },
           'p_condicion_pago': _condicion(pedido.condicionPago),
           'p_cliente_id': pedido.clienteId,
           'p_metodo_pago': switch (pedido.metodoPago) {
@@ -165,6 +295,72 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
       await _cliente.rpc<void>(
         'anular_pago',
         params: {'p_pago_id': pagoId, 'p_nota': motivo.trim()},
+      );
+    });
+  }
+
+  /// Segundos que vale la dirección firmada de una foto.
+  static const _vigenciaFoto = 3600;
+  static const _maximoPorRevisar = 200;
+
+  @override
+  Future<List<ComprobantePorRevisar>> listarComprobantesPendientes(
+    String distribuidorId,
+  ) {
+    return _intentar(() async {
+      final filas = await _cliente
+          .from('comprobantes_pago')
+          .select(
+            '*, pedido:pedidos!inner(numero, estado, saldo_pendiente_centimos)',
+          )
+          .eq('distribuidor_id', distribuidorId)
+          .eq('estado', 'pendiente')
+          .order('creado_en', ascending: true)
+          .limit(_maximoPorRevisar);
+      return [for (final fila in filas) ?porRevisarDesde(fila)];
+    });
+  }
+
+  @override
+  Future<List<ComprobantePago>> listarComprobantes(String pedidoId) {
+    return _intentar(() async {
+      final filas = await _cliente
+          .from('comprobantes_pago')
+          .select()
+          .eq('pedido_id', pedidoId)
+          .order('creado_en', ascending: false);
+      return filas.map(ComprobantePago.fromJson).toList();
+    });
+  }
+
+  @override
+  Future<String> urlComprobante(String imagenRuta) {
+    return _intentar(
+      () => _cliente.storage
+          .from('comprobantes')
+          .createSignedUrl(imagenRuta, _vigenciaFoto),
+    );
+  }
+
+  @override
+  Future<void> aprobarComprobante(String comprobanteId, {int? montoCentimos}) {
+    return _intentar(() async {
+      await _cliente.rpc<void>(
+        'aprobar_comprobante_pago',
+        params: {
+          'p_comprobante_id': comprobanteId,
+          'p_monto_centimos': montoCentimos,
+        },
+      );
+    });
+  }
+
+  @override
+  Future<void> rechazarComprobante(String comprobanteId, String motivo) {
+    return _intentar(() async {
+      await _cliente.rpc<void>(
+        'rechazar_comprobante_pago',
+        params: {'p_comprobante_id': comprobanteId, 'p_motivo': motivo.trim()},
       );
     });
   }
@@ -240,4 +436,30 @@ class PedidosRepositorioSupabase implements PedidosRepositorio {
       stackTrace: pila,
     );
   }
+}
+
+/// Convierte una fila de `comprobantes_pago` con su pedido embebido
+/// (`pedido: {numero, estado, saldo_pendiente_centimos}`). Null si el pedido
+/// no vino (no debería pasar: se pide con `!inner`).
+ComprobantePorRevisar? porRevisarDesde(Map<String, dynamic> fila) {
+  final pedido = fila['pedido'];
+  if (pedido is! Map<String, dynamic>) return null;
+  final numero = pedido['numero'];
+  final saldo = pedido['saldo_pendiente_centimos'];
+  final estado = switch (pedido['estado']) {
+    'recibido' => EstadoPedido.recibido,
+    'confirmado' => EstadoPedido.confirmado,
+    'en_camino' => EstadoPedido.enCamino,
+    'listo_recojo' => EstadoPedido.listoRecojo,
+    'entregado' => EstadoPedido.entregado,
+    'cancelado' => EstadoPedido.cancelado,
+    _ => null,
+  };
+  if (numero is! num || saldo is! num || estado == null) return null;
+  return ComprobantePorRevisar(
+    comprobante: ComprobantePago.fromJson(fila),
+    numeroPedido: numero.toInt(),
+    estadoPedido: estado,
+    saldoPendienteCentimos: saldo.toInt(),
+  );
 }

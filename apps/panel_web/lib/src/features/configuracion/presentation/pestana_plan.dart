@@ -58,7 +58,7 @@ class _Plan extends StatelessWidget {
 
     final (String, TonoEtiqueta)? aviso = switch (estado) {
       _ when vigente && dias < 1 => (
-        'Tu periodo terminó el ${fechaCorta(suscripcion.periodoFin)}. '
+        'Tu periodo terminó el ${fechaDeCalendario(suscripcion.periodoFin)}. '
             'Escríbenos para renovarlo.',
         TonoEtiqueta.peligro,
       ),
@@ -69,7 +69,7 @@ class _Plan extends StatelessWidget {
         TonoEtiqueta.aviso,
       ),
       EstadoSuscripcion.vencida => (
-        'Tu plan venció el ${fechaCorta(suscripcion.periodoFin)}. Escríbenos '
+        'Tu plan venció el ${fechaDeCalendario(suscripcion.periodoFin)}. Escríbenos '
             'para renovarlo.',
         TonoEtiqueta.peligro,
       ),
@@ -124,8 +124,8 @@ class _Plan extends StatelessWidget {
               DatoFijo(
                 etiqueta: 'Periodo',
                 valor:
-                    'Del ${fechaCorta(suscripcion.periodoInicio)} al '
-                    '${fechaCorta(suscripcion.periodoFin)}',
+                    'Del ${fechaDeCalendario(suscripcion.periodoInicio)} al '
+                    '${fechaDeCalendario(suscripcion.periodoFin)}',
               ),
               if (vigente && dias >= 1)
                 DatoFijo(

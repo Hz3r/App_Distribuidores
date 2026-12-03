@@ -8,8 +8,10 @@ import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
 import '../../../shared/textos.dart';
 import '../../../shared/widgets/estados.dart';
+import '../../../shared/widgets/barra_degradada.dart';
 import '../../../shared/widgets/etiqueta.dart';
 import '../../../shared/widgets/pagina_panel.dart';
+import '../../../shared/widgets/rejilla_indicadores.dart';
 import '../../../shared/widgets/tarjeta_indicador.dart';
 import '../../clientes/presentation/clientes_providers.dart';
 import '../../disponibilidad/domain/disponibilidad.dart';
@@ -19,6 +21,7 @@ import '../../sesion/presentation/control_acceso.dart';
 import '../domain/resumen_ventas.dart';
 import 'dashboard_providers.dart';
 import 'grafico_ventas.dart';
+import '../../../shared/zona_horaria.dart';
 
 /// Resumen del negocio: ventas del mes, lo que hay que atender hoy, los
 /// mejores clientes y los productos que se están quedando sin disponibilidad.
@@ -28,46 +31,63 @@ class DashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final consulta = ref.watch(datosDashboardProvider);
-    final ahora = ref.watch(relojProvider)().toLocal();
+    final momento = ref.watch(relojProvider)();
+    // La hora del distribuidor, para el mes y el "hoy" del gráfico.
+    final ahora = horaDistribuidor(momento);
     final negocio = ref
         .watch(membresiaActivaProvider)
         ?.distribuidor
         ?.nombreVisible;
     final datos = consulta.value;
 
-    final Widget cuerpo;
-    if (datos == null) {
-      cuerpo = consulta.hasError
-          ? EstadoAviso.error(
-              alReintentar: () => ref.invalidate(datosDashboardProvider),
+    return RefreshIndicator(
+      onRefresh: () async => ref.invalidate(datosDashboardProvider),
+      child: PaginaDeslizable(
+        titulo: 'Dashboard',
+        descripcion: negocio == null
+            ? 'Hoy es ${fechaLarga(momento)}.'
+            : '$negocio · ${fechaLarga(momento)}.',
+        // Junto al título, también en celular: no baja a una fila propia.
+        iconos: [
+          IconButton(
+            tooltip: 'Actualizar el resumen',
+            onPressed: () => ref.invalidate(datosDashboardProvider),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+        contenido: (context, ancho) => [
+          if (datos == null)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: consulta.hasError
+                  ? EstadoAviso.error(
+                      alReintentar: () =>
+                          ref.invalidate(datosDashboardProvider),
+                    )
+                  : const EstadoCarga(),
             )
-          : const EstadoCarga();
-    } else {
-      cuerpo = _Contenido(datos: datos, ahora: ahora);
-    }
-
-    return PaginaPanel(
-      titulo: 'Dashboard',
-      descripcion: negocio == null
-          ? 'Hoy es ${fechaLarga(ahora)}.'
-          : '$negocio · ${fechaLarga(ahora)}.',
-      acciones: [
-        IconButton(
-          tooltip: 'Actualizar el resumen',
-          onPressed: () => ref.invalidate(datosDashboardProvider),
-          icon: const Icon(Icons.refresh_rounded),
-        ),
-      ],
-      child: cuerpo,
+          else
+            SliverToBoxAdapter(
+              child: _Contenido(datos: datos, ahora: ahora, ancho: ancho),
+            ),
+        ],
+      ),
     );
   }
 }
 
 class _Contenido extends ConsumerWidget {
-  const _Contenido({required this.datos, required this.ahora});
+  const _Contenido({
+    required this.datos,
+    required this.ahora,
+    required this.ancho,
+  });
 
   final DatosDashboard datos;
   final DateTime ahora;
+
+  /// Ancho útil de la página: decide cuántas columnas caben.
+  final double ancho;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -88,7 +108,9 @@ class _Contenido extends ConsumerWidget {
 
     void ir(String ruta) => GoRouter.maybeOf(context)?.go(ruta);
 
-    final mesAnterior = nombreMes(DateTime(ahora.year, ahora.month - 1).month);
+    final mesAnterior = nombreMes(
+      DateTime.utc(ahora.year, ahora.month - 1).month,
+    );
     final variacion = variacionPorcentual(
       resumen.ventasMesCentimos,
       resumen.ventasMesAnteriorCentimos,
@@ -142,141 +164,121 @@ class _Contenido extends ConsumerWidget {
       ),
     ];
 
-    return LayoutBuilder(
-      builder: (context, limites) {
-        final ancho = limites.maxWidth;
-        final columnas = ancho >= 960
-            ? 4
-            : ancho >= 520
-            ? 2
-            : 1;
-        const hueco = 16.0;
-        final anchoTarjeta = (ancho - hueco * (columnas - 1)) / columnas;
-        final dosColumnas = ancho >= 860;
+    final hueco = ancho < 600 ? 12.0 : 16.0;
+    final dosColumnas = ancho >= 860;
 
-        final ventas = _Tarjeta(
-          titulo: 'Ventas de los últimos 7 días',
-          child: resumen.ventasUltimosDiasCentimos == 0
-              ? const _SinDatos('Todavía no hay ventas en estos 7 días.')
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      resumen.ventasUltimosDiasCentimos.formatoSoles,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: ColoresPanel.neutro900,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    GraficoVentas(dias: resumen.ultimosDias, hoy: ahora),
-                  ],
-                ),
-        );
-        final top = _Tarjeta(
-          titulo: 'Quién compró más en ${nombreMes(ahora.month)}',
-          child: resumen.topClientes.isEmpty
-              ? const _SinDatos('Aún no hay ventas este mes.')
-              : Column(
-                  children: [
-                    for (final venta in resumen.topClientes)
-                      _FilaCliente(
-                        nombre: nombreCliente[venta.clienteId] ?? 'Cliente',
-                        venta: venta,
-                        maximo: resumen.topClientes.first.centimos,
-                      ),
-                  ],
-                ),
-        );
-        final recientes = _Tarjeta(
-          titulo: 'Últimos pedidos',
-          accion: datos.recientes.isEmpty
-              ? null
-              : TextButton(
-                  onPressed: () => ir(AppRutas.pedidos),
-                  child: const Text('Ver todos'),
-                ),
-          child: datos.recientes.isEmpty
-              ? const _SinDatos(
-                  'Cuando tus clientes pidan, sus pedidos aparecen aquí.',
-                )
-              : Column(
-                  children: [
-                    for (final pedido in datos.recientes)
-                      _FilaPedido(
-                        pedido: pedido,
-                        cliente: nombreCliente[pedido.clienteId] ?? 'Cliente',
-                      ),
-                  ],
-                ),
-        );
-        final disponibilidad = _Tarjeta(
-          titulo: 'Se están acabando',
-          accion: agotados.isEmpty && bajos.isEmpty
-              ? null
-              : TextButton(
-                  onPressed: () => ir(AppRutas.disponibilidad),
-                  child: const Text('Actualizar'),
-                ),
-          child: agotados.isEmpty && bajos.isEmpty
-              ? const _SinDatos('Todos tus productos tienen disponibilidad.')
-              : Column(
-                  children: [
-                    for (final producto in [...agotados, ...bajos].take(5))
-                      _FilaProducto(producto),
-                  ],
-                ),
-        );
-
-        return SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: hueco,
-                runSpacing: hueco,
-                children: [
-                  for (final indicador in indicadores)
-                    SizedBox(width: anchoTarjeta, child: indicador),
-                ],
-              ),
-              const SizedBox(height: hueco),
-              if (dosColumnas) ...[
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(flex: 3, child: ventas),
-                      const SizedBox(width: hueco),
-                      Expanded(flex: 2, child: top),
-                    ],
+    final ventas = _Tarjeta(
+      titulo: 'Ventas de los últimos 7 días',
+      child: resumen.ventasUltimosDiasCentimos == 0
+          ? const _SinDatos('Todavía no hay ventas en estos 7 días.')
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  resumen.ventasUltimosDiasCentimos.formatoSoles,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: ColoresPanel.neutro900,
                   ),
                 ),
-                const SizedBox(height: hueco),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(flex: 3, child: recientes),
-                      const SizedBox(width: hueco),
-                      Expanded(flex: 2, child: disponibilidad),
-                    ],
-                  ),
-                ),
-              ] else ...[
-                ventas,
-                const SizedBox(height: hueco),
-                top,
-                const SizedBox(height: hueco),
-                recientes,
-                const SizedBox(height: hueco),
-                disponibilidad,
+                const SizedBox(height: 12),
+                GraficoVentas(dias: resumen.ultimosDias, hoy: ahora),
               ],
-            ],
+            ),
+    );
+    final top = _Tarjeta(
+      titulo: 'Quién compró más en ${nombreMes(ahora.month)}',
+      child: resumen.topClientes.isEmpty
+          ? const _SinDatos('Aún no hay ventas este mes.')
+          : Column(
+              children: [
+                for (final venta in resumen.topClientes)
+                  _FilaCliente(
+                    nombre: nombreCliente[venta.clienteId] ?? 'Cliente',
+                    venta: venta,
+                    maximo: resumen.topClientes.first.centimos,
+                  ),
+              ],
+            ),
+    );
+    final recientes = _Tarjeta(
+      titulo: 'Últimos pedidos',
+      accion: datos.recientes.isEmpty
+          ? null
+          : TextButton(
+              onPressed: () => ir(AppRutas.pedidos),
+              child: const Text('Ver todos'),
+            ),
+      child: datos.recientes.isEmpty
+          ? const _SinDatos(
+              'Cuando tus clientes pidan, sus pedidos aparecen aquí.',
+            )
+          : Column(
+              children: [
+                for (final pedido in datos.recientes)
+                  _FilaPedido(
+                    pedido: pedido,
+                    cliente: nombreCliente[pedido.clienteId] ?? 'Cliente',
+                  ),
+              ],
+            ),
+    );
+    final disponibilidad = _Tarjeta(
+      titulo: 'Se están acabando',
+      accion: agotados.isEmpty && bajos.isEmpty
+          ? null
+          : TextButton(
+              onPressed: () => ir(AppRutas.disponibilidad),
+              child: const Text('Actualizar'),
+            ),
+      child: agotados.isEmpty && bajos.isEmpty
+          ? const _SinDatos('Todos tus productos tienen disponibilidad.')
+          : Column(
+              children: [
+                for (final producto in [...agotados, ...bajos].take(5))
+                  _FilaProducto(producto),
+              ],
+            ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RejillaIndicadores(ancho: ancho, tarjetas: indicadores),
+        SizedBox(height: hueco),
+        if (dosColumnas) ...[
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 3, child: ventas),
+                SizedBox(width: hueco),
+                Expanded(flex: 2, child: top),
+              ],
+            ),
           ),
-        );
-      },
+          SizedBox(height: hueco),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 3, child: recientes),
+                SizedBox(width: hueco),
+                Expanded(flex: 2, child: disponibilidad),
+              ],
+            ),
+          ),
+        ] else ...[
+          ventas,
+          SizedBox(height: hueco),
+          top,
+          SizedBox(height: hueco),
+          recientes,
+          SizedBox(height: hueco),
+          disponibilidad,
+        ],
+      ],
     );
   }
 }
@@ -331,12 +333,16 @@ class _Tarjeta extends StatelessWidget {
     final accion = this.accion;
     return Material(
       color: ColoresPanel.blanco,
+      elevation: elevacionTarjeta,
+      shadowColor: sombraTarjeta,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: const BorderSide(color: ColoresPanel.neutro200),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(
+          MediaQuery.sizeOf(context).width < 600 ? 16 : 20,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -425,15 +431,10 @@ class _FilaCliente extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: maximo <= 0 ? 0 : venta.centimos / maximo,
-              minHeight: 6,
-              color: ColoresPanel.primario500,
-              backgroundColor: ColoresPanel.neutro100,
-              semanticsLabel: 'Ventas a $nombre',
-            ),
+          BarraDegradada(
+            valor: maximo <= 0 ? 0 : venta.centimos / maximo,
+            etiqueta: 'Ventas a $nombre',
+            color: ColoresPanel.primario500,
           ),
         ],
       ),

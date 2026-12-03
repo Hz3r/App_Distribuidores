@@ -118,7 +118,7 @@ class _Barra extends StatelessWidget {
                 width: GraficoVentas._anchoBarra,
                 height: alto,
                 decoration: const BoxDecoration(
-                  color: ColoresPanel.primario500,
+                  gradient: degradadoBarraVertical,
                   // Redondeada arriba, recta en la línea base.
                   borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
                 ),

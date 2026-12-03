@@ -6,8 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../config/rutas.dart';
 import '../../../shared/lectura_vigente.dart';
 import '../../../shared/tema_app.dart';
+import '../../../shared/widgets/hoja_origen_imagen.dart';
 import '../../catalogo/presentation/catalogo_providers.dart';
 import '../../catalogo/presentation/widgets/mensaje_estado.dart';
+import '../../direcciones/presentation/hoja_elegir_direccion.dart';
 import '../../inicio/presentation/inicio_providers.dart';
 import '../../pagos/presentation/cuenta_providers.dart';
 import '../../pedidos/presentation/envio_pedido.dart';
@@ -160,10 +162,13 @@ _Vista? _armarVista(WidgetRef ref) {
   final membresia = ref.watch(membresiaActivaProvider);
   final bodega = membresia?.clienteNegocio;
   final creditoHabilitado = bodega?.creditoHabilitado ?? false;
-  // Las mismas opciones que usa el envío: sin crédito, se pide al contado.
+  final resumen = resumirCarrito(catalogo, carrito);
+  // Las mismas opciones que usa el envío: sin crédito, o con un producto que
+  // solo se vende al contado, se pide al contado.
   final opciones = normalizarOpciones(
     ref.watch(opcionesPedidoActualesProvider),
     creditoHabilitado: creditoHabilitado,
+    hayProductosSoloContado: resumen.productosSoloContado.isNotEmpty,
   );
 
   final distribuidorId = membresia?.distribuidorId;
@@ -182,7 +187,7 @@ _Vista? _armarVista(WidgetRef ref) {
               .creditoBloqueado ??
           false);
   return _Vista(
-    resumen: resumirCarrito(catalogo, carrito),
+    resumen: resumen,
     opciones: opciones,
     bodega: bodega,
     distribuidorId: distribuidorId,
@@ -259,10 +264,21 @@ class _Detalle extends ConsumerWidget {
           opciones: vista.opciones,
           alCambiar: ref.read(opcionesPedidoActualesProvider.notifier).fijar,
           habilitado: !bloqueado,
-          direccion: bodega?.direccion,
-          alCambiarDireccion: () =>
-              context.go(AppRutas.datosNegocioDesdeCarrito),
+          direccion: direccionDeEntrega(vista.opciones, bodega),
+          etiquetaDireccion: vista.opciones.direccion?.etiqueta,
+          alCambiarDireccion: () => _cambiarDireccion(
+            context,
+            ref,
+            direccionNegocio: bodega?.direccion,
+          ),
+          pideComprobante: exigeComprobante(
+            vista.opciones,
+            totalCentimos: vista.resumen.totalCentimos,
+          ),
+          subiendoComprobante: ref.watch(subidaComprobanteProvider),
+          alAdjuntarComprobante: () => _adjuntarComprobante(context, ref),
           creditoHabilitado: bodega?.creditoHabilitado ?? false,
+          productosSoloContado: vista.resumen.productosSoloContado,
           creditoDisponible: vista.creditoDisponible,
           consultandoCredito: vista.consultandoCredito,
           falloCredito: vista.falloCredito,
@@ -277,6 +293,52 @@ class _Detalle extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Abre la hoja para elegir a dónde va el pedido y aplica lo elegido: la
+/// dirección queda en las opciones, o se va a la pantalla que la persona
+/// pidió.
+Future<void> _cambiarDireccion(
+  BuildContext context,
+  WidgetRef ref, {
+  required String? direccionNegocio,
+}) async {
+  final router = GoRouter.of(context);
+  final eleccion = await mostrarHojaElegirDireccion(
+    context,
+    direccionNegocio: direccionNegocio,
+    elegidaId: ref.read(opcionesPedidoActualesProvider).direccion?.id,
+  );
+  switch (eleccion) {
+    case null:
+      return;
+    case EntregarEn(:final direccion):
+      ref
+          .read(opcionesPedidoActualesProvider.notifier)
+          .fijar(
+            ref
+                .read(opcionesPedidoActualesProvider)
+                .copyWith(direccion: direccion),
+          );
+    case EditarDireccionNegocio():
+      router.go(AppRutas.datosNegocioDesdeCarrito);
+    case AdministrarDirecciones():
+      router.go(AppRutas.direcciones);
+  }
+}
+
+/// Pregunta de dónde sale el comprobante (cámara o galería), lo sube y lo
+/// deja adjunto al pedido; si falla, avisa.
+Future<void> _adjuntarComprobante(BuildContext context, WidgetRef ref) async {
+  final avisos = ScaffoldMessenger.of(context);
+  final subida = ref.read(subidaComprobanteProvider.notifier);
+  final eleccion = await mostrarHojaOrigenImagen(context);
+  if (eleccion is! ElegirDesde) return;
+  final aviso = await subida.adjuntar(eleccion.origen);
+  if (aviso == null) return;
+  avisos
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(aviso)));
 }
 
 /// Subtotal, total, el motivo por el que no se puede confirmar y el botón.

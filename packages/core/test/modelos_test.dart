@@ -292,6 +292,24 @@ void main() {
       expect(categoria.nombre, 'Ron');
       expect(categoria.orden, 2);
       expect(categoria.activo, isTrue);
+      expect(categoria.imagenUrl, isNull);
+    });
+
+    test('Categoria lee su imagen', () {
+      final categoria = Categoria.fromJson(<String, dynamic>{
+        'id': 'cat1',
+        'distribuidor_id': 'd1',
+        'nombre': 'Ron',
+        'orden': 2,
+        'activo': true,
+        'creado_en': '2026-11-22T18:00:00Z',
+        'imagen_url': 'https://ejemplo.test/catalogo/d1/categorias/ron.png',
+      });
+
+      expect(
+        categoria.imagenUrl,
+        'https://ejemplo.test/catalogo/d1/categorias/ron.png',
+      );
     });
 
     test(
@@ -316,12 +334,32 @@ void main() {
         });
 
         expect(producto.categoriaId, isNull);
+        // Una fila sin la columna (base anterior a la migración 9) vale
+        // como "acepta crédito".
+        expect(producto.aceptaCredito, isTrue);
         expect(producto.stockDisponible, 90);
         expect(producto.presentaciones, hasLength(1));
         expect(producto.presentaciones.single.factor, 12);
         expect(producto.presentaciones.single.disponiblePara(producto), 7);
       },
     );
+
+    test('Producto lee que solo se vende al contado', () {
+      final producto = Producto.fromJson(<String, dynamic>{
+        'id': 'p1',
+        'distribuidor_id': 'd1',
+        'nombre': 'Cigarros',
+        'unidad_base': 'cajetilla',
+        'stock_fisico': 10,
+        'stock_comprometido': 0,
+        'activo': true,
+        'creado_en': '2026-11-22T18:00:00Z',
+        'acepta_credito': false,
+      });
+
+      expect(producto.aceptaCredito, isFalse);
+      expect(producto.toJson()['acepta_credito'], isFalse);
+    });
 
     test('Presentacion con precios_volumen embebidos', () {
       final presentacion = Presentacion.fromJson(<String, dynamic>{
@@ -492,6 +530,46 @@ void main() {
       expect(pago.toJson()['metodo'], 'billetera_digital');
     });
 
+    test('ComprobantePago lee uno en revisión y uno rechazado', () {
+      final fila = <String, dynamic>{
+        'id': 'cp1',
+        'distribuidor_id': 'd1',
+        'pedido_id': 'p1',
+        'cliente_id': 'c1',
+        'monto_centimos': 4200,
+        'metodo': 'billetera_digital',
+        'numero_operacion': 'OP-9',
+        'imagen_ruta': 'd1/c1/foto.jpg',
+        'estado': 'pendiente',
+        'motivo_rechazo': null,
+        'pago_id': null,
+        'enviado_por': 'u1',
+        'revisado_por': null,
+        'revisado_en': null,
+        'creado_en': '2026-12-02T18:00:00Z',
+        'actualizado_en': '2026-12-02T18:00:00Z',
+      };
+
+      final pendiente = ComprobantePago.fromJson(fila);
+      expect(pendiente.estado, EstadoComprobante.pendiente);
+      expect(pendiente.metodo, MetodoPago.billeteraDigital);
+      expect(pendiente.montoCentimos, 4200);
+      expect(pendiente.imagenRuta, 'd1/c1/foto.jpg');
+      expect(pendiente.revisadoEn, isNull);
+
+      final rechazado = ComprobantePago.fromJson(<String, dynamic>{
+        ...fila,
+        'estado': 'rechazado',
+        'motivo_rechazo': 'No llegó el Yape',
+        'revisado_por': 'u2',
+        'revisado_en': '2026-12-02T19:00:00Z',
+      });
+      expect(rechazado.estado, EstadoComprobante.rechazado);
+      expect(rechazado.motivoRechazo, 'No llegó el Yape');
+      expect(rechazado.revisadoEn, DateTime.utc(2026, 12, 2, 19));
+      expect(rechazado.toJson()['estado'], 'rechazado');
+    });
+
     test('MetodoPago.billeteraDigital ida y vuelta con billetera_digital', () {
       final pedido = Pedido.fromJson(<String, dynamic>{
         ..._filaPedido(),
@@ -562,6 +640,96 @@ void main() {
       expect(pago.metodo, 'transferencia');
       expect(pago.montoCentimos, 9900);
       expect(pago.periodoFin, DateTime(2026, 12, 21));
+    });
+  });
+
+  group('App del cliente (migración 10)', () {
+    test('Perfil lee la ruta de su foto', () {
+      final perfil = Perfil.fromJson(<String, dynamic>{
+        'id': 'u1',
+        'nombre': 'Rosa',
+        'telefono': null,
+        'es_super_admin': false,
+        'avatar_ruta': 'u1/foto-1.jpg',
+        'creado_en': '2026-11-22T18:00:00Z',
+      });
+
+      expect(perfil.avatarRuta, 'u1/foto-1.jpg');
+    });
+
+    test('DireccionEntrega lee una fila de direcciones_entrega', () {
+      final direccion = DireccionEntrega.fromJson(<String, dynamic>{
+        'id': 'dir1',
+        'distribuidor_id': 'd1',
+        'cliente_negocio_id': 'b1',
+        'etiqueta': 'Almacén',
+        'direccion': 'Jr. Unión 456, Comas',
+        'referencia': null,
+        'creado_en': '2026-12-03T15:00:00Z',
+        'actualizado_en': '2026-12-03T15:00:00Z',
+      });
+
+      expect(direccion.etiqueta, 'Almacén');
+      expect(direccion.clienteNegocioId, 'b1');
+      expect(direccion.referencia, isNull);
+    });
+
+    test('Notificacion sin leer y leída', () {
+      final fila = <String, dynamic>{
+        'id': 'n1',
+        'distribuidor_id': 'd1',
+        'perfil_id': 'u1',
+        'pedido_id': 'p1',
+        'titulo': 'Pedido #7 confirmado',
+        'cuerpo': 'Tu distribuidor confirmó tu pedido.',
+        'leida_en': null,
+        'creado_en': '2026-12-03T15:00:00Z',
+      };
+      final nueva = Notificacion.fromJson(fila);
+      final leida = Notificacion.fromJson({
+        ...fila,
+        'leida_en': '2026-12-03T16:00:00Z',
+      });
+
+      expect(nueva.leida, isFalse);
+      expect(nueva.pedidoId, 'p1');
+      expect(leida.leida, isTrue);
+    });
+
+    test('UsuarioNegocio lee una fila de usuarios_de_mi_negocio', () {
+      final usuario = UsuarioNegocio.fromJson(<String, dynamic>{
+        'perfil_id': 'u2',
+        'nombre': 'José Ramírez',
+        'telefono': '51987654321',
+        'avatar_ruta': null,
+        'estado': 'suspendida',
+        'desde': '2026-11-25T10:00:00Z',
+      });
+
+      expect(usuario.estado, EstadoMembresia.suspendida);
+      expect(usuario.desde, DateTime.utc(2026, 11, 25, 10));
+      expect(usuario.avatarRuta, isNull);
+    });
+
+    test('Pedido lee la ruta de su comprobante', () {
+      final pedido = Pedido.fromJson(<String, dynamic>{
+        'id': 'p1',
+        'distribuidor_id': 'd1',
+        'numero': 7,
+        'cliente_id': 'b1',
+        'estado': 'recibido',
+        'despacho': 'recojo',
+        'total_centimos': 4200,
+        'condicion_pago': 'contado',
+        'metodo_pago': 'billetera_digital',
+        'estado_pago': 'pendiente',
+        'saldo_pendiente_centimos': 4200,
+        'clave_idempotencia': 'k1',
+        'comprobante_ruta': 'd1/b1/pago-1.jpg',
+        'creado_en': '2026-12-03T15:00:00Z',
+      });
+
+      expect(pedido.comprobanteRuta, 'd1/b1/pago-1.jpg');
     });
   });
 }

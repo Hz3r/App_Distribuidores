@@ -346,3 +346,126 @@ final class DeudaCreditoFamily extends $Family
   @override
   String toString() => r'deudaCreditoProvider';
 }
+
+/// Repositorio inyectable; las pruebas lo reemplazan con un doble.
+
+@ProviderFor(comprobantesRepositorio)
+final comprobantesRepositorioProvider = ComprobantesRepositorioProvider._();
+
+/// Repositorio inyectable; las pruebas lo reemplazan con un doble.
+
+final class ComprobantesRepositorioProvider
+    extends
+        $FunctionalProvider<
+          ComprobantesRepositorio,
+          ComprobantesRepositorio,
+          ComprobantesRepositorio
+        >
+    with $Provider<ComprobantesRepositorio> {
+  /// Repositorio inyectable; las pruebas lo reemplazan con un doble.
+  ComprobantesRepositorioProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'comprobantesRepositorioProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$comprobantesRepositorioHash();
+
+  @$internal
+  @override
+  $ProviderElement<ComprobantesRepositorio> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  ComprobantesRepositorio create(Ref ref) {
+    return comprobantesRepositorio(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ComprobantesRepositorio value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ComprobantesRepositorio>(value),
+    );
+  }
+}
+
+String _$comprobantesRepositorioHash() =>
+    r'8e9e2a9ba6f1e9eb89b1dd22c107112c69efb821';
+
+/// Adjunta el comprobante de pago al pedido en curso: abre la cámara o la
+/// galería, sube la imagen y deja su ruta en las opciones del pedido.
+/// [state] es `true` mientras se elige o se sube; otra llamada se ignora.
+/// Se reinicia al cambiar la membresía activa.
+
+@ProviderFor(SubidaComprobante)
+final subidaComprobanteProvider = SubidaComprobanteProvider._();
+
+/// Adjunta el comprobante de pago al pedido en curso: abre la cámara o la
+/// galería, sube la imagen y deja su ruta en las opciones del pedido.
+/// [state] es `true` mientras se elige o se sube; otra llamada se ignora.
+/// Se reinicia al cambiar la membresía activa.
+final class SubidaComprobanteProvider
+    extends $NotifierProvider<SubidaComprobante, bool> {
+  /// Adjunta el comprobante de pago al pedido en curso: abre la cámara o la
+  /// galería, sube la imagen y deja su ruta en las opciones del pedido.
+  /// [state] es `true` mientras se elige o se sube; otra llamada se ignora.
+  /// Se reinicia al cambiar la membresía activa.
+  SubidaComprobanteProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'subidaComprobanteProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$subidaComprobanteHash();
+
+  @$internal
+  @override
+  SubidaComprobante create() => SubidaComprobante();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$subidaComprobanteHash() => r'2a747913c3e0dc714b76caf48ef90ccfb46afd78';
+
+/// Adjunta el comprobante de pago al pedido en curso: abre la cámara o la
+/// galería, sube la imagen y deja su ruta en las opciones del pedido.
+/// [state] es `true` mientras se elige o se sube; otra llamada se ignora.
+/// Se reinicia al cambiar la membresía activa.
+
+abstract class _$SubidaComprobante extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}

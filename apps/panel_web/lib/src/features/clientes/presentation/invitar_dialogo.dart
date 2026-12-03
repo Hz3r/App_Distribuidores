@@ -6,8 +6,18 @@ import 'package:material_ui/material_ui.dart';
 import '../../../config/tema_panel.dart';
 import '../../../shared/formato.dart';
 import '../../../shared/widgets/estados.dart';
+import '../../../shared/widgets/selector_buscable.dart';
 import '../../sesion/presentation/control_acceso.dart';
 import 'clientes_providers.dart';
+
+/// Mensaje listo para enviar al cliente con su código.
+String mensajeDeInvitacion({
+  required String distribuidor,
+  required Invitacion invitacion,
+}) =>
+    'Hola. Ya puedes hacer tus pedidos a $distribuidor desde la app. '
+    'Crea tu cuenta y escribe este código: ${invitacion.codigo}. '
+    'Vence el ${fechaCorta(invitacion.venceEn)}.';
 
 /// Diálogo para generar el código con el que un cliente entra a la app.
 /// Primero pide para quién y por cuánto tiempo; al generarlo, muestra el
@@ -125,36 +135,27 @@ class _InvitarDialogoState extends ConsumerState<InvitarDialogo> {
                   child: Text(fijo.nombreNegocio),
                 )
               else
-                DropdownButtonFormField<String>(
-                  initialValue: _clienteId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Cliente'),
-                  items: [
+                SelectorBuscable<String>(
+                  etiqueta: 'Cliente',
+                  valor: _clienteId,
+                  opciones: [
                     for (final c in widget.clientes)
-                      DropdownMenuItem(
-                        value: c.id,
-                        child: Text(
-                          c.nombreNegocio,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
+                      OpcionSelector(valor: c.id, texto: c.nombreNegocio),
                   ],
-                  onChanged: _generando
+                  alCambiar: _generando
                       ? null
                       : (v) => setState(() => _clienteId = v),
                   validator: (v) => v == null ? 'Elige un cliente.' : null,
                 ),
               const SizedBox(height: 12),
-              DropdownButtonFormField<int>(
-                initialValue: _dias,
-                decoration: const InputDecoration(
-                  labelText: 'El código vence en',
-                ),
-                items: [
+              SelectorBuscable<int>(
+                etiqueta: 'El código vence en',
+                valor: _dias,
+                opciones: [
                   for (final dias in _vigencias)
-                    DropdownMenuItem(value: dias, child: Text('$dias días')),
+                    OpcionSelector(valor: dias, texto: '$dias días'),
                 ],
-                onChanged: _generando
+                alCambiar: _generando
                     ? null
                     : (v) => setState(() => _dias = v ?? _dias),
               ),
@@ -191,10 +192,10 @@ class _InvitarDialogoState extends ConsumerState<InvitarDialogo> {
         ref.watch(membresiaActivaProvider)?.distribuidor?.nombreVisible ??
         'tu distribuidor';
     final vence = fechaCorta(invitacion.venceEn);
-    final mensaje =
-        'Hola. Ya puedes hacer tus pedidos a $distribuidor desde la app. '
-        'Crea tu cuenta y escribe este código: ${invitacion.codigo}. '
-        'Vence el $vence.';
+    final mensaje = mensajeDeInvitacion(
+      distribuidor: distribuidor,
+      invitacion: invitacion,
+    );
 
     return AlertDialog(
       title: const Text('Código generado'),

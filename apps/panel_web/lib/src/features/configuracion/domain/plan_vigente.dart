@@ -1,5 +1,7 @@
 import 'package:core/core.dart';
 
+import '../../../shared/zona_horaria.dart';
+
 /// Suscripción del distribuidor con su plan.
 class PlanVigente {
   const PlanVigente({required this.suscripcion, required this.plan});
@@ -25,11 +27,11 @@ PlanVigente? elegirPlan(List<PlanVigente> todas) {
 }
 
 /// Días que quedan del periodo, contando hoy (el periodo incluye su último
-/// día). Negativo si ya terminó. Compara fechas, no horas.
+/// día). Negativo si ya terminó. Compara fechas de calendario del
+/// distribuidor, no horas.
 int diasRestantes(Suscripcion suscripcion, DateTime ahora) {
-  final hoy = DateTime.utc(ahora.year, ahora.month, ahora.day);
-  final fin = suscripcion.periodoFin;
-  final ultimo = DateTime.utc(fin.year, fin.month, fin.day);
+  final hoy = diaDistribuidor(ahora);
+  final ultimo = diaCalendario(suscripcion.periodoFin);
   return ultimo.difference(hoy).inDays + 1;
 }
 

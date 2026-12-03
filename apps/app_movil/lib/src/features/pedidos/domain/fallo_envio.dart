@@ -14,8 +14,18 @@ enum TipoFallo {
   /// No se pudo usar crédito (`P0004`).
   credito,
 
+  /// A crédito con un producto que solo se vende al contado (`P0004` cuyo
+  /// mensaje nombra el producto).
+  soloContado,
+
   /// La cuenta perdió el acceso (`42501`).
   sinAcceso,
+
+  /// Falta el comprobante de pago, no es válido o ya se usó (`P0007`).
+  comprobante,
+
+  /// La dirección de entrega elegida ya no existe (`P0008`).
+  direccion,
 
   /// La base lo rechazó por otro motivo: el pedido no se creó.
   rechazado,
@@ -48,11 +58,27 @@ const mensajeSinConexion =
           tipo: TipoFallo.distribuidorCerrado,
           mensaje: 'Tu distribuidor no está recibiendo pedidos por ahora.',
         );
+      case 'P0004' when error.message.endsWith(_sufijoSoloContado):
+        return (
+          tipo: TipoFallo.soloContado,
+          mensaje: '${error.message}. Elige Contado o quítalo del carrito.',
+        );
       case 'P0004':
         return (
           tipo: TipoFallo.credito,
           mensaje:
               'No se pudo usar crédito: revisa tu límite o tus pagos vencidos.',
+        );
+      case 'P0007':
+        return (
+          tipo: TipoFallo.comprobante,
+          mensaje:
+              'No pudimos usar tu comprobante de pago. Adjúntalo de nuevo.',
+        );
+      case 'P0008':
+        return (
+          tipo: TipoFallo.direccion,
+          mensaje: 'La dirección de entrega ya no existe. Elige otra.',
         );
       case '42501':
         return (
@@ -68,6 +94,10 @@ const mensajeSinConexion =
   }
   return (tipo: TipoFallo.ambiguo, mensaje: mensajeSinConexion);
 }
+
+/// Final del mensaje de `crear_pedido` cuando un producto del pedido a
+/// crédito tiene `acepta_credito = false` (contrato, migración 9).
+const _sufijoSoloContado = 'solo se vende al contado';
 
 /// Código SQLSTATE: 5 caracteres. Los de PostgREST (`PGRST…`) y los HTTP no
 /// lo son: no prueban que la base haya respondido.

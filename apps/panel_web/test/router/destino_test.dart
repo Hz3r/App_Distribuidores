@@ -186,6 +186,19 @@ void main() {
       }
     });
 
+    test('la ficha de un cliente es parte de Clientes, para los dos roles', () {
+      for (final m in [admin, vendedor]) {
+        expect(
+          destinoRedireccion(
+            acceso: accesoCon(m),
+            ubicacion: '${AppRutas.clientes}/c1',
+          ),
+          isNull,
+          reason: m.rol.name,
+        );
+      }
+    });
+
     test('elegir distribuidor solo se queda si hay más de uno', () {
       expect(
         destinoRedireccion(

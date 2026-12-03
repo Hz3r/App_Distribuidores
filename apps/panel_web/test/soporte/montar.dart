@@ -14,6 +14,7 @@ import 'package:panel_web/src/features/sesion/presentation/control_acceso.dart';
 import 'dobles.dart';
 import 'dobles_clientes.dart';
 import 'dobles_configuracion.dart';
+import 'dobles_en_vivo.dart';
 import 'dobles_pedidos.dart';
 import 'dobles_reportes.dart';
 
@@ -27,9 +28,11 @@ Future<void> montarSeccion(
   CatalogoDoble? catalogo,
   ClientesDoble? clientes,
   PedidosDoble? pedidos,
+  AvisosDoble? avisos,
   ExportadorDoble? exportador,
   ConfiguracionDoble? configuracion,
   SelectorImagenDoble? selector,
+  AjustadorDoble? ajustador,
   CuentaDoble? cuenta,
   AutenticacionDoble? autenticacion,
   Distribuidor? distribuidor,
@@ -64,6 +67,9 @@ Future<void> montarSeccion(
         selectorImagenProvider.overrideWithValue(
           selector ?? SelectorImagenDoble(),
         ),
+        ajustadorImagenProvider.overrideWithValue(
+          ajustador ?? AjustadorDoble(),
+        ),
         cuentaRepositorioProvider.overrideWithValue(cuenta ?? CuentaDoble()),
         catalogoRepositorioProvider.overrideWithValue(
           catalogo ?? CatalogoDoble(),
@@ -72,6 +78,7 @@ Future<void> montarSeccion(
           clientes ?? ClientesDoble(),
         ),
         pedidosRepositorioProvider.overrideWithValue(pedidos ?? PedidosDoble()),
+        avisosPedidosProvider.overrideWithValue(avisos ?? AvisosDoble()),
         exportadorProvider.overrideWithValue(exportador ?? ExportadorDoble()),
         relojProvider.overrideWithValue(() => ahoraDePrueba),
       ],

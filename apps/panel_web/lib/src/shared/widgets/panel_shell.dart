@@ -6,6 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../config/menu.dart';
 import '../../config/rutas.dart';
 import '../../config/tema_panel.dart';
+import '../../features/pedidos/domain/flujo_pedido.dart';
+import '../../features/pedidos/domain/pedidos_en_vivo.dart';
+import '../../features/pedidos/presentation/avisos_pedidos_nuevos.dart';
+import '../../features/pedidos/presentation/pedidos_providers.dart';
 import '../../features/sesion/domain/acceso.dart';
 import '../../features/sesion/presentation/cerrar_sesion.dart';
 import '../../features/sesion/presentation/control_acceso.dart';
@@ -27,6 +31,9 @@ class PanelShell extends ConsumerWidget {
   /// Desde este ancho el menú queda fijo; por debajo es un cajón.
   static const double anchoMenuFijo = 960;
 
+  /// Título de la pestaña del navegador (el mismo de `MaterialApp`).
+  static const String titulo = 'Panel del distribuidor';
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final acceso = ref.watch(controlAccesoProvider);
@@ -34,22 +41,44 @@ class PanelShell extends ConsumerWidget {
     final variosDistribuidores =
         acceso is ConAcceso && acceso.membresias.length > 1;
 
+    final porConfirmar = activa == null
+        ? 0
+        : ref.watch(
+            conteoPedidosProvider.select(
+              (c) => c.value?[GrupoPedidos.porConfirmar] ?? 0,
+            ),
+          );
+
     final menu = _MenuLateral(
       ubicacion: ubicacion,
       membresia: activa,
       puedeCambiarDistribuidor: variosDistribuidores,
       correo: ref.watch(autenticacionProvider).correoActual,
+      porConfirmar: porConfirmar,
     );
     final contenido = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (activa?.distribuidor case final distribuidor?)
           _AvisoEstado(estado: distribuidor.estado),
-        Expanded(child: child),
+        Expanded(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              DecoratedBox(
+                decoration: const BoxDecoration(gradient: fondoDePagina),
+                child: child,
+              ),
+              // Escucha los pedidos en vivo mientras el panel está abierto
+              // y avisa, encima de la sección, cada uno que llega.
+              const AvisosPedidosNuevos(),
+            ],
+          ),
+        ),
       ],
     );
 
-    return LayoutBuilder(
+    final pantalla = LayoutBuilder(
       builder: (context, limites) {
         if (limites.maxWidth >= anchoMenuFijo) {
           return Scaffold(
@@ -78,6 +107,12 @@ class PanelShell extends ConsumerWidget {
           body: contenido,
         );
       },
+    );
+    // Los pedidos por confirmar, también en la pestaña del navegador.
+    return Title(
+      title: tituloConPendientes(titulo, porConfirmar),
+      color: ColoresPanel.primario900,
+      child: pantalla,
     );
   }
 }
@@ -127,12 +162,16 @@ class _MenuLateral extends ConsumerWidget {
     required this.membresia,
     required this.puedeCambiarDistribuidor,
     required this.correo,
+    required this.porConfirmar,
   });
 
   final String ubicacion;
   final Membresia? membresia;
   final bool puedeCambiarDistribuidor;
   final String? correo;
+
+  /// Pedidos por confirmar, para la insignia de Pedidos.
+  final int porConfirmar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -188,6 +227,9 @@ class _MenuLateral extends ConsumerWidget {
                           seccion: seccion,
                           activo: seccion == actual,
                           alTocar: () => ir(seccion.ruta),
+                          insignia: seccion.ruta == AppRutas.pedidos
+                              ? porConfirmar
+                              : 0,
                         ),
                   ],
                 ),
@@ -312,11 +354,15 @@ class _ItemMenu extends StatelessWidget {
     required this.seccion,
     required this.activo,
     required this.alTocar,
+    this.insignia = 0,
   });
 
   final SeccionPanel seccion;
   final bool activo;
   final VoidCallback alTocar;
+
+  /// Cuántos pendientes tiene la sección (0 = sin insignia).
+  final int insignia;
 
   @override
   Widget build(BuildContext context) {
@@ -325,6 +371,10 @@ class _ItemMenu extends StatelessWidget {
       child: Semantics(
         selected: activo,
         button: true,
+        label: insignia > 0
+            ? '${seccion.etiqueta}, $insignia por confirmar'
+            : null,
+        excludeSemantics: insignia > 0,
         child: Material(
           color: activo ? ColoresPanel.primario700 : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
@@ -355,6 +405,27 @@ class _ItemMenu extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (insignia > 0)
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 22),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: ColoresPanel.acento500,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        insignia > 99 ? '99+' : '$insignia',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: ColoresPanel.primario900,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),

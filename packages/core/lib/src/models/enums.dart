@@ -98,6 +98,17 @@ enum EstadoPago {
   pagado,
 }
 
+/// Estado de un comprobante de pago que envía la bodega
+/// (`estado_comprobante` en la BD).
+enum EstadoComprobante {
+  @JsonValue('pendiente')
+  pendiente,
+  @JsonValue('aprobado')
+  aprobado,
+  @JsonValue('rechazado')
+  rechazado,
+}
+
 /// Estado de la suscripción del distribuidor (`estado_suscripcion` en la BD).
 enum EstadoSuscripcion {
   @JsonValue('prueba')

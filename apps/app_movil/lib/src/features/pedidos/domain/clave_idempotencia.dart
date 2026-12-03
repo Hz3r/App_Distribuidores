@@ -31,5 +31,7 @@ String huellaIntento(Carrito carrito, OpcionesPedido opciones) {
     opciones.condicion.name,
     opciones.metodo.name,
     opciones.nota,
+    opciones.direccion?.id,
+    opciones.comprobanteRuta,
   ]);
 }

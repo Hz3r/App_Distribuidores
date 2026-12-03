@@ -22,7 +22,8 @@ const avisoComprobanteEnviado =
 /// 1. El botón "Ya pagué" (mientras falte pagar algo y no haya un
 ///    comprobante en revisión).
 /// 2. "Pagos registrados": los pagos que el distribuidor ya anotó.
-/// 3. "Comprobantes enviados": lo que la bodega avisó, con su respuesta.
+/// 3. "Comprobantes enviados": lo que la bodega avisó y sigue en revisión o
+///    fue rechazado. Los aprobados no se listan: ya son un pago registrado.
 ///
 /// Si no hay nada que mostrar, no ocupa lugar. Trae su propio espacio de
 /// arriba. Un fallo al leer los pagos registrados no se muestra (esa parte
@@ -73,6 +74,12 @@ class SeccionPagosPedido extends ConsumerWidget {
     final falloComprobantes = comprobantes == null && lectura.hasError;
     // Sin saber qué comprobantes hay, no se ofrece avisar otro pago.
     final puede = comprobantes != null && puedeAvisarPago(pedido, comprobantes);
+    // Un comprobante aprobado ya es un pago registrado: se ve arriba, no dos
+    // veces. Quedan los que esperan respuesta y los rechazados.
+    final enviados = [
+      for (final c in comprobantes ?? const <ComprobantePago>[])
+        if (c.estado != EstadoComprobante.aprobado) c,
+    ];
 
     final bloques = <List<Widget>>[
       if (puede)
@@ -107,10 +114,10 @@ class SeccionPagosPedido extends ConsumerWidget {
             FilaPago(pago: pago, ahora: ahora, padding: EdgeInsets.zero),
           ],
         ],
-      if (comprobantes != null && comprobantes.isNotEmpty)
+      if (enviados.isNotEmpty)
         [
           const _Subtitulo('Comprobantes enviados'),
-          for (final (i, comprobante) in comprobantes.indexed) ...[
+          for (final (i, comprobante) in enviados.indexed) ...[
             if (i > 0) const Divider(height: 24, color: ColoresApp.borde),
             _FilaComprobante(comprobante: comprobante, ahora: ahora),
           ],

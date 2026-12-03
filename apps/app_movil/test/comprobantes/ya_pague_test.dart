@@ -228,7 +228,7 @@ void main() {
     });
 
     testWidgets('uno rechazado dice el motivo y deja enviar otro; uno '
-        'confirmado queda en la lista', (tester) async {
+        'confirmado no se lista (ya es un pago registrado)', (tester) async {
       await montar(
         tester,
         pedido: pedidoPorPagar(saldo: 5290),
@@ -250,14 +250,37 @@ void main() {
         ),
       );
       await verSeccion(tester);
-      await tester.ensureVisible(find.text('Pago confirmado'));
+      await tester.ensureVisible(find.text('Motivo: No llegó el pago'));
       await tester.pumpAndSettle();
 
       expect(find.widgetWithText(OutlinedButton, 'Ya pagué'), findsOneWidget);
       expect(find.text('Rechazado'), findsOneWidget);
       expect(find.text('Motivo: No llegó el pago'), findsOneWidget);
-      expect(find.text('S/ 100.00 · Transferencia'), findsOneWidget);
-      expect(find.text('Pago confirmado'), findsOneWidget);
+      expect(find.text('S/ 100.00 · Transferencia'), findsNothing);
+      expect(find.text('Pago confirmado'), findsNothing);
+    });
+
+    testWidgets('con solo comprobantes confirmados no hay lista de '
+        'comprobantes; el pago se ve en "Pagos registrados"', (tester) async {
+      await montar(
+        tester,
+        pedido: pedidoPorPagar(saldo: 0),
+        cuenta: CuentaRepositorioFijo(
+          pagosGuardados: [
+            (pago: pagoDePrueba('pg-1', monto: 15290), numeroPedido: 1043),
+          ],
+        ),
+        avisos: AvisosPagoRepositorioFijo(
+          enviados: [
+            comprobanteDePrueba('cp-1', estado: EstadoComprobante.aprobado),
+          ],
+        ),
+      );
+      await verSeccion(tester);
+
+      expect(find.text('Pagos registrados'), findsOneWidget);
+      expect(find.text('Comprobantes enviados'), findsNothing);
+      expect(find.text('Pago confirmado'), findsNothing);
     });
 
     testWidgets('si no se pueden leer los avisos, lo dice y deja reintentar', (
@@ -300,7 +323,9 @@ void main() {
       await verSeccion(tester);
 
       expect(avisos.lecturas, ['ped-1', 'ped-1']);
-      expect(find.text('Pago confirmado'), findsOneWidget);
+      // Ya confirmado, sale de la lista de comprobantes.
+      expect(find.text('En revisión'), findsNothing);
+      expect(find.text('Comprobantes enviados'), findsNothing);
     });
   });
 

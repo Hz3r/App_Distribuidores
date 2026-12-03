@@ -1008,12 +1008,13 @@ Estado de cada app:
   - **Dónde.** En el detalle del pedido, la tarjeta **"Pagos"** (`SeccionPagosPedido`, en
     `features/comprobantes`). Es una sola tarjeta para todo lo que tiene que ver con pagar el
     pedido, en este orden: el botón "Ya pagué", "Pagos registrados" (los pagos que el
-    distribuidor ya anotó, ver la sección de pagos y deuda) y "Comprobantes enviados". Cada
+    distribuidor ya anotó, ver la sección de pagos y deuda) y "Comprobantes enviados" (solo los
+    `pendiente` y `rechazado`: uno `aprobado` ya es un pago registrado y no se repite). Cada
     parte sale solo si tiene algo; sin ninguna, la tarjeta no aparece.
     Ofrece "Ya pagué" mientras el pedido tenga saldo, no esté `cancelado` y no tenga un
     comprobante `pendiente`; debajo lista los enviados (`comprobantes_pago` filtrando por
-    `pedido_id`, del más reciente al más antiguo) con su estado: "En revisión", "Pago confirmado"
-    o "Rechazado" con el `motivo_rechazo`. Un pedido pagado o cancelado y sin avisos no muestra la
+    `pedido_id`, del más reciente al más antiguo) con su estado: "En revisión" o "Rechazado" con el
+    `motivo_rechazo` (los confirmados salen de esta lista). Un pedido pagado o cancelado y sin avisos no muestra la
     tarjeta. Se vuelve a leer con el pedido (al entrar y al deslizar hacia abajo); no hay
     Realtime. El comprobante adjunto al pedir (carrito, migración 10) aparece aquí como un
     aviso "En revisión" por el total: mientras no lo respondan no se ofrece "Ya pagué".

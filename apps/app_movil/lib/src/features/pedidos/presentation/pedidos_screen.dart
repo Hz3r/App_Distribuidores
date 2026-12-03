@@ -11,6 +11,8 @@ import '../domain/filtro_pedidos.dart';
 import 'accion_repetir.dart';
 import 'lista_pedidos.dart';
 import 'widgets/tarjeta_pedido.dart';
+import '../../usuarios_negocio/presentation/usuarios_negocio_providers.dart';
+import '../domain/autor_pedido.dart';
 
 /// "Mis pedidos": la lista paginada de la bodega con filtros por estado,
 /// "Repetir" y "Ver detalle". Se refresca deslizando hacia abajo y al tocar
@@ -188,9 +190,11 @@ class _Contenido extends ConsumerWidget {
             );
           }
           final pedido = pagina.pedidos[i];
+          final autor = observarAutorDePedido(ref, pedido.creadoPor);
           return TarjetaPedido(
             pedido: pedido,
             ahora: ahora,
+            autor: autor == null ? null : autorEnLista(autor),
             alRepetir: () => repetirEnCarrito(context, ref, pedido),
             alVerDetalle: () => context.go(AppRutas.detallePedido(pedido.id)),
           );

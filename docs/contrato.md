@@ -1082,6 +1082,13 @@ Estado de cada app:
     la quita de ese pedido.
   - **"Usuarios del negocio"** (`/perfil/usuarios`): solo lectura, con `usuarios_de_mi_negocio`.
     Explica que a una persona nueva la invita el distribuidor.
+  - **Quién hizo cada pedido.** Con `pedidos.creado_por` y esa misma lista de personas, el
+    detalle del pedido dice "Pedido por ti", "Pedido por {nombre}" o "Pedido por tu
+    distribuidor" (quien no es de la bodega: admin o vendedor que lo registró a su nombre). En
+    "Mis pedidos" solo se avisa lo que hizo otro ("· Por {nombre}"). Si el pedido no guarda
+    autor o la lista no se pudo leer, no se muestra nada. Límite conocido: una persona que el
+    distribuidor movió a otra bodega ya no está en la lista, y sus pedidos anteriores se ven
+    como "del distribuidor".
   - **"Notificaciones"** (`/notificaciones`, por encima de la barra): los 50 avisos más
     recientes de `notificaciones`. Tocar uno lo marca como leído y abre su pedido; "Marcar
     leídas" las marca todas. La campana del inicio muestra cuántas hay sin leer y se actualiza

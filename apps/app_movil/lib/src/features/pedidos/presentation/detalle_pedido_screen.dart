@@ -18,6 +18,8 @@ import 'accion_repetir.dart';
 import 'pedidos_providers.dart';
 import 'widgets/etiqueta_estado.dart';
 import 'widgets/linea_tiempo_pedido.dart';
+import '../../usuarios_negocio/presentation/usuarios_negocio_providers.dart';
+import '../domain/autor_pedido.dart';
 
 /// Máximo de caracteres del motivo de una cancelación.
 const maxMotivoCancelacion = 200;
@@ -203,9 +205,15 @@ class _Detalle extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 8, bottom: 12),
-          child: Text(
-            fechaCorta(pedido.creadoEn, ahora: ahora),
-            style: textos.bodyLarge?.copyWith(color: ColoresApp.textoSuave),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                fechaCorta(pedido.creadoEn, ahora: ahora),
+                style: textos.bodyLarge?.copyWith(color: ColoresApp.textoSuave),
+              ),
+              _AutorDelPedido(creadoPor: pedido.creadoPor),
+            ],
           ),
         ),
         _Tarjeta(
@@ -282,6 +290,25 @@ class _Detalle extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// "Pedido por Ana Torres", "Pedido por ti" o "Pedido por tu distribuidor",
+/// bajo la fecha. No ocupa lugar mientras no se sabe quién fue.
+class _AutorDelPedido extends ConsumerWidget {
+  const _AutorDelPedido({required this.creadoPor});
+
+  final String? creadoPor;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final autor = observarAutorDePedido(ref, creadoPor);
+    if (autor == null) return const SizedBox.shrink();
+    return Text(
+      autorEnDetalle(autor),
+      style: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(color: ColoresApp.textoSuave),
     );
   }
 }

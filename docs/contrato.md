@@ -876,6 +876,8 @@ Se guarda en `distribuidores.config_tema` (jsonb):
   `ConfigTema` (`#1F3A5F` y `#F2A900`).
 - `logo_url` se muestra en el encabezado del inicio (`LogoDistribuidor`); sin logo, un icono de
   tienda sobre el primario.
+- Si el panel tiene una marca y la app otra (objeto `app`, ver arriba), los colores y el logo de
+  la app salen de `app`: `ColoresMarca.de` y el inicio leen `ConfigTema.marcaDeLaApp`.
 - **Cuándo llegan los cambios del panel:** al abrir la app, al cambiar de distribuidor y al
   deslizar hacia abajo en el inicio (relee las membresías sin vaciar el carrito). No hay
   Realtime sobre `distribuidores`.

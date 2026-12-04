@@ -164,17 +164,61 @@ supabase login                                          # lo ejecuta cada socio
 supabase link --project-ref srsrgkwkbhhpdhaeiqyt        # pide la contraseña de la BD
 ```
 
-## Firebase (pendiente)
+## Notificaciones push (Firebase)
 
-Las dependencias de FCM ya están en `apps/app_movil`, pero **no se inicializan todavía**.
-Para activarlas, cada socio debe:
+La app móvil manda los avisos de los pedidos también como notificación push. Sin configurar
+Firebase la app funciona igual: los avisos se ven dentro de la app (campana y "Notificaciones").
 
-1. Tener acceso al proyecto de Firebase del piloto.
-2. Instalar FlutterFire CLI: `dart pub global activate flutterfire_cli`
-3. En `apps/app_movil`, ejecutar `flutterfire configure` (es interactivo; elige el proyecto).
-4. Esto genera `lib/firebase_options.dart`, que está en `.gitignore`. No lo subas.
-5. Agregar `Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)` en `main.dart`.
-6. Configurar las claves APNs (iOS) y el archivo `google-services.json` (Android, ignorado por git).
+El código ya está; falta lo que no puede ir al repositorio. Una sola vez por entorno:
+
+**1. Proyecto de Firebase.** Crea el proyecto y registra las dos apps:
+
+- Android: paquete `com.example.app_distribuidores`.
+- iOS: bundle `com.example.appDistribuidores`.
+
+No hace falta `flutterfire configure`, ni `google-services.json`, ni `GoogleService-Info.plist`:
+Firebase se inicia desde Dart con los valores del entorno.
+
+**2. Valores en `env/dev.json`** (ignorado por git). Son los datos públicos de cada app, los
+mismos que traen esos dos archivos:
+
+```json
+{
+  "FIREBASE_PROJECT_ID": "...",
+  "FIREBASE_MESSAGING_SENDER_ID": "...",
+  "FIREBASE_ANDROID_API_KEY": "...",
+  "FIREBASE_ANDROID_APP_ID": "1:...:android:...",
+  "FIREBASE_IOS_API_KEY": "...",
+  "FIREBASE_IOS_APP_ID": "1:...:ios:...",
+  "FIREBASE_IOS_BUNDLE_ID": "com.example.appDistribuidores"
+}
+```
+
+Si faltan los de una plataforma, esa plataforma queda sin push y lo demás funciona.
+
+**3. Secretos de la Edge Function** `enviar-push` (Supabase CLI). La cuenta de servicio se
+descarga en Firebase → Configuración del proyecto → Cuentas de servicio. **Nunca al repo.**
+
+```bash
+supabase secrets set PUSH_SECRETO="<un texto largo al azar>"
+supabase secrets set FIREBASE_SERVICE_ACCOUNT="$(cat cuenta-de-servicio.json)"
+supabase functions deploy enviar-push
+```
+
+**4. Dirección y secreto en Vault**, para que la base sepa a quién llamar. Es lo único que se
+escribe en la base fuera de una migración, porque son secretos:
+
+```sql
+select vault.create_secret('https://<ref>.supabase.co/functions/v1/enviar-push', 'push_funcion_url');
+select vault.create_secret('<el mismo PUSH_SECRETO>', 'push_secreto');
+```
+
+Mientras no existan, el trigger de la migración 12 no hace nada.
+
+**5. Solo iOS:** sube la clave APNs a Firebase (Cloud Messaging) y activa en Xcode las
+capacidades *Push Notifications* y *Background Modes → Remote notifications* del target Runner.
+
+Cómo funciona, de punta a punta: `docs/contrato.md`, sección 7 ("Notificaciones push").
 
 ## Flujo de trabajo
 

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../shared/lectura_vigente.dart';
+import '../../pedidos/domain/autor_pedido.dart';
 import '../../sesion/presentation/sesion_activa.dart';
 import '../data/usuarios_negocio_repositorio_supabase.dart';
 import '../domain/usuarios_negocio_repositorio.dart';
@@ -63,5 +64,17 @@ observarUsuariosNegocio(WidgetRef ref) {
           (u) => u.distribuidorId == distribuidorId && u.clienteId == clienteId,
         )
         ?.usuarios,
+  );
+}
+
+/// Quién hizo un pedido creado por [creadoPor], para la persona con sesión
+/// (ver [autorDePedido]). `null` mientras no se sabe quiénes son las personas
+/// de la bodega, o si falló su lectura: el autor simplemente no se muestra.
+AutorPedido? observarAutorDePedido(WidgetRef ref, String? creadoPor) {
+  if (creadoPor == null) return null;
+  return autorDePedido(
+    creadoPor: creadoPor,
+    miPerfilId: ref.watch(membresiaActivaProvider.select((m) => m?.perfilId)),
+    usuarios: observarUsuariosNegocio(ref).usuarios,
   );
 }

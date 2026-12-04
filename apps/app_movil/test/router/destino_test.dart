@@ -52,6 +52,7 @@ final todasLasRutas = [
   AppRutas.pedidos,
   AppRutas.perfil,
   AppRutas.datosNegocio,
+  AppRutas.pagos,
   AppRutas.direcciones,
   AppRutas.usuariosNegocio,
   AppRutas.notificaciones,
@@ -216,6 +217,17 @@ void main() {
       );
       expect(destino(soloCon(cliente), AppRutas.datosNegocio), isNull);
     });
+
+    test(
+      'repartidor en pagos y deuda va a repartidor; cliente no redirige',
+      () {
+        expect(
+          destino(soloCon(repartidor), AppRutas.pagos),
+          AppRutas.repartidor,
+        );
+        expect(destino(soloCon(cliente), AppRutas.pagos), isNull);
+      },
+    );
 
     test('repartidor en catálogo va a repartidor', () {
       expect(

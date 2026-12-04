@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:developer' as developer;
+
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,13 +9,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../../config/rutas.dart';
 import '../../../shared/lectura_vigente.dart';
 import '../../../shared/tema_app.dart';
+import '../../../shared/widgets/logo_distribuidor.dart';
 import '../../../shared/widgets/texto_ajustable.dart';
 import '../../catalogo/domain/catalogo.dart';
 import '../../catalogo/domain/filtros_catalogo.dart';
 import '../../catalogo/presentation/catalogo_providers.dart';
 import '../../catalogo/presentation/widgets/tarjeta_producto.dart';
 import '../../notificaciones/presentation/campana_notificaciones.dart';
+import '../../pagos/presentation/abrir_pagos.dart';
+import '../../pagos/presentation/cuenta_providers.dart';
 import '../../pedidos/presentation/widgets/etiqueta_estado.dart';
+import '../../sesion/presentation/control_acceso.dart';
 import '../../sesion/presentation/sesion_activa.dart';
 import '../domain/resumen_compras.dart';
 import 'inicio_providers.dart';
@@ -59,12 +66,17 @@ class _InicioScreenState extends ConsumerState<InicioScreen> {
     _abrirCatalogo(busqueda: busqueda);
   }
 
-  /// Recarga para deslizar hacia abajo. No pasa por `ControlAcceso`, que
-  /// vaciaría el carrito y los filtros.
+  /// Recarga para deslizar hacia abajo. No pasa por la recarga completa de
+  /// `ControlAcceso`, que vaciaría el carrito y los filtros.
   Future<void> _recargar() async {
     ref
       ..invalidate(catalogoProvider)
       ..invalidate(resumenComprasProvider);
+    // La tarjeta de deuda se actualiza sola; si falla, no se muestra.
+    invalidarCuenta(ref.invalidate);
+    // La marca del distribuidor (colores, logo, nombre) viaja con la
+    // membresía: se vuelve a leer por si la cambió en su panel.
+    unawaited(_refrescarMarca());
     try {
       await Future.wait([
         ref.read(catalogoProvider.future),
@@ -75,6 +87,21 @@ class _InicioScreenState extends ConsumerState<InicioScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No pudimos actualizar el inicio.')),
+      );
+    }
+  }
+
+  /// Relee las membresías sin vaciar el carrito ni los filtros. Si falla,
+  /// se queda la marca que ya había.
+  Future<void> _refrescarMarca() async {
+    try {
+      await ref.read(controlAccesoProvider.notifier).refrescarMembresias();
+    } catch (e, st) {
+      developer.log(
+        'No se pudo refrescar la marca del distribuidor.',
+        name: 'inicio',
+        error: e,
+        stackTrace: st,
       );
     }
   }
@@ -97,6 +124,7 @@ class _InicioScreenState extends ConsumerState<InicioScreen> {
               _Margen(
                 child: _Encabezado(
                   distribuidor: membresia?.distribuidor?.nombreVisible ?? '',
+                  logoUrl: membresia?.distribuidor?.configTema.logoUrl,
                   saludo: negocio == null ? 'Hola' : 'Hola, $negocio',
                 ),
               ),
@@ -105,6 +133,7 @@ class _InicioScreenState extends ConsumerState<InicioScreen> {
                 child: _Buscador(controller: _busqueda, alBuscar: _buscar),
               ),
               const SizedBox(height: 16),
+              const _TarjetaDeuda(),
               ..._contenido(),
             ],
           ),
@@ -214,11 +243,19 @@ class _Margen extends StatelessWidget {
   );
 }
 
-/// Avatar de la tienda, distribuidor, saludo y la campana de notificaciones.
+/// Logo del distribuidor, su nombre, el saludo y la campana de
+/// notificaciones.
 class _Encabezado extends StatelessWidget {
-  const _Encabezado({required this.distribuidor, required this.saludo});
+  const _Encabezado({
+    required this.distribuidor,
+    required this.logoUrl,
+    required this.saludo,
+  });
 
   final String distribuidor;
+
+  /// Logo del distribuidor (`config_tema.logo_url`); `null` si no tiene.
+  final String? logoUrl;
   final String saludo;
 
   @override
@@ -226,11 +263,7 @@ class _Encabezado extends StatelessWidget {
     final textos = Theme.of(context).textTheme;
     return Row(
       children: [
-        const CircleAvatar(
-          radius: 24,
-          backgroundColor: ColoresApp.marino,
-          child: Icon(Icons.storefront, color: Colors.white),
-        ),
+        LogoDistribuidor(url: logoUrl),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -288,6 +321,73 @@ class _Buscador extends StatelessWidget {
         fillColor: Colors.white,
         border: borde,
         enabledBorder: borde,
+      ),
+    );
+  }
+}
+
+/// "Debes S/ X" (y, si hay, "S/ Y vencido" en rojo), que abre "Pagos y
+/// deuda". Solo con deuda: mientras carga, si falla o si la lectura es de
+/// otra bodega no pinta nada (el inicio no muestra errores por ella).
+class _TarjetaDeuda extends ConsumerWidget {
+  const _TarjetaDeuda();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final estado = observarEstadoCuenta(ref).cuenta
+        ?.estadoA(ref.watch(relojProvider)());
+    if (estado == null || estado.deudaCentimos <= 0) {
+      return const SizedBox.shrink();
+    }
+    final textos = Theme.of(context).textTheme;
+    return _Margen(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Material(
+          key: const ValueKey('tarjeta-deuda'),
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radioApp),
+            side: const BorderSide(color: ColoresApp.borde),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => abrirPagosYDeuda(context, ref),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Debes',
+                          style: textos.bodySmall?.copyWith(
+                            color: ColoresApp.textoSuave,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        _Cifra(estado.deudaCentimos.formatoSoles),
+                        if (estado.vencidoCentimos > 0) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            '${estado.vencidoCentimos.formatoSoles} vencido',
+                            style: textos.bodySmall?.copyWith(
+                              color: ColoresApp.error,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right, color: ColoresApp.textoSuave),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -525,8 +625,8 @@ class _FotoCategoria extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const icono = Center(
-      child: Icon(Icons.sell_outlined, color: ColoresApp.azul),
+    final icono = Center(
+      child: Icon(Icons.sell_outlined, color: context.marca.texto),
     );
     final url = this.url;
     if (url == null || url.isEmpty) return icono;

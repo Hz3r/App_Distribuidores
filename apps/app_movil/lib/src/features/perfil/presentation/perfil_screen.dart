@@ -9,6 +9,8 @@ import '../../../shared/widgets/avatar_persona.dart';
 import '../../../shared/widgets/hoja_origen_imagen.dart';
 import '../../../shared/widgets/texto_ajustable.dart';
 import '../../inicio/presentation/inicio_providers.dart';
+import '../../pagos/presentation/abrir_pagos.dart';
+import '../../pagos/presentation/cuenta_providers.dart';
 import '../../sesion/domain/acceso.dart';
 import '../../sesion/presentation/cerrar_sesion.dart';
 import '../../sesion/presentation/control_acceso.dart';
@@ -18,10 +20,10 @@ import '../domain/contacto.dart';
 import 'perfil_providers.dart';
 
 /// Perfil de la persona. Con rol cliente: su bodega, las cifras del año,
-/// "Datos del negocio", contactar al distribuidor, cambiar de distribuidor
-/// (si tiene más de uno) y cerrar sesión. Con rol repartidor, una versión
-/// reducida: su nombre, su distribuidor, cambiar de distribuidor y cerrar
-/// sesión.
+/// "Datos del negocio", "Pagos y deuda", contactar al distribuidor, cambiar
+/// de distribuidor (si tiene más de uno) y cerrar sesión. Con rol
+/// repartidor, una versión reducida: su nombre, su distribuidor, cambiar de
+/// distribuidor y cerrar sesión.
 class PerfilScreen extends ConsumerWidget {
   const PerfilScreen({super.key});
 
@@ -45,6 +47,12 @@ class PerfilScreen extends ConsumerWidget {
         ? null
         : () => _cambiarFoto(context, ref, rutaActual: avatarRuta);
     final distribuidor = membresia.distribuidor?.nombreVisible ?? '';
+    // La deuda solo se lee para la bodega: el repartidor no ve esta fila.
+    final deuda = esRepartidor
+        ? null
+        : observarEstadoCuenta(ref).cuenta
+              ?.estadoA(ref.watch(relojProvider)())
+              .deudaCentimos;
 
     return Scaffold(
       backgroundColor: ColoresApp.fondoPantalla,
@@ -94,6 +102,14 @@ class PerfilScreen extends ConsumerWidget {
                     icono: Icons.storefront_outlined,
                     titulo: 'Datos del negocio',
                     alTocar: () => context.go(AppRutas.datosNegocio),
+                  ),
+                  _Fila(
+                    icono: Icons.account_balance_wallet_outlined,
+                    titulo: 'Pagos y deuda',
+                    detalle: deuda != null && deuda > 0
+                        ? deuda.formatoSoles
+                        : null,
+                    alTocar: () => abrirPagosYDeuda(context, ref),
                   ),
                   _Fila(
                     icono: Icons.location_on_outlined,
@@ -340,7 +356,7 @@ class _FotoEditable extends StatelessWidget {
               width: 24,
               height: 24,
               decoration: BoxDecoration(
-                color: ColoresApp.azul,
+                color: context.marca.texto,
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white, width: 2),
               ),
@@ -463,18 +479,21 @@ class _Lista extends StatelessWidget {
   }
 }
 
-/// Una fila de la lista. Con [destructiva], se ve en rojo.
+/// Una fila de la lista. Con [destructiva], se ve en rojo; con [detalle], lo
+/// muestra a la derecha.
 class _Fila extends StatelessWidget {
   const _Fila({
     required this.icono,
     required this.titulo,
     required this.alTocar,
+    this.detalle,
     this.destructiva = false,
   });
 
   final IconData icono;
   final String titulo;
   final VoidCallback alTocar;
+  final String? detalle;
   final bool destructiva;
 
   @override
@@ -487,7 +506,23 @@ class _Fila extends StatelessWidget {
         titulo,
         style: TextStyle(fontWeight: FontWeight.w600, color: color),
       ),
-      trailing: destructiva ? null : const Icon(Icons.chevron_right),
+      trailing: destructiva
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (detalle != null)
+                  Text(
+                    detalle!,
+                    key: const ValueKey('monto-deuda'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: ColoresApp.texto,
+                    ),
+                  ),
+                const Icon(Icons.chevron_right),
+              ],
+            ),
     );
   }
 }

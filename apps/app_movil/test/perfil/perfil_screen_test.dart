@@ -8,8 +8,10 @@ import 'package:core/core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import '../catalogo/montar_cliente.dart';
+import '../pagos/fabricas_pagos.dart';
 import '../registro/dobles.dart';
 import '../sesion/acceso_fijo.dart';
 import '../soporte/dobles_cliente.dart';
@@ -35,7 +37,7 @@ void main() {
         ConAcceso(membresias: todas ?? [activa], activa: activa),
       );
 
-  Future<({dynamic router, dynamic container})> montar(
+  Future<({GoRouter router, ProviderContainer container})> montar(
     WidgetTester tester,
     ControlAccesoFijo control,
   ) => montarCliente(
@@ -189,6 +191,77 @@ void main() {
         findsOneWidget,
       );
       await dejarPasarAviso(tester);
+    });
+
+    group('"Pagos y deuda"', () {
+      late CuentaRepositorioFijo cuenta;
+
+      setUp(() => cuenta = CuentaRepositorioFijo());
+
+      Future<({GoRouter router, ProviderContainer container})> montarConCuenta(
+        WidgetTester tester,
+        ControlAccesoFijo control,
+      ) => montarCliente(
+        tester,
+        repositorio: CatalogoRepositorioVacio(),
+        perfil: perfil,
+        cuenta: cuenta,
+        control: control,
+        ubicacion: AppRutas.perfil,
+      );
+
+      testWidgets('con deuda muestra el monto y abre la pantalla', (
+        tester,
+      ) async {
+        cuenta.pedidos = [pedidoConSaldo('a', numero: 5, total: 32000)];
+        final montado = await montarConCuenta(
+          tester,
+          accesoCon(bodegaConDatos()),
+        );
+
+        expect(find.text('Pagos y deuda'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.widgetWithText(ListTile, 'Pagos y deuda'),
+            matching: find.text('S/ 320.00'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          tester.getTopLeft(find.text('Pagos y deuda')).dy,
+          lessThan(tester.getTopLeft(find.text('Direcciones de entrega')).dy),
+        );
+
+        await tocar(tester, find.text('Pagos y deuda'));
+
+        expect(montado.router.state.matchedLocation, AppRutas.pagos);
+        expect(AppRutas.pagos, '/perfil/pagos');
+      });
+
+      testWidgets('sin deuda no muestra monto', (tester) async {
+        await montarConCuenta(tester, accesoCon(bodegaConDatos()));
+
+        expect(find.text('Pagos y deuda'), findsOneWidget);
+        expect(find.byKey(const ValueKey('monto-deuda')), findsNothing);
+      });
+
+      testWidgets('mientras carga o si falla, no muestra monto', (
+        tester,
+      ) async {
+        cuenta.errorPedidos = Exception('sin red');
+        await montarConCuenta(tester, accesoCon(bodegaConDatos()));
+
+        expect(find.text('Pagos y deuda'), findsOneWidget);
+        expect(find.byKey(const ValueKey('monto-deuda')), findsNothing);
+        expect(find.text('Reintentar'), findsNothing);
+      });
+
+      testWidgets('el repartidor no la ve ni lee la deuda', (tester) async {
+        await montarConCuenta(tester, accesoCon(repartidorDePrueba()));
+
+        expect(find.text('Pagos y deuda'), findsNothing);
+        expect(cuenta.llamadasPedidos, isEmpty);
+      });
     });
 
     testWidgets('"Datos del negocio" y el lápiz abren la edición', (

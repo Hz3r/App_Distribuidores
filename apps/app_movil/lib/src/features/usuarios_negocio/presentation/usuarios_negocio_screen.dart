@@ -58,13 +58,13 @@ class UsuariosNegocioScreen extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: ColoresApp.azulSuave,
+              color: context.marca.suave,
               borderRadius: BorderRadius.circular(radioApp),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.info_outline, color: ColoresApp.azul),
+                Icon(Icons.info_outline, color: context.marca.texto),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(

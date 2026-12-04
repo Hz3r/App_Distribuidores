@@ -9,6 +9,7 @@ import '../features/catalogo/presentation/catalogo_screen.dart';
 import '../features/catalogo/presentation/detalle_producto_screen.dart';
 import '../features/direcciones/presentation/direcciones_screen.dart';
 import '../features/notificaciones/presentation/notificaciones_screen.dart';
+import '../features/pagos/presentation/pagos_screen.dart';
 import '../features/perfil/presentation/datos_negocio_screen.dart';
 import '../features/perfil/presentation/perfil_screen.dart';
 import '../features/registro/domain/argumentos_registro.dart';
@@ -203,6 +204,10 @@ GoRouter appRouter(Ref ref) {
                   GoRoute(
                     path: 'usuarios',
                     builder: (_, _) => const UsuariosNegocioScreen(),
+                  ),
+                  GoRoute(
+                    path: 'pagos',
+                    builder: (_, _) => const PagosScreen(),
                   ),
                 ],
               ),

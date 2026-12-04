@@ -10,6 +10,8 @@ import '../../../shared/widgets/hoja_origen_imagen.dart';
 import '../../catalogo/presentation/catalogo_providers.dart';
 import '../../catalogo/presentation/widgets/mensaje_estado.dart';
 import '../../direcciones/presentation/hoja_elegir_direccion.dart';
+import '../../inicio/presentation/inicio_providers.dart';
+import '../../pagos/presentation/cuenta_providers.dart';
 import '../../pedidos/presentation/envio_pedido.dart';
 import '../../sesion/presentation/sesion_activa.dart';
 import '../domain/lineas_carrito.dart';
@@ -123,6 +125,7 @@ class _Vista {
     required this.creditoDisponible,
     required this.consultandoCredito,
     required this.falloCredito,
+    required this.creditoBloqueado,
   });
 
   /// El carrito cruzado con el catálogo vigente.
@@ -136,6 +139,9 @@ class _Vista {
   final bool consultandoCredito;
   final bool falloCredito;
 
+  /// La bodega tiene deuda vencida: la base rechaza pedidos a crédito.
+  final bool creditoBloqueado;
+
   bool get creditoInsuficiente =>
       creditoDisponible != null && resumen.totalCentimos > creditoDisponible!;
 
@@ -144,6 +150,7 @@ class _Vista {
     opciones: opciones,
     bodega: bodega,
     creditoDisponible: creditoDisponible,
+    creditoBloqueado: creditoBloqueado,
   );
 }
 
@@ -171,6 +178,14 @@ _Vista? _armarVista(WidgetRef ref) {
     deuda = ref.watch(deudaCreditoProvider(distribuidorId, clienteId));
   }
   final valorDeuda = deuda?.value;
+  // Con deuda vencida la base rechaza todo pedido a crédito. Mientras el
+  // estado de cuenta no llega (o falla) no se bloquea: la base decide.
+  final creditoBloqueado =
+      creditoHabilitado &&
+      (observarEstadoCuenta(ref).cuenta
+              ?.estadoA(ref.watch(relojProvider)())
+              .creditoBloqueado ??
+          false);
   return _Vista(
     resumen: resumen,
     opciones: opciones,
@@ -181,6 +196,7 @@ _Vista? _armarVista(WidgetRef ref) {
         : creditoDisponible(bodega: bodega, deudaCentimos: valorDeuda),
     consultandoCredito: deuda != null && deuda.isLoading,
     falloCredito: deuda != null && valorDeuda == null && deuda.hasError,
+    creditoBloqueado: creditoBloqueado,
   );
 }
 
@@ -267,6 +283,7 @@ class _Detalle extends ConsumerWidget {
           consultandoCredito: vista.consultandoCredito,
           falloCredito: vista.falloCredito,
           creditoInsuficiente: vista.creditoInsuficiente,
+          creditoBloqueado: vista.creditoBloqueado,
           alReintentarCredito: () {
             if (distribuidorId != null && clienteId != null) {
               ref.invalidate(deudaCreditoProvider(distribuidorId, clienteId));

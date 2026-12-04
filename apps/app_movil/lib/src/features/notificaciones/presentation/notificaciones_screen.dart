@@ -121,10 +121,12 @@ class _TarjetaNotificacion extends StatelessWidget {
     final suave = textos.bodyMedium?.copyWith(color: ColoresApp.textoSuave);
     final nueva = !notificacion.leida;
     return Material(
-      color: nueva ? ColoresApp.azulSuave : Colors.white,
+      color: nueva ? context.marca.suave : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radioApp),
-        side: BorderSide(color: nueva ? ColoresApp.azul : ColoresApp.borde),
+        side: BorderSide(
+          color: nueva ? context.marca.primario : ColoresApp.borde,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -138,7 +140,7 @@ class _TarjetaNotificacion extends StatelessWidget {
                 nueva
                     ? Icons.notifications_active_outlined
                     : Icons.notifications_none,
-                color: nueva ? ColoresApp.azul : ColoresApp.textoSuave,
+                color: nueva ? context.marca.texto : ColoresApp.textoSuave,
               ),
               const SizedBox(width: 12),
               Expanded(

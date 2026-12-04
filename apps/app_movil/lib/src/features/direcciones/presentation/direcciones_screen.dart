@@ -261,7 +261,7 @@ class _TarjetaDireccion extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icono, color: ColoresApp.azul),
+          Icon(icono, color: context.marca.texto),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

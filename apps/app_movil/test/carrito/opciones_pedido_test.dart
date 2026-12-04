@@ -136,12 +136,14 @@ void main() {
       OpcionesPedido opciones = const OpcionesPedido(),
       ClienteNegocio? bodegaDada,
       int? credito,
+      bool bloqueado = false,
       bool sinBodega = false,
     }) => motivoBloqueo(
       resumen: resumen ?? resumenDe(),
       opciones: opciones,
       bodega: sinBodega ? null : (bodegaDada ?? bodega()),
       creditoDisponible: credito,
+      creditoBloqueado: bloqueado,
     );
 
     test('carrito vacío', () {
@@ -266,6 +268,58 @@ void main() {
       );
     });
 
+    test('crédito bloqueado por deuda vencida', () {
+      const texto =
+          'Tienes deuda vencida. Paga para volver a comprar a '
+          'crédito.';
+      const aCredito = OpcionesPedido(condicion: CondicionPago.credito);
+      expect(motivo(opciones: aCredito, bloqueado: true, credito: 0), texto);
+      // Va antes del total contra el disponible y de no conocerlo.
+      expect(
+        motivo(
+          resumen: resumenDe(cantidad: 2),
+          opciones: aCredito,
+          bloqueado: true,
+          credito: 99999,
+        ),
+        texto,
+      );
+      expect(motivo(opciones: aCredito, bloqueado: true, credito: null), texto);
+    });
+
+    test('el bloqueo por deuda vencida va después de vacío, problemas y '
+        'dirección', () {
+      const aCredito = OpcionesPedido(condicion: CondicionPago.credito);
+      expect(
+        motivo(
+          resumen: resumenDe(cantidad: 0),
+          opciones: aCredito,
+          bloqueado: true,
+        ),
+        'Tu carrito está vacío.',
+      );
+      expect(
+        motivo(
+          resumen: resumenDe(conProblema: true),
+          opciones: aCredito,
+          bloqueado: true,
+        ),
+        'Corrige los productos marcados para continuar.',
+      );
+      expect(
+        motivo(
+          bodegaDada: bodega(direccion: null),
+          opciones: aCredito,
+          bloqueado: true,
+        ),
+        'Agrega la dirección de tu negocio para pedir con reparto.',
+      );
+    });
+
+    test('el bloqueo por deuda vencida no afecta al contado', () {
+      expect(motivo(bloqueado: true, credito: 0), isNull);
+    });
+
     test('contado ignora el crédito', () {
       expect(motivo(credito: 0), isNull);
       expect(motivo(credito: null), isNull);
@@ -355,6 +409,7 @@ void main() {
           opciones: yape,
           bodega: bodega(),
           creditoDisponible: null,
+          creditoBloqueado: false,
         ),
         'Adjunta el comprobante de tu pago para enviar el pedido.',
       );
@@ -364,6 +419,7 @@ void main() {
           opciones: yape.copyWith(comprobanteRuta: 'd1/cn-d1/pago.jpg'),
           bodega: bodega(),
           creditoDisponible: null,
+          creditoBloqueado: false,
         ),
         isNull,
       );
@@ -376,6 +432,7 @@ void main() {
           opciones: yape.copyWith(condicion: CondicionPago.credito),
           bodega: bodega(credito: true, limite: 100000),
           creditoDisponible: 100000,
+          creditoBloqueado: false,
         ),
         isNull,
       );
@@ -430,6 +487,7 @@ void main() {
           opciones: OpcionesPedido(direccion: almacen),
           bodega: bodega(direccion: null),
           creditoDisponible: null,
+          creditoBloqueado: false,
         ),
         isNull,
       );

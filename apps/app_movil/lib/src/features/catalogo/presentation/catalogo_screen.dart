@@ -237,13 +237,13 @@ class _FilaCategorias extends StatelessWidget {
             showCheckmark: false,
             onSelected: (_) => alElegir(id),
             backgroundColor: Colors.white,
-            selectedColor: ColoresApp.azul,
+            selectedColor: context.marca.primario,
             labelStyle: TextStyle(
-              color: elegido ? Colors.white : ColoresApp.texto,
+              color: elegido ? context.marca.sobrePrimario : ColoresApp.texto,
               fontWeight: FontWeight.w600,
             ),
             side: BorderSide(
-              color: elegido ? ColoresApp.azul : ColoresApp.borde,
+              color: elegido ? context.marca.primario : ColoresApp.borde,
             ),
             shape: const StadiumBorder(),
           );
@@ -354,11 +354,13 @@ class _BotonMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = activo ? ColoresApp.azul : ColoresApp.texto;
+    final color = activo ? context.marca.texto : ColoresApp.texto;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        border: Border.all(color: activo ? ColoresApp.azul : ColoresApp.borde),
+        border: Border.all(
+          color: activo ? context.marca.primario : ColoresApp.borde,
+        ),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(

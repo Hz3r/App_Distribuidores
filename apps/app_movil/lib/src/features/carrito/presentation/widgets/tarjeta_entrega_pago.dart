@@ -22,6 +22,7 @@ class TarjetaEntregaPago extends StatefulWidget {
     required this.consultandoCredito,
     required this.falloCredito,
     required this.creditoInsuficiente,
+    required this.creditoBloqueado,
     required this.alReintentarCredito,
     required this.pideComprobante,
     required this.subiendoComprobante,
@@ -66,6 +67,9 @@ class TarjetaEntregaPago extends StatefulWidget {
 
   /// El total del carrito supera [creditoDisponible].
   final bool creditoInsuficiente;
+
+  /// Tiene deuda vencida: la base no deja pedir a crédito.
+  final bool creditoBloqueado;
   final VoidCallback alReintentarCredito;
 
   @override
@@ -189,6 +193,7 @@ class _TarjetaEntregaPagoState extends State<TarjetaEntregaPago> {
             const SizedBox(height: 2),
             _LineaCredito(
               disponible: widget.creditoDisponible,
+              bloqueado: widget.creditoBloqueado,
               consultando: widget.consultandoCredito,
               fallo: widget.falloCredito,
               insuficiente:
@@ -333,7 +338,7 @@ class _SeccionComprobante extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: adjunto ? ColoresApp.fondoExito : ColoresApp.azulSuave,
+        color: adjunto ? ColoresApp.fondoExito : context.marca.suave,
         borderRadius: BorderRadius.circular(radioApp),
       ),
       child: Column(
@@ -359,18 +364,20 @@ class _SeccionComprobante extends StatelessWidget {
   }
 }
 
-/// "Disponible S/ 320.00", "Consultando crédito…" o el error con
-/// "Reintentar".
+/// "Bloqueado por deuda vencida", "Disponible S/ 320.00", "Consultando
+/// crédito…" o el error con "Reintentar".
 class _LineaCredito extends StatelessWidget {
   const _LineaCredito({
     required this.disponible,
     required this.consultando,
     required this.fallo,
     required this.insuficiente,
+    required this.bloqueado,
     required this.alReintentar,
   });
 
   final int? disponible;
+  final bool bloqueado;
   final bool consultando;
   final bool fallo;
   final bool insuficiente;
@@ -380,6 +387,15 @@ class _LineaCredito extends StatelessWidget {
   Widget build(BuildContext context) {
     final estilo = Theme.of(context).textTheme.bodyMedium;
     final disponible = this.disponible;
+    if (bloqueado) {
+      return Text(
+        'Bloqueado por deuda vencida',
+        style: estilo?.copyWith(
+          color: ColoresApp.error,
+          fontWeight: FontWeight.w600,
+        ),
+      );
+    }
     if (disponible != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -456,13 +472,17 @@ class _Opciones<T> extends StatelessWidget {
                 ? null
                 : (_) => alElegir!(valor),
             backgroundColor: Colors.white,
-            selectedColor: ColoresApp.azul,
+            selectedColor: context.marca.primario,
             labelStyle: TextStyle(
-              color: valor == elegido ? Colors.white : ColoresApp.texto,
+              color: valor == elegido
+                  ? context.marca.sobrePrimario
+                  : ColoresApp.texto,
               fontWeight: FontWeight.w600,
             ),
             side: BorderSide(
-              color: valor == elegido ? ColoresApp.azul : ColoresApp.borde,
+              color: valor == elegido
+                  ? context.marca.primario
+                  : ColoresApp.borde,
             ),
             shape: const StadiumBorder(),
           ),

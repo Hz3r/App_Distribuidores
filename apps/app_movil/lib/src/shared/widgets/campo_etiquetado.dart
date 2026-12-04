@@ -96,7 +96,7 @@ class CampoEtiquetado extends StatelessWidget {
               border: borde,
               enabledBorder: borde,
               focusedBorder: borde.copyWith(
-                borderSide: const BorderSide(color: ColoresApp.azul, width: 2),
+                borderSide: BorderSide(color: context.marca.primario, width: 2),
               ),
               errorBorder: borde.copyWith(
                 borderSide: const BorderSide(color: ColoresApp.error),

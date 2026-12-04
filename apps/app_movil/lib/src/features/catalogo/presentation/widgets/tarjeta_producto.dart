@@ -167,7 +167,7 @@ class IndicadorDisponibilidad extends StatelessWidget {
     final color = agotado
         ? ColoresApp.error
         : enCarrito
-        ? ColoresApp.azul
+        ? context.marca.texto
         : ColoresApp.exito;
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -230,10 +230,10 @@ class _BotonMas extends StatelessWidget {
       tooltip: tooltip,
       onPressed: onPressed,
       style: IconButton.styleFrom(
-        backgroundColor: ColoresApp.azul,
-        foregroundColor: Colors.white,
-        disabledBackgroundColor: ColoresApp.azulSuave,
-        disabledForegroundColor: ColoresApp.azul.withValues(alpha: 0.45),
+        backgroundColor: context.marca.primario,
+        foregroundColor: context.marca.sobrePrimario,
+        disabledBackgroundColor: context.marca.suave,
+        disabledForegroundColor: context.marca.texto.withValues(alpha: 0.45),
         fixedSize: const Size.square(40),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),

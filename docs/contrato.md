@@ -835,7 +835,7 @@ Se guarda en `distribuidores.config_tema` (jsonb):
   encima para que se lea; un color que no es `#RRGGBB` se reemplaza por el del diseño. Los colores
   de estado (éxito, aviso, peligro, información) y los grises no cambian con la marca. Antes de
   entrar a un distribuidor (ingreso, elección de negocio) el panel usa los colores del diseño.
-  `app_movil` todavía no los aplica (ver Pendientes).
+  `app_movil` también los aplica, como se describe abajo.
 
 **Cómo lo usa la app móvil** (`apps/app_movil/lib/src/shared/tema_app.dart`):
 
@@ -1337,7 +1337,6 @@ Termina con `TODO OK`. En CI corre en el job `sql` de `.github/workflows/ci.yml`
 
 ## 9. Pendientes
 
-- [ ] `app_movil` no aplica todavía los colores ni el logo de `config_tema`: usa colores fijos.
 - [x] Validación en el navegador, con la marca real de DEV, de los colores de la marca en el
       panel: hecha el 2026-12-04 con Licores del Norte (naranja con morado y luego verde con
       dorado) en Dashboard, Pedidos y Configuración.

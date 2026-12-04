@@ -755,8 +755,10 @@ class _SelectorColor extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        SizedBox(
-          width: 260,
+        // Cabe la etiqueta más larga ("…secundario de la app") sin pasar
+        // del ancho de un celular.
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
           child: TextFormField(
             controller: controller,
             enabled: !deshabilitado,

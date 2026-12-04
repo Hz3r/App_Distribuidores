@@ -527,7 +527,7 @@ class _Cobro extends StatelessWidget {
       etiqueta: 'Por cobrar',
       valor: deuda.porCobrarCentimos.formatoSoles,
       icono: Icons.payments_outlined,
-      tono: deuda.tieneVencido ? TonoEtiqueta.peligro : TonoEtiqueta.info,
+      tono: deuda.tieneVencido ? TonoEtiqueta.peligro : null,
       compacta: compacta,
       detalle: deuda.tieneVencido
           ? Text(

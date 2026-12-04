@@ -11,7 +11,7 @@ class TarjetaIndicador extends StatelessWidget {
     required this.valor,
     required this.icono,
     required this.detalle,
-    this.tono = TonoEtiqueta.info,
+    this.tono,
     this.alTocar,
     this.compacta = false,
     super.key,
@@ -21,7 +21,10 @@ class TarjetaIndicador extends StatelessWidget {
   final String valor;
   final IconData icono;
   final Widget detalle;
-  final TonoEtiqueta tono;
+
+  /// Color del ícono cuando el número es un estado (aviso, peligro…). Sin
+  /// él, los colores de la marca.
+  final TonoEtiqueta? tono;
   final VoidCallback? alTocar;
 
   /// Con menos margen y letra, para ir de a dos por fila en celular.
@@ -43,6 +46,9 @@ class TarjetaIndicador extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
+    final fondoIcono = tono?.fondo ?? paleta.primario100;
+    final colorIcono = tono?.texto ?? paleta.primario700;
     return Material(
       color: ColoresPanel.blanco,
       elevation: elevacionTarjeta,
@@ -63,14 +69,14 @@ class TarjetaIndicador extends StatelessWidget {
                 children: [
                   Container(
                     decoration: BoxDecoration(
-                      color: tono.fondo,
+                      color: fondoIcono,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     padding: EdgeInsets.all(compacta ? 6 : 8),
                     child: Icon(
                       icono,
                       size: compacta ? 18 : 20,
-                      color: tono.texto,
+                      color: colorIcono,
                     ),
                   ),
                   const SizedBox(width: 10),

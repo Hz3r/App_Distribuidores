@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app_movil/src/config/rutas.dart';
 import 'package:app_movil/src/features/carrito/presentation/carrito_providers.dart';
 import 'package:app_movil/src/features/catalogo/domain/catalogo.dart';
@@ -7,6 +9,8 @@ import 'package:app_movil/src/features/catalogo/presentation/catalogo_screen.dar
 import 'package:app_movil/src/features/catalogo/presentation/detalle_producto_screen.dart';
 import 'package:app_movil/src/features/catalogo/presentation/widgets/tarjeta_producto.dart';
 import 'package:app_movil/src/features/inicio/presentation/inicio_screen.dart';
+import 'package:app_movil/src/features/pedidos/presentation/pedidos_providers.dart';
+import 'package:app_movil/src/features/sesion/domain/acceso.dart';
 import 'package:app_movil/src/features/sesion/presentation/control_acceso.dart';
 import 'package:app_movil/src/shared/tema_app.dart';
 import 'package:core/core.dart';
@@ -17,7 +21,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../catalogo/fabricas.dart';
 import '../catalogo/montar_cliente.dart';
+import '../pagos/fabricas_pagos.dart';
 import '../registro/dobles.dart';
+import '../sesion/acceso_fijo.dart';
 import '../soporte/dobles_cliente.dart';
 import 'fabricas_pedidos.dart';
 
@@ -94,10 +100,12 @@ void main() {
   Future<({GoRouter router, ProviderContainer container})> montar(
     WidgetTester tester, {
     double ancho = 390,
+    CuentaRepositorioFijo? cuenta,
   }) => montarCliente(
     tester,
     repositorio: catalogo,
     pedidos: pedidos,
+    cuenta: cuenta,
     ubicacion: AppRutas.inicio,
     ancho: ancho,
   );
@@ -584,5 +592,178 @@ void main() {
     final control =
         container.read(controlAccesoProvider.notifier) as ControlAccesoFalso;
     expect(control.recargas, 0);
+  });
+
+  group('tarjeta de deuda', () {
+    const clave = ValueKey('tarjeta-deuda');
+
+    /// Debe S/ 320.00: el #1042 (vencido hace 3 días) y el #1044.
+    List<Pedido> conDeuda() => [
+      pedidoConSaldo(
+        'ped-1042',
+        numero: 1042,
+        condicion: CondicionPago.credito,
+        total: 20000,
+        saldo: 12000,
+        venceEn: DateTime(2026, 11, 23),
+      ),
+      pedidoConSaldo('ped-1044', numero: 1044, total: 20000),
+    ];
+
+    testWidgets('con deuda muestra lo que debe y lo vencido en rojo', (
+      tester,
+    ) async {
+      await montar(tester, cuenta: CuentaRepositorioFijo(pedidos: conDeuda()));
+
+      expect(find.byKey(clave), findsOneWidget);
+      expect(find.text('Debes'), findsOneWidget);
+      expect(find.text('S/ 320.00'), findsOneWidget);
+      final vencido = find.text('S/ 120.00 vencido');
+      expect(vencido, findsOneWidget);
+      expect(tester.widget<Text>(vencido).style?.color, ColoresApp.error);
+    });
+
+    testWidgets('sin lo vencido no dice "vencido"', (tester) async {
+      await montar(
+        tester,
+        cuenta: CuentaRepositorioFijo(
+          pedidos: [pedidoConSaldo('a', numero: 7, total: 5000)],
+        ),
+      );
+
+      expect(find.text('S/ 50.00'), findsOneWidget);
+      expect(find.textContaining('vencido'), findsNothing);
+    });
+
+    testWidgets('con deuda 0 no se muestra', (tester) async {
+      // Un pedido por pagar al recibir no es deuda todavía.
+      await montar(
+        tester,
+        cuenta: CuentaRepositorioFijo(
+          pedidos: [
+            pedidoConSaldo(
+              'a',
+              numero: 7,
+              estado: EstadoPedido.recibido,
+              total: 5000,
+            ),
+          ],
+        ),
+      );
+
+      expect(find.byKey(clave), findsNothing);
+      expect(find.text('Debes'), findsNothing);
+    });
+
+    testWidgets('mientras carga no se muestra', (tester) async {
+      final cuenta = CuentaRepositorioFijo(pedidos: conDeuda())
+        ..respuestaPedidos = Completer<void>();
+      await montar(tester, cuenta: cuenta);
+
+      expect(find.byKey(clave), findsNothing);
+
+      cuenta.respuestaPedidos!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(clave), findsOneWidget);
+    });
+
+    testWidgets('si la lectura falla no se muestra ni pinta un error', (
+      tester,
+    ) async {
+      final cuenta = CuentaRepositorioFijo(pedidos: conDeuda())
+        ..errorPedidos = Exception('sin red');
+      await montar(tester, cuenta: cuenta);
+
+      expect(find.byKey(clave), findsNothing);
+      expect(find.textContaining('estado de cuenta'), findsNothing);
+      expect(find.text('Hola, Bodega Don Pepe'), findsOneWidget);
+    });
+
+    testWidgets('con otra identidad no muestra la deuda de la anterior', (
+      tester,
+    ) async {
+      final d1 = bodegaDePrueba();
+      final d2 = membresia('d2').copyWith(
+        clienteNegocioId: 'cn-d2',
+        clienteNegocio: d1.clienteNegocio!.copyWith(
+          id: 'cn-d2',
+          distribuidorId: 'd2',
+        ),
+      );
+      final control = ControlAccesoFijo(
+        ConAcceso(membresias: [d1, d2], activa: d1),
+      );
+      final cuenta = CuentaRepositorioFijo(pedidos: conDeuda());
+      await montarCliente(
+        tester,
+        repositorio: catalogo,
+        pedidos: pedidos,
+        cuenta: cuenta,
+        control: control,
+        ubicacion: AppRutas.inicio,
+      );
+      expect(find.byKey(clave), findsOneWidget);
+
+      cuenta
+        ..pedidos = const []
+        ..respuestaPedidos = Completer<void>();
+      control.fijar(ConAcceso(membresias: [d1, d2], activa: d2));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byKey(clave), findsNothing);
+      expect(find.text('S/ 320.00'), findsNothing);
+      expect(cuenta.llamadasPedidos.last.distribuidorId, 'd2');
+
+      cuenta.respuestaPedidos!.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(clave), findsNothing);
+    });
+
+    testWidgets('tocarla abre Pagos y deuda', (tester) async {
+      final cuenta = CuentaRepositorioFijo(pedidos: conDeuda());
+      final (:router, container: _) = await montar(tester, cuenta: cuenta);
+
+      await tester.tap(find.byKey(clave));
+      await tester.pumpAndSettle();
+
+      expect(router.state.matchedLocation, AppRutas.pagos);
+      expect(find.text('Pagos y deuda'), findsWidgets);
+    });
+
+    testWidgets('deslizar hacia abajo vuelve a leer la deuda, sin pedir la '
+        'lista de pagos', (tester) async {
+      final cuenta = CuentaRepositorioFijo(pedidos: conDeuda());
+      await montar(tester, cuenta: cuenta);
+      expect(find.text('S/ 320.00'), findsOneWidget);
+      expect(cuenta.llamadasPedidos, hasLength(1));
+
+      cuenta.pedidos = [pedidoConSaldo('a', numero: 7, total: 5000)];
+      await tester.fling(
+        find.text('Hola, Bodega Don Pepe'),
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pumpAndSettle();
+
+      expect(cuenta.llamadasPedidos, hasLength(2));
+      expect(find.text('S/ 50.00'), findsOneWidget);
+      expect(cuenta.llamadasPagos, isEmpty);
+    });
+
+    testWidgets('tras un pedido se vuelve a leer la deuda', (tester) async {
+      final cuenta = CuentaRepositorioFijo(pedidos: conDeuda());
+      final (router: _, :container) = await montar(tester, cuenta: cuenta);
+      expect(find.text('S/ 320.00'), findsOneWidget);
+
+      cuenta.pedidos = [pedidoConSaldo('a', numero: 7, total: 5000)];
+      // Lo que hacen enviar y cancelar un pedido.
+      container.read(Provider<void>(invalidarTrasPedido));
+      await tester.pumpAndSettle();
+
+      expect(find.text('S/ 320.00'), findsNothing);
+      expect(find.text('S/ 50.00'), findsOneWidget);
+    });
   });
 }

@@ -96,10 +96,15 @@ flowchart LR
 - Solo se usa la **publishable key** (`sb_publishable_...`). La **secret key** (`sb_secret_...`) nunca entra al cliente ni al repo.
 - Si faltan las claves, la app muestra `PantallaConfigFaltante` en lugar de fallar en silencio.
 
-## Notificaciones (push pendiente)
+## Notificaciones
 
-Los avisos **dentro de la app** ya existen (migración 10): la base crea una fila en
-`notificaciones` por cada cambio de un pedido y la app móvil las muestra en la campana del inicio
-y en "Notificaciones", al día por Realtime. Lo pendiente es el **push**:
+1. **En la app** (migración 10): la base crea una fila en `notificaciones` por cada cambio de
+   un pedido; la app móvil las muestra en la campana del inicio y en "Notificaciones", al día
+   por Realtime.
+2. **Push** (migración 12): al insertarse la notificación, un trigger llama por `pg_net` a la
+   Edge Function `enviar-push`, que la manda por Firebase Cloud Messaging a los dispositivos de
+   la persona (`dispositivos_push`). La app registra su token al entrar y lo quita al cerrar
+   sesión. Tocar el aviso abre el pedido.
 
-FCM está preparado como dependencia en `app_movil` (`firebase_core`, `firebase_messaging`) pero **no se inicializa**. Pasos en el README.
+Sin la configuración de Firebase (README, "Notificaciones push") solo existe el punto 1.
+

@@ -8,6 +8,8 @@ import 'package:app_movil/src/features/catalogo/domain/catalogo_repositorio.dart
 import 'package:app_movil/src/features/direcciones/domain/direcciones_repositorio.dart';
 import 'package:app_movil/src/features/inicio/domain/pedidos_resumen_repositorio.dart';
 import 'package:app_movil/src/features/notificaciones/domain/notificaciones_repositorio.dart';
+import 'package:app_movil/src/features/notificaciones/domain/push.dart';
+import 'package:app_movil/src/features/pagos/domain/cuenta_repositorio.dart';
 import 'package:app_movil/src/features/pedidos/domain/pedidos_repositorio.dart';
 import 'package:app_movil/src/features/perfil/domain/perfil_repositorio.dart';
 import 'package:app_movil/src/features/usuarios_negocio/domain/usuarios_negocio_repositorio.dart';
@@ -424,6 +426,81 @@ class PerfilRepositorioFijo implements PerfilRepositorio {
   }
 }
 
+/// Doble de [CuentaRepositorio]. `pedidosConSaldo` devuelve [pedidos] o lanza
+/// [errorPedidos]; si [respuestaPedidos] no es null, queda pendiente hasta que
+/// la prueba lo complete. `pagos` devuelve la página pedida de [pagosGuardados]
+/// (del más reciente al más antiguo) o lanza [errorPagos]; si
+/// [respuestaPagos] no es null, espera a que la prueba lo complete.
+/// `pagosDePedido` devuelve los de [pagosGuardados] de ese pedido, del más
+/// antiguo al más reciente, o lanza [errorPagosDePedido]. Anota cada llamada.
+class CuentaRepositorioFijo implements CuentaRepositorio {
+  CuentaRepositorioFijo({
+    this.pedidos = const [],
+    this.pagosGuardados = const [],
+  });
+
+  List<Pedido> pedidos;
+  List<PagoRecibido> pagosGuardados;
+  Object? errorPedidos;
+  Object? errorPagos;
+  Object? errorPagosDePedido;
+  Completer<void>? respuestaPedidos;
+  Completer<void>? respuestaPagos;
+
+  final llamadasPedidos = <({String distribuidorId, String clienteId})>[];
+  final llamadasPagos =
+      <({String distribuidorId, String clienteId, int desde, int cantidad})>[];
+  final llamadasPagosDePedido = <({String distribuidorId, String pedidoId})>[];
+
+  @override
+  Future<List<Pedido>> pedidosConSaldo({
+    required String distribuidorId,
+    required String clienteId,
+  }) async {
+    llamadasPedidos.add((distribuidorId: distribuidorId, clienteId: clienteId));
+    await respuestaPedidos?.future;
+    final fallo = errorPedidos;
+    if (fallo != null) throw fallo;
+    return pedidos;
+  }
+
+  @override
+  Future<List<PagoRecibido>> pagos({
+    required String distribuidorId,
+    required String clienteId,
+    required int desde,
+    int cantidad = tamanoPaginaPagos,
+  }) async {
+    llamadasPagos.add((
+      distribuidorId: distribuidorId,
+      clienteId: clienteId,
+      desde: desde,
+      cantidad: cantidad,
+    ));
+    await respuestaPagos?.future;
+    final fallo = errorPagos;
+    if (fallo != null) throw fallo;
+    return pagosGuardados.skip(desde).take(cantidad).toList();
+  }
+
+  @override
+  Future<List<Pago>> pagosDePedido({
+    required String distribuidorId,
+    required String pedidoId,
+  }) async {
+    llamadasPagosDePedido.add((
+      distribuidorId: distribuidorId,
+      pedidoId: pedidoId,
+    ));
+    final fallo = errorPagosDePedido;
+    if (fallo != null) throw fallo;
+    return [
+      for (final p in pagosGuardados.reversed)
+        if (p.pago.pedidoId == pedidoId) p.pago,
+    ];
+  }
+}
+
 /// Doble de [ComprobantesRepositorio]: `subir` devuelve [ruta], o lanza
 /// [error] si no es null; si [respuesta] no es null, espera a que la prueba
 /// lo complete. Anota cada subida.
@@ -619,5 +696,88 @@ class UsuariosNegocioRepositorioFijo implements UsuariosNegocioRepositorio {
     final fallo = error;
     if (fallo != null) throw fallo;
     return usuarios;
+  }
+}
+
+/// Doble de [PushServicio]. `iniciar` devuelve [permitido] (o lanza
+/// [errorIniciar]) y `token`, [tokenActual]. La prueba simula lo que hace
+/// Firebase con [cambiaToken], [tocaAviso] y [llegaEnPrimerPlano].
+class PushServicioFijo implements PushServicio {
+  PushServicioFijo({this.permitido = true, this.tokenActual = 'tok-1'});
+
+  bool permitido;
+  String? tokenActual;
+  Object? errorIniciar;
+  int inicios = 0;
+  int olvidos = 0;
+
+  final _tokens = StreamController<String>.broadcast();
+  final _aperturas = StreamController<AperturaPush>.broadcast();
+  final _primerPlano = StreamController<void>.broadcast();
+
+  void cambiaToken(String token) {
+    tokenActual = token;
+    _tokens.add(token);
+  }
+
+  void tocaAviso({String? pedidoId, String? distribuidorId}) => _aperturas.add(
+    AperturaPush(pedidoId: pedidoId, distribuidorId: distribuidorId),
+  );
+
+  void llegaEnPrimerPlano() => _primerPlano.add(null);
+
+  @override
+  String plataforma = 'android';
+
+  @override
+  Future<bool> iniciar() async {
+    inicios++;
+    final fallo = errorIniciar;
+    if (fallo != null) throw fallo;
+    return permitido;
+  }
+
+  @override
+  Future<String?> token() async => tokenActual;
+
+  @override
+  Stream<String> get tokensNuevos => _tokens.stream;
+
+  @override
+  Stream<AperturaPush> get aperturas => _aperturas.stream;
+
+  @override
+  Stream<void> get enPrimerPlano => _primerPlano.stream;
+
+  @override
+  Future<void> olvidarToken() async {
+    olvidos++;
+    tokenActual = null;
+  }
+}
+
+/// Doble de [DispositivosRepositorio]: anota lo registrado y lo quitado, y
+/// lanza [errorRegistrar] o [errorQuitar] si no son null.
+class DispositivosRepositorioFijo implements DispositivosRepositorio {
+  Object? errorRegistrar;
+  Object? errorQuitar;
+  final registrados = <({String token, String plataforma})>[];
+  final quitados = <String>[];
+
+  @override
+  Future<void> registrar({
+    required String token,
+    required String plataforma,
+  }) async {
+    final fallo = errorRegistrar;
+    if (fallo != null) throw fallo;
+    registrados.add((token: token, plataforma: plataforma));
+  }
+
+  @override
+  Future<void> quitar(String token) async {
+    quitados.add(token);
+    final fallo = errorQuitar;
+    if (fallo != null) throw fallo;
   }
 }

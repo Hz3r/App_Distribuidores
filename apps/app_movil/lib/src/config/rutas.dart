@@ -62,6 +62,10 @@ abstract final class AppRutas {
   /// inferior. No es accesible para el repartidor.
   static const String datosNegocio = '$perfil/datos';
 
+  /// "Pagos y deuda": subruta de la pestaña Perfil, con la barra inferior.
+  /// No es accesible para el repartidor.
+  static const String pagos = '$perfil/pagos';
+
   /// [datosNegocio] abierto desde "Cambiar" en el carrito: al guardar vuelve
   /// al carrito.
   static const String datosNegocioDesdeCarrito = '$datosNegocio?volver=carrito';

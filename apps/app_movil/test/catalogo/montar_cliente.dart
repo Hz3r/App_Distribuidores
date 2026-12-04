@@ -13,7 +13,11 @@ import 'package:app_movil/src/features/direcciones/presentation/direcciones_prov
 import 'package:app_movil/src/features/inicio/domain/pedidos_resumen_repositorio.dart';
 import 'package:app_movil/src/features/inicio/presentation/inicio_providers.dart';
 import 'package:app_movil/src/features/notificaciones/domain/notificaciones_repositorio.dart';
+import 'package:app_movil/src/features/notificaciones/domain/push.dart';
+import 'package:app_movil/src/features/notificaciones/presentation/control_push.dart';
 import 'package:app_movil/src/features/notificaciones/presentation/notificaciones_providers.dart';
+import 'package:app_movil/src/features/pagos/domain/cuenta_repositorio.dart';
+import 'package:app_movil/src/features/pagos/presentation/cuenta_providers.dart';
 import 'package:app_movil/src/features/pedidos/domain/pedidos_repositorio.dart';
 import 'package:app_movil/src/features/pedidos/presentation/pedidos_providers.dart';
 import 'package:app_movil/src/features/perfil/domain/perfil_repositorio.dart';
@@ -135,14 +139,15 @@ final ahoraDePrueba = DateTime.utc(2026, 11, 26, 15);
 /// activa, [repositorio], [pedidos] (sin pedidos si no se da) y [credito]
 /// (sin deuda si no se da), [pedidosCreados] (el repositorio que crea y lee
 /// los pedidos; uno vacío si no se da), [perfil] (el repositorio del perfil;
-/// uno sin datos si no se da), [abrirEnlace] (lo que abre "Llamar" y
-/// "WhatsApp"; no abre nada si no se da) y los dobles de [direcciones],
-/// [notificaciones], [usuarios], [comprobantes] (la subida de fotos al
-/// bucket), [avisosPago] (los avisos de "Ya pagué") y [elegirImagen] (vacíos
-/// si no se dan), con el reloj
-/// en [ahoraDePrueba], y navega a [ubicacion], en un teléfono de [ancho]
-/// puntos lógicos. [control] reemplaza el acceso fijo de la bodega (por
-/// ejemplo, para cambiar de membresía durante la prueba).
+/// uno sin datos si no se da), [cuenta] (el repositorio de la deuda y los
+/// pagos; uno sin deuda ni pagos si no se da), [abrirEnlace] (lo que abre
+/// "Llamar" y "WhatsApp"; no abre nada si no se da) y los dobles de
+/// [direcciones], [notificaciones], [usuarios], [comprobantes] (la subida de
+/// fotos al bucket), [avisosPago] (los avisos de "Ya pagué") y [elegirImagen]
+/// (vacíos si no se dan), con el reloj en [ahoraDePrueba], y navega a
+/// [ubicacion], en un teléfono de [ancho] puntos lógicos. [control] reemplaza
+/// el acceso fijo de la bodega (por ejemplo, para cambiar de membresía
+/// durante la prueba).
 ///
 /// Sin reintentos automáticos de Riverpod, para que un error quede a la
 /// vista; con [reintentosPorDefecto] el contenedor usa la política por
@@ -154,6 +159,7 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
   CreditoRepositorio? credito,
   PedidosRepositorio? pedidosCreados,
   PerfilRepositorio? perfil,
+  CuentaRepositorio? cuenta,
   Future<bool> Function(Uri)? abrirEnlace,
   DireccionesRepositorio? direcciones,
   NotificacionesRepositorio? notificaciones,
@@ -161,6 +167,8 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
   ComprobantesRepositorio? comprobantes,
   AvisosPagoRepositorio? avisosPago,
   ElegirImagen? elegirImagen,
+  PushServicio? push,
+  DispositivosRepositorio? dispositivos,
   String ubicacion = AppRutas.catalogo,
   double ancho = 390,
   ControlAcceso? control,
@@ -192,6 +200,9 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
       perfilRepositorioProvider.overrideWithValue(
         perfil ?? PerfilRepositorioFijo(),
       ),
+      cuentaRepositorioProvider.overrideWithValue(
+        cuenta ?? CuentaRepositorioFijo(),
+      ),
       abrirEnlaceProvider.overrideWithValue(abrirEnlace ?? (_) async => true),
       direccionesRepositorioProvider.overrideWithValue(
         direcciones ?? DireccionesRepositorioFijo(),
@@ -210,6 +221,12 @@ Future<({GoRouter router, ProviderContainer container})> montarCliente(
       ),
       elegirImagenProvider.overrideWithValue(
         elegirImagen ?? ElegirImagenFijo().call,
+      ),
+      // Sin push salvo que la prueba lo pida: el servicio por defecto ya es
+      // inactivo sin la configuración de Firebase.
+      if (push != null) pushServicioProvider.overrideWithValue(push),
+      dispositivosRepositorioProvider.overrideWithValue(
+        dispositivos ?? DispositivosRepositorioFijo(),
       ),
       // Sin red en las pruebas: una foto se ve como iniciales.
       urlAvatarProvider.overrideWithValue((_) => null),

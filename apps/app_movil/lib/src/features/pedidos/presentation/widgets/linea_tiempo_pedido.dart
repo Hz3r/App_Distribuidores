@@ -120,10 +120,10 @@ class _Punto extends StatelessWidget {
         size: 24,
         color: ColoresApp.exito,
       ),
-      EstadoPaso.siguiente => const Icon(
+      EstadoPaso.siguiente => Icon(
         Icons.radio_button_checked,
         size: 24,
-        color: ColoresApp.azul,
+        color: context.marca.texto,
       ),
       EstadoPaso.pendiente => const Icon(
         Icons.radio_button_unchecked,

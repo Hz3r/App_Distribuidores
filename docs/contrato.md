@@ -48,6 +48,7 @@ Migraciones, en orden (cada una pasa sus pruebas sin las siguientes):
 | 9 | `supabase/migrations/20261202110000_producto_solo_contado.sql` | Productos que solo se venden al contado: `productos.acepta_credito`, sus permisos por columna y la regla en `crear_pedido`. Aplicada en DEV el 2026-12-02 |
 | 10 | `supabase/migrations/20261203100000_app_cliente_comprobante_direcciones_avisos.sql` | App del cliente: foto de perfil (`perfiles.avatar_ruta`, bucket `avatares`), `direcciones_entrega`, comprobante de pago (bucket `comprobantes`, `pedidos.comprobante_ruta`), `crear_pedido` con dirección y comprobante, `notificaciones` y `usuarios_de_mi_negocio`. Aplicada en DEV el 2026-12-02 |
 | 11 | `supabase/migrations/20261203110000_comprobantes_de_pago.sql` | Revisión de comprobantes de pago: `comprobantes_pago`, `enviar_comprobante_pago`, `aprobar_comprobante_pago`, `rechazar_comprobante_pago`, el comprobante adjunto al pedir entra a la revisión (trigger `pedidos_comprobante_al_pedir`) y Realtime. Usa el bucket `comprobantes` de la migración 10. Aplicada en DEV el 2026-12-02 |
+| 12 | `supabase/migrations/20261204100000_notificaciones_push.sql` | Notificaciones push: trigger `notificaciones_pedir_push` (llama por `pg_net` a la Edge Function `enviar-push`) y `quitar_dispositivo` |
 
 ### Tipos (enums)
 
@@ -336,7 +337,7 @@ las funciones de la sección 3.
 | `comprobantes_pago` | lee todos; aprueba y rechaza por funciones | igual que admin | no | lee los de su bodega; envía por funciones | no |
 | `suscripciones`, `pagos_suscripcion` | lee las suyas | no | no | no | lee todas; escribe por funciones |
 | `planes` | lee | lee | lee | lee | lee, crea y edita |
-| `dispositivos_push` | cada persona lee y borra solo los suyos; registra con `registrar_dispositivo` | | | | |
+| `dispositivos_push` | cada persona lee y borra solo los suyos; registra con `registrar_dispositivo` y quita con `quitar_dispositivo` | | | | |
 | `intentos_canje`, `intentos_consulta`, `contadores_pedido` | sin acceso para nadie | | | | |
 | `direcciones_entrega` | lee las de su distribuidor | lee las de su distribuidor | no | lee, crea, edita y borra las de su bodega | lee todas |
 | `notificaciones` | cada persona lee solo las suyas; las marca con `marcar_notificaciones_leidas` | | | | |
@@ -483,6 +484,13 @@ Los mensajes están en español y pueden cambiar; la app decide por el código, 
 - Quién: cualquier persona con sesión. Guarda el token a su nombre; si el token ya existía (otra
   cuenta en el mismo dispositivo), lo reasigna.
 - Errores: `22023` token vacío o plataforma distinta de `android`, `ios`, `web`.
+
+**`quitar_dispositivo(p_token text) returns integer`** (migración 12)
+- Quién: cualquier persona con sesión. Borra de `dispositivos_push` el token si es suyo (sin
+  espacios sobrantes) y devuelve cuántos borró: 0 si no existe, es nulo o es de otra persona.
+  La app lo llama al cerrar sesión, para que el teléfono deje de recibir los avisos de esa
+  cuenta.
+- Errores: `42501` sin sesión.
 
 **`marcar_notificaciones_leidas(p_distribuidor_id uuid, p_ids uuid[] default null) returns integer`** (migración 10)
 - Quién: cualquier persona con sesión, sobre sus propias notificaciones de ese distribuidor.
@@ -820,6 +828,33 @@ Se guarda en `distribuidores.config_tema` (jsonb):
 - El panel valida `nombre` (hasta 80 caracteres; vacío = se usa `distribuidores.nombre`) y los
   colores en `#RRGGBB` mayúsculas antes de guardar. La BD no revisa el contenido del JSON.
 
+**Cómo lo usa la app móvil** (`apps/app_movil/lib/src/shared/tema_app.dart`):
+
+- El tema de la app sale del `config_tema` del distribuidor con el que se está dentro (viaja
+  embebido en la membresía). Sin distribuidor (bienvenida, registro, ingreso) son los colores
+  de la app. Al cambiar de distribuidor cambia la marca.
+- De los dos colores se derivan los demás (`ColoresMarca`, que se lee con `context.marca`):
+
+  | Color | De dónde sale | Dónde se ve |
+  |---|---|---|
+  | `primario` | `color_primario` | Botones, opciones elegidas, bordes activos, logo sin imagen |
+  | `sobrePrimario` | blanco u oscuro, el de más contraste | Texto e iconos encima del primario |
+  | `suave` | el primario al 12 % sobre blanco | Fondos: avatar, tramo de precio elegido, avisos |
+  | `texto` | el primario, oscurecido si hace falta para llegar a contraste 4.5 | Texto, iconos y enlaces sobre blanco |
+  | `secundario` | `color_secundario` | Insignia del carrito |
+  | `sobreSecundario` | blanco u oscuro | El número de esa insignia |
+
+  Así un color claro (un amarillo) no deja botones ni textos ilegibles.
+- Los colores de significado fijo no cambian con la marca: rojo de error, verde de éxito, grises.
+- Un color que no tenga la forma `#RRGGBB` (el panel lo valida, la BD no) se reemplaza por el de
+  la app; no rompe nada. Un `config_tema` vacío (`{}`) usa los valores por defecto del modelo
+  `ConfigTema` (`#1F3A5F` y `#F2A900`).
+- `logo_url` se muestra en el encabezado del inicio (`LogoDistribuidor`); sin logo, un icono de
+  tienda sobre el primario.
+- **Cuándo llegan los cambios del panel:** al abrir la app, al cambiar de distribuidor y al
+  deslizar hacia abajo en el inicio (relee las membresías sin vaciar el carrito). No hay
+  Realtime sobre `distribuidores`.
+
 ---
 
 ## 7. Rol del usuario en la app
@@ -1005,11 +1040,16 @@ Estado de cada app:
     ya reserva del mismo producto) y a los precios actuales. Las líneas que ya no existen o no
     tienen stock no entran, y la app dice cuántas se ajustaron y cuántas no están.
 - **`app_movil`: aviso de pago con comprobante ("Ya pagué", migración 11).**
-  - **Dónde.** En el detalle del pedido, la tarjeta "Aviso de pago" (`features/comprobantes`).
+  - **Dónde.** En el detalle del pedido, la tarjeta **"Pagos"** (`SeccionPagosPedido`, en
+    `features/comprobantes`). Es una sola tarjeta para todo lo que tiene que ver con pagar el
+    pedido, en este orden: el botón "Ya pagué", "Pagos registrados" (los pagos que el
+    distribuidor ya anotó, ver la sección de pagos y deuda) y "Comprobantes enviados" (solo los
+    `pendiente` y `rechazado`: uno `aprobado` ya es un pago registrado y no se repite). Cada
+    parte sale solo si tiene algo; sin ninguna, la tarjeta no aparece.
     Ofrece "Ya pagué" mientras el pedido tenga saldo, no esté `cancelado` y no tenga un
     comprobante `pendiente`; debajo lista los enviados (`comprobantes_pago` filtrando por
-    `pedido_id`, del más reciente al más antiguo) con su estado: "En revisión", "Pago confirmado"
-    o "Rechazado" con el `motivo_rechazo`. Un pedido pagado o cancelado y sin avisos no muestra la
+    `pedido_id`, del más reciente al más antiguo) con su estado: "En revisión" o "Rechazado" con el
+    `motivo_rechazo` (los confirmados salen de esta lista). Un pedido pagado o cancelado y sin avisos no muestra la
     tarjeta. Se vuelve a leer con el pedido (al entrar y al deslizar hacia abajo); no hay
     Realtime. El comprobante adjunto al pedir (carrito, migración 10) aparece aquí como un
     aviso "En revisión" por el total: mientras no lo respondan no se ofrece "Ya pagué".
@@ -1069,10 +1109,48 @@ Estado de cada app:
     la quita de ese pedido.
   - **"Usuarios del negocio"** (`/perfil/usuarios`): solo lectura, con `usuarios_de_mi_negocio`.
     Explica que a una persona nueva la invita el distribuidor.
+  - **Quién hizo cada pedido.** Con `pedidos.creado_por` y esa misma lista de personas, el
+    detalle del pedido dice "Pedido por ti", "Pedido por {nombre}" o "Pedido por tu
+    distribuidor" (quien no es de la bodega: admin o vendedor que lo registró a su nombre). En
+    "Mis pedidos" solo se avisa lo que hizo otro ("· Por {nombre}"). Si el pedido no guarda
+    autor o la lista no se pudo leer, no se muestra nada. Límite conocido: una persona que el
+    distribuidor movió a otra bodega ya no está en la lista, y sus pedidos anteriores se ven
+    como "del distribuidor".
   - **"Notificaciones"** (`/notificaciones`, por encima de la barra): los 50 avisos más
     recientes de `notificaciones`. Tocar uno lo marca como leído y abre su pedido; "Marcar
     leídas" las marca todas. La campana del inicio muestra cuántas hay sin leer y se actualiza
     sola con Realtime (`insert` en `notificaciones` con `perfil_id` = la persona). No hay push.
+- **Notificaciones push (migración 12).**
+  - **Camino completo:** cambia un pedido → trigger de la migración 10 inserta en
+    `notificaciones` → trigger `notificaciones_pedir_push` hace
+    `net.http_post(<push_funcion_url>, {"notificacion_id": "<uuid>"})` con la cabecera
+    `x-push-secreto` → la Edge Function `enviar-push` (`supabase/functions/enviar-push`) lee la
+    notificación y los `dispositivos_push` de esa persona con la clave de servicio y manda un
+    mensaje por FCM (HTTP v1) a cada token.
+  - **El trigger no hace nada** si la persona no tiene dispositivos, si la base no tiene
+    `pg_net` o Vault (Postgres local, CI) o si en Vault no están `push_funcion_url` y
+    `push_secreto`. Nunca hace fallar la inserción: un error queda como `warning` en el log.
+    El envío es asíncrono (`pg_net`): no retrasa el cambio de estado del pedido y no se
+    reintenta.
+  - **La función** solo acepta `POST` con el secreto correcto (`401` si no) y un
+    `notificacion_id` con forma de uuid (`400`). No recibe el texto desde fuera: lo lee de la
+    tabla. Responde `{"enviados", "fallos", "borrados"}`. Un token que Firebase ya no reconoce
+    (`UNREGISTERED`, `404`) se borra de `dispositivos_push`. Secretos: `PUSH_SECRETO` y
+    `FIREBASE_SERVICE_ACCOUNT`. `verify_jwt = false` (`supabase/config.toml`): la llama la base,
+    no una persona.
+  - **El mensaje** lleva `notification` (`title` = `titulo`, `body` = `cuerpo`) y `data` con
+    `notificacion_id`, `distribuidor_id` y, si hay, `pedido_id`.
+  - **La app** (`features/notificaciones`, `ControlPush`): con una membresía activa inicia
+    Firebase desde Dart con los valores `FIREBASE_*` del entorno, pide permiso, obtiene el token
+    y llama a `registrar_dispositivo` (de nuevo si Firebase lo cambia o si entra otra persona).
+    Al cerrar sesión llama a `quitar_dispositivo` y pide a Firebase olvidar el token. Tocar un
+    aviso abre el detalle del pedido si es del distribuidor activo; si es de otro, o no trae
+    pedido, abre "Notificaciones". Con la app abierta el sistema no muestra el aviso: se vuelve
+    a leer la campana. Sin los valores `FIREBASE_*`, o sin permiso, no hay push y todo lo demás
+    funciona.
+  - Se usa el **token de registro** de FCM (`getToken`), que es el destino `message.token` de la
+    función. `firebase_messaging` 17 lo marca obsoleto a favor de `register()` (Installation
+    ID): migrar exige cambiar la app y la función a la vez.
 - **Carrito: dirección y comprobante.**
   - "Cambiar" (junto a la dirección) abre una hoja para elegir entre la dirección del negocio y
     las adicionales; lo elegido viaja como `p_direccion_entrega_id` (nada si es la del negocio).
@@ -1131,6 +1209,56 @@ Estado de cada app:
     `p_direccion_entrega_id`; con la del negocio, con recojo o sin adicionales el parámetro no se
     manda. Cambiar de cliente olvida la elegida. `P0008` (el cliente la borró mientras tanto) se
     avisa como dato no válido y la lista se vuelve a leer.
+
+### Pagos y deuda (`app_movil`, rol cliente, solo lectura)
+
+La bodega ve lo que debe y los pagos que le registró el distribuidor (panel) o el repartidor;
+la app no registra ni avisa pagos y no cambia la base. Pantalla `/perfil/pagos` (fila "Pagos y
+deuda" en Perfil), tarjeta "Debes S/ X" en Inicio y sección "Pagos" en el detalle del pedido.
+El repartidor no ve nada de esto.
+
+**Definiciones** (céntimos enteros). Sobre los pedidos de la bodega con
+`estado <> 'cancelado'` y `saldo_pendiente_centimos > 0`:
+
+- **Deuda** = suma del saldo de los pedidos `entregado` (contado o crédito).
+- **Vencido** = suma del saldo de los pedidos `entregado`, a crédito, con `vence_en` anterior a
+  hoy. "Hoy" es la fecha en la zona del distribuidor (`desfaseZonaDistribuidor`, UTC-5).
+- **Por pagar al recibir** = suma del saldo de los pedidos no entregados a **contado**.
+- **Crédito usado** = suma del saldo de los pedidos a **crédito**, entregados o no. Es la misma
+  regla de `crear_pedido` y de `CreditoRepositorio.deuda`.
+- **Crédito disponible** = `creditoDisponible(bodega, usado)`
+  (`features/carrito/domain/opciones_pedido.dart`). Solo con crédito habilitado; sin límite no
+  hay disponible. **Excepción: crédito bloqueado.** `crear_pedido` rechaza todo pedido a crédito
+  (`P0004`, "La bodega tiene deuda vencida") mientras la bodega tenga un pedido a crédito con
+  saldo y `vence_en` anterior a hoy, aunque el límite alcance. Con crédito habilitado y **vencido
+  > 0** la app trata el crédito como bloqueado y el disponible es `0`: Pagos y deuda muestra
+  "Disponible S/ 0.00" y, en rojo, "Crédito bloqueado por deuda vencida"; el carrito muestra
+  "Bloqueado por deuda vencida" en la opción "Crédito" y no deja confirmar a crédito ("Tienes
+  deuda vencida. Paga para volver a comprar a crédito."), y el envío revalida igual.
+
+Los totales salen de los saldos de `pedidos`, nunca de sumar `pagos`: un pago anulado
+(`anulado_en` no nulo) se muestra tachado con la etiqueta "Anulado" y no cuenta en ningún total.
+
+**Lecturas** (todas con `distribuidor_id` y la bodega activa; la pantalla descarta datos de otra
+identidad; la RLS ya deja al cliente leer los pedidos y pagos de su bodega):
+
+1. **Pedidos con saldo:** `pedidos` con `distribuidor_id`, `cliente_id`,
+   `estado <> 'cancelado'` y `saldo_pendiente_centimos > 0`, paginado de 1000 en 1000 con orden
+   estable. De ahí salen la deuda, lo vencido, lo que se paga al recibir, el crédito usado y la
+   lista "Pedidos por pagar" (vencidos primero, luego por `vence_en` y por fecha de creación).
+2. **Pagos recibidos:** `pagos` con `distribuidor_id` y `cliente_id`, orden `creado_en desc,
+   id desc`, de 30 en 30, con el número de pedido embebido (`pedido:pedidos(numero)`).
+3. **Pagos de un pedido:** `pagos` con `pedido_id` y `distribuidor_id`, orden `creado_en asc, id asc`
+   (los anulados incluidos). Alimenta "Pagos registrados", dentro de la tarjeta "Pagos" del
+   detalle (la misma del botón "Ya pagué" y los comprobantes enviados); esa parte no se muestra
+   si no hay pagos o si la lectura falla.
+
+Qué invalida qué (`invalidarCuenta`: estado de cuenta, lista de pagos y la deuda a crédito del
+carrito). Se invalida al: entrar a Pagos y deuda, deslizar para refrescar Pagos, Inicio o el
+detalle de un pedido, crear o cancelar un pedido (`invalidarTrasPedido`) y cuando la base rechaza
+una cancelación (`P0006`, `42501` o `P0002`: el pedido cambió por otro lado). Los pagos de un
+pedido (`pagosDePedido`) se vuelven a leer solo al refrescar el detalle. El vencido y el orden se
+calculan al mostrar, con la hora de ese momento, sobre los pedidos tal como se leyeron.
 
 ---
 
@@ -1194,6 +1322,7 @@ Termina con `TODO OK`. En CI corre en el job `sql` de `.github/workflows/ci.yml`
 | `09_solo_contado_test.sql` | `productos.acepta_credito`: por defecto `true`, solo el admin lo cambia, la bodega lo lee; `crear_pedido` rechaza a crédito (`P0004`, nombrando el producto) sin dejar pedido ni reserva, y al contado pide normal |
 | `10_app_cliente_test.sql` | Foto de perfil (ruta propia, Storage `avatares`), `direcciones_entrega` (aislamiento, columnas, tope), Storage `comprobantes`, `crear_pedido` con comprobante (`P0007`) y dirección (`P0008`), notificaciones (quién las recibe, lectura, marcado) y `usuarios_de_mi_negocio` |
 | `11_comprobantes_test.sql` | Bucket `comprobantes` (privado; quién sube y quién lee; nadie reemplaza ni borra); `enviar_comprobante_pago` (solo la bodega del pedido, validaciones, uno en revisión por pedido, foto propia y sin reusar); lectura por rol; `aprobar_comprobante_pago` (registra el pago, monto corregido, pedido cancelado o saldo insuficiente) y `rechazar_comprobante_pago` (motivo); pago anulado; crédito en partes; bodega inactiva; Realtime y permisos; comprobante adjunto al pedir (nace pendiente por el total, no se duplica al repetir la clave, se aprueba como los demás, en efectivo no entra y su foto no sirve para otro aviso) |
+| `12_push_test.sql` | El trigger del push con `pg_net` y Vault simulados: no hace nada sin ellos, sin los secretos o sin dispositivos; pide el push con el id y el secreto; un fallo no impide crear la notificación. `quitar_dispositivo` |
 
 ---
 
@@ -1207,9 +1336,10 @@ Termina con `TODO OK`. En CI corre en el job `sql` de `.github/workflows/ci.yml`
       `pedidos_comprobante_al_pedir`) y se aprobó (pago registrado, pedido pagado); un "Ya pagué"
       parcial (`enviar_comprobante_pago`) se rechazó con motivo y la bodega lo vio. El panel recibió
       ambos por Realtime y mostró las fotos del bucket `comprobantes`.
-- [ ] Notificaciones push (FCM): hoy los avisos son solo dentro de la app. Falta inicializar
-      Firebase (archivos de configuración que no van al repo), registrar el token con
-      `registrar_dispositivo` y una Edge Function que envíe el push al insertarse la notificación.
+- [ ] Notificaciones push: el código está (migración 12, Edge Function `enviar-push`, app
+      móvil). Falta la configuración que no va al repo (proyecto de Firebase, valores en
+      `env/*.json`, secretos de la función y de Vault; ver el README) y probarlo en un teléfono
+      real. Nunca se envió un push de verdad.
 - [ ] Validación sobre Supabase real de la migración 10: falta el bucket `avatares` (foto de
       perfil) y Realtime sobre `notificaciones`. Ya comprobado en DEV el 2026-12-02: la bodega sube
       al bucket `comprobantes`, el admin lee la foto y `crear_pedido` acepta el comprobante leyendo

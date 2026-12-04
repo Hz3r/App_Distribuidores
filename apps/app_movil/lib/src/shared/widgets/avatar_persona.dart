@@ -39,13 +39,13 @@ class AvatarPersona extends ConsumerWidget {
     final url = ruta == null ? null : ref.watch(urlAvatarProvider)(ruta);
     final sinFoto = CircleAvatar(
       radius: radio,
-      backgroundColor: ColoresApp.azulSuave,
+      backgroundColor: context.marca.suave,
       child: Text(
         iniciales,
         style: TextStyle(
           fontSize: radio * 0.64,
           fontWeight: FontWeight.w800,
-          color: ColoresApp.azul,
+          color: context.marca.texto,
         ),
       ),
     );

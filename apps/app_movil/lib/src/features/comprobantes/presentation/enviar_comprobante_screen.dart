@@ -324,17 +324,17 @@ class _CampoFoto extends StatelessWidget {
                 ),
                 child: Column(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.add_a_photo_outlined,
                       size: 32,
-                      color: ColoresApp.azul,
+                      color: context.marca.texto,
                     ),
                     const SizedBox(height: 8),
                     Text(
                       'Agregar foto',
                       style: textos.bodyLarge?.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: ColoresApp.azul,
+                        color: context.marca.texto,
                       ),
                     ),
                     Text(

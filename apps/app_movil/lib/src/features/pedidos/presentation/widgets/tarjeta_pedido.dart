@@ -6,7 +6,8 @@ import '../../../../shared/tema_app.dart';
 import '../../domain/textos_pedido.dart';
 import 'etiqueta_estado.dart';
 
-/// Un pedido en "Mis pedidos": número, fecha, productos y total, estado, y
+/// Un pedido en "Mis pedidos": número, fecha (y quién lo hizo, si fue otra
+/// persona), productos y total, estado, y
 /// los botones "Repetir" y "Ver detalle". [ahora] sirve para escribir "Hoy"
 /// en la fecha.
 class TarjetaPedido extends StatelessWidget {
@@ -15,6 +16,7 @@ class TarjetaPedido extends StatelessWidget {
     required this.ahora,
     required this.alRepetir,
     required this.alVerDetalle,
+    this.autor,
     super.key,
   });
 
@@ -22,6 +24,10 @@ class TarjetaPedido extends StatelessWidget {
   final DateTime ahora;
   final VoidCallback alRepetir;
   final VoidCallback alVerDetalle;
+
+  /// Quién lo hizo, si no fue quien mira ("Por Ana Torres"); `null` no
+  /// muestra nada.
+  final String? autor;
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +69,9 @@ class TarjetaPedido extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                fechaCorta(pedido.creadoEn, ahora: ahora),
+                autor == null
+                    ? fechaCorta(pedido.creadoEn, ahora: ahora)
+                    : '${fechaCorta(pedido.creadoEn, ahora: ahora)} · $autor',
                 style: textos.bodyMedium?.copyWith(
                   color: ColoresApp.textoSuave,
                 ),

@@ -26,20 +26,20 @@ class BarraCliente extends StatelessWidget {
       data: NavigationBarThemeData(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
-        indicatorColor: ColoresApp.azulSuave,
+        indicatorColor: context.marca.suave,
         labelTextStyle: WidgetStateProperty.resolveWith(
           (estados) => estados.contains(WidgetState.selected)
-              ? const TextStyle(
+              ? TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: ColoresApp.azul,
+                  color: context.marca.texto,
                 )
               : const TextStyle(fontSize: 12, color: ColoresApp.textoSuave),
         ),
         iconTheme: WidgetStateProperty.resolveWith(
           (estados) => IconThemeData(
             color: estados.contains(WidgetState.selected)
-                ? ColoresApp.azul
+                ? context.marca.texto
                 : ColoresApp.textoSuave,
           ),
         ),

@@ -15,8 +15,9 @@ class IconoCarrito extends ConsumerWidget {
     const icono = Icon(Icons.shopping_cart_outlined);
     if (lineas <= 0) return icono;
     return Badge(
-      backgroundColor: ColoresApp.error,
-      textColor: Colors.white,
+      // El color secundario de la marca del distribuidor.
+      backgroundColor: context.marca.secundario,
+      textColor: context.marca.sobreSecundario,
       label: Text(lineas > 9 ? '9+' : '$lineas'),
       child: icono,
     );

@@ -173,7 +173,7 @@ class _Opcion extends StatelessWidget {
       title: Text(titulo, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Text(detalle),
       trailing: elegida
-          ? const Icon(Icons.check_circle, color: ColoresApp.azul)
+          ? Icon(Icons.check_circle, color: context.marca.texto)
           : null,
       onTap: alTocar,
     );

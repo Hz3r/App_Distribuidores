@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:app_movil/src/config/rutas.dart';
 import 'package:app_movil/src/features/comprobantes/domain/aviso_pago.dart';
 import 'package:app_movil/src/features/comprobantes/presentation/enviar_comprobante_screen.dart';
-import 'package:app_movil/src/features/comprobantes/presentation/seccion_aviso_pago.dart';
+import 'package:app_movil/src/features/comprobantes/presentation/seccion_pagos_pedido.dart';
 import 'package:app_movil/src/shared/elegir_imagen.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +14,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../catalogo/montar_cliente.dart';
 import '../pedidos/fabricas_linea_tiempo.dart';
 import '../soporte/dobles_cliente.dart';
+import '../pagos/fabricas_pagos.dart';
 import 'dobles_comprobantes.dart';
 
 /// El pedido #1043 de S/ 152.90, entregado y sin pagar.
@@ -45,6 +46,7 @@ void main() {
     AvisosPagoRepositorioFijo? avisos,
     ComprobantesRepositorioFijo? fotos,
     ElegirImagen? elegirImagen,
+    CuentaRepositorioFijo? cuenta,
     double ancho = 390,
   }) async {
     final pedidos = PedidosRepositorioFijo(pedido: pedido ?? pedidoPorPagar());
@@ -57,6 +59,7 @@ void main() {
       repositorio: CatalogoRepositorioFijo(catalogoDePrueba()),
       pedidosCreados: pedidos,
       avisosPago: losAvisos,
+      cuenta: cuenta,
       comprobantes: lasFotos,
       elegirImagen: elegirImagen ?? elegir.call,
       ubicacion: AppRutas.detallePedido('ped-1'),
@@ -80,7 +83,7 @@ void main() {
 
   Future<void> verSeccion(WidgetTester tester) async {
     await tester.scrollUntilVisible(
-      find.text('Aviso de pago'),
+      find.text('Pagos'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
@@ -134,10 +137,73 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(SeccionAvisoPago), findsOneWidget);
-        expect(find.text('Aviso de pago'), findsNothing);
+        expect(find.byType(SeccionPagosPedido), findsOneWidget);
+        expect(find.text('Pagos'), findsNothing);
         expect(find.text('Ya pagué'), findsNothing);
       }
+    });
+
+    testWidgets('una sola tarjeta "Pagos": el botón, los pagos registrados y '
+        'los comprobantes enviados, en ese orden', (tester) async {
+      await montar(
+        tester,
+        cuenta: CuentaRepositorioFijo(
+          pagosGuardados: [
+            (
+              pago: pagoDePrueba('pg-1', monto: 5000, referencia: '777'),
+              numeroPedido: 1043,
+            ),
+          ],
+        ),
+        avisos: AvisosPagoRepositorioFijo(
+          enviados: [
+            comprobanteDePrueba(
+              'cp-1',
+              estado: EstadoComprobante.rechazado,
+              motivoRechazo: 'No se ve el monto',
+            ),
+          ],
+        ),
+      );
+      await verSeccion(tester);
+      await tester.ensureVisible(find.text('Comprobantes enviados'));
+      await tester.pumpAndSettle();
+
+      // Un solo título, y ya no hay una tarjeta aparte de avisos.
+      expect(find.text('Pagos'), findsOneWidget);
+      expect(find.text('Aviso de pago'), findsNothing);
+      final tarjeta = find.byType(SeccionPagosPedido);
+      Finder enTarjeta(Finder f) => find.descendant(of: tarjeta, matching: f);
+      expect(enTarjeta(find.text('Ya pagué')), findsOneWidget);
+      expect(enTarjeta(find.text('Pagos registrados')), findsOneWidget);
+      expect(enTarjeta(find.text('Yape / Plin · Ref. 777')), findsOneWidget);
+      expect(enTarjeta(find.text('Comprobantes enviados')), findsOneWidget);
+      expect(enTarjeta(find.text('Motivo: No se ve el monto')), findsOneWidget);
+
+      double alto(String texto) => tester.getTopLeft(find.text(texto)).dy;
+      expect(alto('Ya pagué'), lessThan(alto('Pagos registrados')));
+      expect(
+        alto('Pagos registrados'),
+        lessThan(alto('Comprobantes enviados')),
+      );
+    });
+
+    testWidgets('con pagos registrados y nada más, la tarjeta solo los '
+        'muestra', (tester) async {
+      await montar(
+        tester,
+        pedido: pedidoPorPagar(saldo: 0),
+        cuenta: CuentaRepositorioFijo(
+          pagosGuardados: [
+            (pago: pagoDePrueba('pg-1', monto: 15290), numeroPedido: 1043),
+          ],
+        ),
+      );
+      await verSeccion(tester);
+
+      expect(find.text('Pagos registrados'), findsOneWidget);
+      expect(find.text('Comprobantes enviados'), findsNothing);
+      expect(find.text('Ya pagué'), findsNothing);
     });
 
     testWidgets('con un aviso en revisión lo muestra y no deja enviar otro', (
@@ -162,7 +228,7 @@ void main() {
     });
 
     testWidgets('uno rechazado dice el motivo y deja enviar otro; uno '
-        'confirmado queda en la lista', (tester) async {
+        'confirmado no se lista (ya es un pago registrado)', (tester) async {
       await montar(
         tester,
         pedido: pedidoPorPagar(saldo: 5290),
@@ -184,14 +250,37 @@ void main() {
         ),
       );
       await verSeccion(tester);
-      await tester.ensureVisible(find.text('Pago confirmado'));
+      await tester.ensureVisible(find.text('Motivo: No llegó el pago'));
       await tester.pumpAndSettle();
 
       expect(find.widgetWithText(OutlinedButton, 'Ya pagué'), findsOneWidget);
       expect(find.text('Rechazado'), findsOneWidget);
       expect(find.text('Motivo: No llegó el pago'), findsOneWidget);
-      expect(find.text('S/ 100.00 · Transferencia'), findsOneWidget);
-      expect(find.text('Pago confirmado'), findsOneWidget);
+      expect(find.text('S/ 100.00 · Transferencia'), findsNothing);
+      expect(find.text('Pago confirmado'), findsNothing);
+    });
+
+    testWidgets('con solo comprobantes confirmados no hay lista de '
+        'comprobantes; el pago se ve en "Pagos registrados"', (tester) async {
+      await montar(
+        tester,
+        pedido: pedidoPorPagar(saldo: 0),
+        cuenta: CuentaRepositorioFijo(
+          pagosGuardados: [
+            (pago: pagoDePrueba('pg-1', monto: 15290), numeroPedido: 1043),
+          ],
+        ),
+        avisos: AvisosPagoRepositorioFijo(
+          enviados: [
+            comprobanteDePrueba('cp-1', estado: EstadoComprobante.aprobado),
+          ],
+        ),
+      );
+      await verSeccion(tester);
+
+      expect(find.text('Pagos registrados'), findsOneWidget);
+      expect(find.text('Comprobantes enviados'), findsNothing);
+      expect(find.text('Pago confirmado'), findsNothing);
     });
 
     testWidgets('si no se pueden leer los avisos, lo dice y deja reintentar', (
@@ -234,7 +323,9 @@ void main() {
       await verSeccion(tester);
 
       expect(avisos.lecturas, ['ped-1', 'ped-1']);
-      expect(find.text('Pago confirmado'), findsOneWidget);
+      // Ya confirmado, sale de la lista de comprobantes.
+      expect(find.text('En revisión'), findsNothing);
+      expect(find.text('Comprobantes enviados'), findsNothing);
     });
   });
 

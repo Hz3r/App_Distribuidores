@@ -212,10 +212,12 @@ class _SelectorCantidad extends StatelessWidget {
             tooltip: 'Sumar uno',
             onPressed: alSumar,
             style: IconButton.styleFrom(
-              backgroundColor: ColoresApp.azul,
-              foregroundColor: Colors.white,
-              disabledBackgroundColor: ColoresApp.azulSuave,
-              disabledForegroundColor: ColoresApp.azul.withValues(alpha: 0.45),
+              backgroundColor: context.marca.primario,
+              foregroundColor: context.marca.sobrePrimario,
+              disabledBackgroundColor: context.marca.suave,
+              disabledForegroundColor: context.marca.texto.withValues(
+                alpha: 0.45,
+              ),
             ),
             icon: const Icon(Icons.add),
           ),

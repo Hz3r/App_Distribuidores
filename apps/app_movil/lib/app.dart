@@ -1,13 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'src/config/rutas.dart';
+import 'src/features/notificaciones/domain/push.dart';
+import 'src/features/notificaciones/presentation/control_push.dart';
 import 'src/features/sesion/domain/acceso.dart';
 import 'src/features/sesion/presentation/control_acceso.dart';
+import 'src/features/sesion/presentation/sesion_activa.dart';
 import 'src/router/app_router.dart';
 import 'src/shared/tema_app.dart';
 
-/// Raíz de la app móvil. El tema se reemplazará con el ConfigTema del
-/// distribuidor.
+/// Raíz de la app móvil. El tema sale del `config_tema` del distribuidor
+/// activo: el color que elige en su panel es el de la app de sus clientes.
 class AppMovil extends ConsumerStatefulWidget {
   const AppMovil({super.key});
 
@@ -32,10 +36,31 @@ class _AppMovilState extends ConsumerState<AppMovil> {
       _avisos.currentState?.showSnackBar(SnackBar(content: Text(aviso)));
     });
 
+    // Push: registra el dispositivo mientras hay sesión y, cuando la persona
+    // toca un aviso, abre su pedido (o "Notificaciones").
+    ref.listen(controlPushProvider, (_, apertura) {
+      if (apertura == null) return;
+      final ruta = rutaDeApertura(
+        apertura,
+        distribuidorActivo: ref.read(membresiaActivaProvider)?.distribuidorId,
+      );
+      if (ruta == AppRutas.notificaciones) {
+        router.push(ruta);
+      } else {
+        router.go(ruta);
+      }
+    });
+
     return MaterialApp.router(
       title: 'Distribuidores',
       debugShowCheckedModeBanner: false,
-      theme: temaApp(),
+      // Los colores del distribuidor con el que se está dentro; sin uno
+      // (bienvenida, registro, ingreso), los de la app.
+      theme: temaApp(
+        ref.watch(
+          membresiaActivaProvider.select((m) => m?.distribuidor?.configTema),
+        ),
+      ),
       scaffoldMessengerKey: _avisos,
       routerConfig: router,
     );

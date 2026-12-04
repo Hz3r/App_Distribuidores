@@ -222,7 +222,7 @@ final class CancelacionPedidoProvider
   }
 }
 
-String _$cancelacionPedidoHash() => r'ed9b94270a98d54b65efe7af54fc936a9eb886de';
+String _$cancelacionPedidoHash() => r'5031fe0cae8438b445f7bcc13d62014e526e87f5';
 
 /// Cancela pedidos de la bodega. Un pedido a la vez: mientras hay una
 /// cancelación en curso, [state] es `true` y otra se ignora.

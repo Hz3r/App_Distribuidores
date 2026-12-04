@@ -8,8 +8,9 @@ import '../../../shared/fechas.dart';
 import '../../../shared/lectura_vigente.dart';
 import '../../../shared/tema_app.dart';
 import '../../catalogo/presentation/widgets/mensaje_estado.dart';
-import '../../comprobantes/presentation/seccion_aviso_pago.dart';
+import '../../comprobantes/presentation/seccion_pagos_pedido.dart';
 import '../../inicio/presentation/inicio_providers.dart';
+import '../../pagos/presentation/cuenta_providers.dart';
 import '../../sesion/presentation/sesion_activa.dart';
 import '../domain/linea_tiempo.dart';
 import '../domain/textos_pedido.dart';
@@ -17,6 +18,8 @@ import 'accion_repetir.dart';
 import 'pedidos_providers.dart';
 import 'widgets/etiqueta_estado.dart';
 import 'widgets/linea_tiempo_pedido.dart';
+import '../../usuarios_negocio/presentation/usuarios_negocio_providers.dart';
+import '../domain/autor_pedido.dart';
 
 /// Máximo de caracteres del motivo de una cancelación.
 const maxMotivoCancelacion = 200;
@@ -47,7 +50,11 @@ class _DetallePedidoScreenState extends ConsumerState<DetallePedidoScreen> {
   /// sigue mostrando lo que había.
   Future<void> _recargar() async {
     final mensajero = ScaffoldMessenger.of(context);
-    ref.invalidate(pedidoPorIdProvider(widget.pedidoId));
+    ref
+      ..invalidate(pedidoPorIdProvider(widget.pedidoId))
+      ..invalidate(pagosDePedidoProvider(widget.pedidoId));
+    // El pedido pudo cambiar de saldo: la deuda de Perfil e Inicio también.
+    invalidarCuenta(ref.invalidate);
     try {
       await ref.read(pedidoPorIdProvider(widget.pedidoId).future);
     } catch (_) {
@@ -198,9 +205,15 @@ class _Detalle extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 8, bottom: 12),
-          child: Text(
-            fechaCorta(pedido.creadoEn, ahora: ahora),
-            style: textos.bodyLarge?.copyWith(color: ColoresApp.textoSuave),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                fechaCorta(pedido.creadoEn, ahora: ahora),
+                style: textos.bodyLarge?.copyWith(color: ColoresApp.textoSuave),
+              ),
+              _AutorDelPedido(creadoPor: pedido.creadoPor),
+            ],
           ),
         ),
         _Tarjeta(
@@ -253,8 +266,8 @@ class _Detalle extends StatelessWidget {
             ],
           ),
         ),
-        // "Ya pagué" y los comprobantes enviados (migración 11).
-        SeccionAvisoPago(pedido: pedido),
+        // "Ya pagué", los pagos registrados y los comprobantes enviados.
+        SeccionPagosPedido(pedido: pedido),
         const SizedBox(height: 20),
         FilledButton(onPressed: alRepetir, child: const Text('Repetir pedido')),
         if (pedido.estado == EstadoPedido.recibido) ...[
@@ -277,6 +290,25 @@ class _Detalle extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// "Pedido por Ana Torres", "Pedido por ti" o "Pedido por tu distribuidor",
+/// bajo la fecha. No ocupa lugar mientras no se sabe quién fue.
+class _AutorDelPedido extends ConsumerWidget {
+  const _AutorDelPedido({required this.creadoPor});
+
+  final String? creadoPor;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final autor = observarAutorDePedido(ref, creadoPor);
+    if (autor == null) return const SizedBox.shrink();
+    return Text(
+      autorEnDetalle(autor),
+      style: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(color: ColoresApp.textoSuave),
     );
   }
 }

@@ -40,12 +40,12 @@ class _Marcador extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: ColoresApp.azulSuave,
+      color: context.marca.suave,
       child: Center(
         child: Icon(
           Icons.inventory_2_outlined,
           size: tamanoIcono,
-          color: ColoresApp.azul,
+          color: context.marca.texto,
         ),
       ),
     );

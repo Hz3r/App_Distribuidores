@@ -828,6 +828,33 @@ Se guarda en `distribuidores.config_tema` (jsonb):
 - El panel valida `nombre` (hasta 80 caracteres; vacío = se usa `distribuidores.nombre`) y los
   colores en `#RRGGBB` mayúsculas antes de guardar. La BD no revisa el contenido del JSON.
 
+**Cómo lo usa la app móvil** (`apps/app_movil/lib/src/shared/tema_app.dart`):
+
+- El tema de la app sale del `config_tema` del distribuidor con el que se está dentro (viaja
+  embebido en la membresía). Sin distribuidor (bienvenida, registro, ingreso) son los colores
+  de la app. Al cambiar de distribuidor cambia la marca.
+- De los dos colores se derivan los demás (`ColoresMarca`, que se lee con `context.marca`):
+
+  | Color | De dónde sale | Dónde se ve |
+  |---|---|---|
+  | `primario` | `color_primario` | Botones, opciones elegidas, bordes activos, logo sin imagen |
+  | `sobrePrimario` | blanco u oscuro, el de más contraste | Texto e iconos encima del primario |
+  | `suave` | el primario al 12 % sobre blanco | Fondos: avatar, tramo de precio elegido, avisos |
+  | `texto` | el primario, oscurecido si hace falta para llegar a contraste 4.5 | Texto, iconos y enlaces sobre blanco |
+  | `secundario` | `color_secundario` | Insignia del carrito |
+  | `sobreSecundario` | blanco u oscuro | El número de esa insignia |
+
+  Así un color claro (un amarillo) no deja botones ni textos ilegibles.
+- Los colores de significado fijo no cambian con la marca: rojo de error, verde de éxito, grises.
+- Un color que no tenga la forma `#RRGGBB` (el panel lo valida, la BD no) se reemplaza por el de
+  la app; no rompe nada. Un `config_tema` vacío (`{}`) usa los valores por defecto del modelo
+  `ConfigTema` (`#1F3A5F` y `#F2A900`).
+- `logo_url` se muestra en el encabezado del inicio (`LogoDistribuidor`); sin logo, un icono de
+  tienda sobre el primario.
+- **Cuándo llegan los cambios del panel:** al abrir la app, al cambiar de distribuidor y al
+  deslizar hacia abajo en el inicio (relee las membresías sin vaciar el carrito). No hay
+  Realtime sobre `distribuidores`.
+
 ---
 
 ## 7. Rol del usuario en la app

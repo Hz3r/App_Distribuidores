@@ -330,7 +330,7 @@ class _Contenido extends StatelessWidget {
           Text(
             linea,
             style: textos.labelMedium?.copyWith(
-              color: ColoresApp.azul,
+              color: context.marca.texto,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.6,
             ),
@@ -369,16 +369,16 @@ class _Contenido extends StatelessWidget {
                   showCheckmark: false,
                   onSelected: (_) => alElegirPresentacion(p),
                   backgroundColor: Colors.white,
-                  selectedColor: ColoresApp.azul,
+                  selectedColor: context.marca.primario,
                   labelStyle: TextStyle(
                     color: p.id == vista.elegida.id
-                        ? Colors.white
+                        ? context.marca.sobrePrimario
                         : ColoresApp.texto,
                     fontWeight: FontWeight.w600,
                   ),
                   side: BorderSide(
                     color: p.id == vista.elegida.id
-                        ? ColoresApp.azul
+                        ? context.marca.primario
                         : ColoresApp.borde,
                   ),
                   shape: const StadiumBorder(),
@@ -476,9 +476,9 @@ class FilaTramo extends StatelessWidget {
     final fila = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: resaltada ? ColoresApp.azulSuave : Colors.white,
+        color: resaltada ? context.marca.suave : Colors.white,
         border: Border.all(
-          color: resaltada ? ColoresApp.azul : ColoresApp.borde,
+          color: resaltada ? context.marca.primario : ColoresApp.borde,
         ),
         borderRadius: BorderRadius.circular(10),
       ),
@@ -714,10 +714,12 @@ class _SelectorCantidad extends StatelessWidget {
             tooltip: 'Sumar uno',
             onPressed: alSumar,
             style: IconButton.styleFrom(
-              backgroundColor: ColoresApp.azul,
-              foregroundColor: Colors.white,
-              disabledBackgroundColor: ColoresApp.azulSuave,
-              disabledForegroundColor: ColoresApp.azul.withValues(alpha: 0.45),
+              backgroundColor: context.marca.primario,
+              foregroundColor: context.marca.sobrePrimario,
+              disabledBackgroundColor: context.marca.suave,
+              disabledForegroundColor: context.marca.texto.withValues(
+                alpha: 0.45,
+              ),
             ),
             icon: const Icon(Icons.add),
           ),

@@ -338,7 +338,7 @@ class _SeccionComprobante extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: adjunto ? ColoresApp.fondoExito : ColoresApp.azulSuave,
+        color: adjunto ? ColoresApp.fondoExito : context.marca.suave,
         borderRadius: BorderRadius.circular(radioApp),
       ),
       child: Column(
@@ -472,13 +472,17 @@ class _Opciones<T> extends StatelessWidget {
                 ? null
                 : (_) => alElegir!(valor),
             backgroundColor: Colors.white,
-            selectedColor: ColoresApp.azul,
+            selectedColor: context.marca.primario,
             labelStyle: TextStyle(
-              color: valor == elegido ? Colors.white : ColoresApp.texto,
+              color: valor == elegido
+                  ? context.marca.sobrePrimario
+                  : ColoresApp.texto,
               fontWeight: FontWeight.w600,
             ),
             side: BorderSide(
-              color: valor == elegido ? ColoresApp.azul : ColoresApp.borde,
+              color: valor == elegido
+                  ? context.marca.primario
+                  : ColoresApp.borde,
             ),
             shape: const StadiumBorder(),
           ),

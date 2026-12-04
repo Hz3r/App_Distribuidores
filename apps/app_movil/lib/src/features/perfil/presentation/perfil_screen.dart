@@ -356,7 +356,7 @@ class _FotoEditable extends StatelessWidget {
               width: 24,
               height: 24,
               decoration: BoxDecoration(
-                color: ColoresApp.azul,
+                color: context.marca.texto,
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white, width: 2),
               ),

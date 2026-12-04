@@ -10,8 +10,8 @@ import 'src/features/sesion/presentation/sesion_activa.dart';
 import 'src/router/app_router.dart';
 import 'src/shared/tema_app.dart';
 
-/// Raíz de la app móvil. El tema se reemplazará con el ConfigTema del
-/// distribuidor.
+/// Raíz de la app móvil. El tema sale del `config_tema` del distribuidor
+/// activo: el color que elige en su panel es el de la app de sus clientes.
 class AppMovil extends ConsumerStatefulWidget {
   const AppMovil({super.key});
 
@@ -54,7 +54,13 @@ class _AppMovilState extends ConsumerState<AppMovil> {
     return MaterialApp.router(
       title: 'Distribuidores',
       debugShowCheckedModeBanner: false,
-      theme: temaApp(),
+      // Los colores del distribuidor con el que se está dentro; sin uno
+      // (bienvenida, registro, ingreso), los de la app.
+      theme: temaApp(
+        ref.watch(
+          membresiaActivaProvider.select((m) => m?.distribuidor?.configTema),
+        ),
+      ),
       scaffoldMessengerKey: _avisos,
       routerConfig: router,
     );

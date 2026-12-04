@@ -95,12 +95,14 @@ class _Chip extends StatelessWidget {
       showCheckmark: false,
       onSelected: (_) => alElegir(filtro),
       backgroundColor: Colors.white,
-      selectedColor: ColoresApp.azul,
+      selectedColor: context.marca.primario,
       labelStyle: TextStyle(
-        color: activo ? Colors.white : ColoresApp.texto,
+        color: activo ? context.marca.sobrePrimario : ColoresApp.texto,
         fontWeight: FontWeight.w600,
       ),
-      side: BorderSide(color: activo ? ColoresApp.azul : ColoresApp.borde),
+      side: BorderSide(
+        color: activo ? context.marca.primario : ColoresApp.borde,
+      ),
       shape: const StadiumBorder(),
     );
   }

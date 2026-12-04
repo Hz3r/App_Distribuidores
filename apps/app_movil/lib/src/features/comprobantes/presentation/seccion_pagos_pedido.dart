@@ -252,7 +252,7 @@ class _EtiquetaComprobante extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (fondo, color) = switch (estado) {
-      EstadoComprobante.pendiente => (ColoresApp.azulSuave, ColoresApp.azul),
+      EstadoComprobante.pendiente => (context.marca.suave, context.marca.texto),
       EstadoComprobante.aprobado => (ColoresApp.fondoExito, ColoresApp.exito),
       EstadoComprobante.rechazado => (ColoresApp.fondoError, ColoresApp.error),
     };

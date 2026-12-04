@@ -7,6 +7,7 @@ import 'package:panel_web/src/features/configuracion/domain/configuracion_reposi
 import 'package:panel_web/src/features/configuracion/domain/plan_vigente.dart';
 import 'package:panel_web/src/features/configuracion/presentation/configuracion_screen.dart';
 import 'package:panel_web/src/features/configuracion/presentation/vista_previa_app.dart';
+import 'package:panel_web/src/features/configuracion/presentation/vista_previa_panel.dart';
 
 import '../soporte/dobles_clientes.dart';
 import '../soporte/dobles_configuracion.dart';
@@ -52,6 +53,28 @@ Future<void> irA(WidgetTester tester, String pestana) async {
   await tester.tap(find.widgetWithText(Tab, pestana));
   await tester.pumpAndSettle();
 }
+
+const textoInterruptor = 'Usar la misma marca en tu panel y en la app';
+
+Finder interruptor() => find.widgetWithText(SwitchListTile, textoInterruptor);
+
+bool marcaUnica(WidgetTester tester) =>
+    tester.widget<SwitchListTile>(interruptor()).value;
+
+/// Lo que hay dentro de la tarjeta con ese título.
+Finder enSeccion(String titulo, Finder buscado) => find.descendant(
+  of: find.ancestor(
+    of: find.text(titulo),
+    matching: find.byKey(ValueKey('seccion $titulo')),
+  ),
+  matching: buscado,
+);
+
+VistaPreviaApp vistaApp(WidgetTester tester) =>
+    tester.widget<VistaPreviaApp>(find.byType(VistaPreviaApp));
+
+VistaPreviaPanel vistaPanel(WidgetTester tester) =>
+    tester.widget<VistaPreviaPanel>(find.byType(VistaPreviaPanel));
 
 Future<void> tocar(WidgetTester tester, Finder boton) async {
   await tester.ensureVisible(boton);
@@ -222,7 +245,10 @@ void main() {
             'object/public/catalogo/d1/marca/logo-nuevo-1.png #0F766E #F2A900',
       ]);
       expect(
-        find.text('Guardamos tu marca. Tus clientes la verán en la app.'),
+        find.text(
+          'Guardamos tu marca. Ya se ve en tu panel y tus clientes la verán '
+          'en la app.',
+        ),
         findsOneWidget,
       );
       expect(textoDe(tester, 'Código del color principal'), '#0F766E');
@@ -299,6 +325,196 @@ void main() {
       expect(find.byType(VistaPreviaApp), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('Marca general o individual', () {
+    testWidgets('con una sola marca, el panel y la app muestran los mismos '
+        'colores', (tester) async {
+      await montar(
+        tester,
+        tema: const ConfigTema(
+          colorPrimario: '#15803D',
+          colorSecundario: '#F2A900',
+        ),
+      );
+      await irA(tester, 'Marca');
+
+      expect(marcaUnica(tester), isTrue);
+      expect(find.text('Tu panel'), findsOneWidget);
+      expect(find.text('App de tus clientes'), findsOneWidget);
+      expect(vistaPanel(tester).colorPrimario, '#15803D');
+      expect(vistaApp(tester).colorPrimario, const Color(0xFF15803D));
+
+      await tocar(tester, find.byTooltip('Turquesa').first);
+      expect(vistaPanel(tester).colorPrimario, '#0F766E');
+      expect(vistaApp(tester).colorPrimario, const Color(0xFF0F766E));
+    });
+
+    testWidgets('al separar las marcas, la app empieza con la del panel y se '
+        'guardan las dos', (tester) async {
+      final repositorio = await montar(
+        tester,
+        tema: const ConfigTema(
+          colorPrimario: '#15803D',
+          colorSecundario: '#F2A900',
+        ),
+      );
+      await irA(tester, 'Marca');
+
+      await tocar(tester, interruptor());
+
+      expect(marcaUnica(tester), isFalse);
+      expect(
+        textoDe(tester, 'Código del color principal del panel'),
+        '#15803D',
+      );
+      expect(
+        textoDe(tester, 'Código del color principal de la app'),
+        '#15803D',
+      );
+      await tester.enterText(
+        campo('Código del color principal de la app'),
+        '#c2410c',
+      );
+      await tester.pump();
+      expect(vistaPanel(tester).colorPrimario, '#15803D');
+      expect(vistaApp(tester).colorPrimario, const Color(0xFFC2410C));
+
+      await tocar(tester, find.text('Guardar cambios'));
+
+      expect(repositorio.llamadas, [
+        'guardarTema d1 nombre= logo=null #15803D #F2A900 '
+            'app: logo=null #C2410C #F2A900',
+      ]);
+      expect(
+        find.text(
+          'Guardamos tus marcas. Ya se ve la de tu panel y tus clientes '
+          'verán la suya en la app.',
+        ),
+        findsOneWidget,
+      );
+      expect(botonGuardar(tester).onPressed, isNull);
+    });
+
+    testWidgets('con marcas separadas guardadas, cada bloque y su vista previa '
+        'muestran la suya', (tester) async {
+      await montar(
+        tester,
+        tema: const ConfigTema(
+          colorPrimario: '#15803D',
+          app: MarcaApp(colorPrimario: '#C2410C', colorSecundario: '#5B21B6'),
+        ),
+      );
+      await irA(tester, 'Marca');
+
+      expect(marcaUnica(tester), isFalse);
+      expect(
+        textoDe(tester, 'Código del color principal del panel'),
+        '#15803D',
+      );
+      expect(
+        textoDe(tester, 'Código del color secundario de la app'),
+        '#5B21B6',
+      );
+      expect(vistaPanel(tester).colorPrimario, '#15803D');
+      expect(vistaApp(tester).colorPrimario, const Color(0xFFC2410C));
+      expect(botonGuardar(tester).onPressed, isNull);
+    });
+
+    testWidgets('en modo individual, el logo de la app se elige aparte', (
+      tester,
+    ) async {
+      final selector = SelectorImagenDoble(
+        siguiente: ImagenElegida(nombre: 'logo.png', bytes: pngDePrueba),
+      );
+      final repositorio = await montar(
+        tester,
+        tema: const ConfigTema(
+          logoUrl: urlLogoD1,
+          app: MarcaApp(logoUrl: urlLogoD1),
+        ),
+        selector: selector,
+        ajustador: AjustadorDoble(),
+      );
+      await irA(tester, 'Marca');
+
+      await tocar(
+        tester,
+        enSeccion('App de tus clientes', find.text('Cambiar logo')),
+      );
+      await tocar(tester, find.text('Guardar cambios'));
+
+      expect(repositorio.llamadas, [
+        'subirLogo d1 png ${pngDePrueba.length}',
+        'guardarTema d1 nombre= logo=$urlLogoD1 #1F3A5F #F2A900 '
+            'app: logo=https://demo.supabase.co/storage/v1/object/public/'
+            'catalogo/d1/marca/logo-nuevo-1.png #1F3A5F #F2A900',
+      ]);
+    });
+
+    testWidgets('volver a una sola marca avisa que la app usará la del panel '
+        'y guarda sin la de la app', (tester) async {
+      final repositorio = await montar(
+        tester,
+        tema: const ConfigTema(
+          colorPrimario: '#15803D',
+          app: MarcaApp(colorPrimario: '#C2410C'),
+        ),
+      );
+      await irA(tester, 'Marca');
+      const aviso =
+          'Al guardar, la app de tus clientes dejará su marca propia y usará '
+          'la de tu panel.';
+      expect(find.text(aviso), findsNothing);
+
+      await tocar(tester, interruptor());
+
+      expect(find.text(aviso), findsOneWidget);
+      expect(vistaApp(tester).colorPrimario, const Color(0xFF15803D));
+      await tocar(tester, find.text('Guardar cambios'));
+      expect(repositorio.llamadas, [
+        'guardarTema d1 nombre= logo=null #15803D #F2A900',
+      ]);
+    });
+
+    testWidgets('Descartar vuelve al modo y a los colores guardados', (
+      tester,
+    ) async {
+      await montar(tester, tema: const ConfigTema(colorPrimario: '#15803D'));
+      await irA(tester, 'Marca');
+      await tocar(tester, interruptor());
+      await tester.enterText(
+        campo('Código del color principal de la app'),
+        '#C2410C',
+      );
+      await tester.pump();
+
+      await tocar(tester, find.text('Descartar'));
+
+      expect(marcaUnica(tester), isTrue);
+      expect(vistaApp(tester).colorPrimario, const Color(0xFF15803D));
+      expect(botonGuardar(tester).onPressed, isNull);
+    });
+
+    for (final (nombre, tamano) in [
+      ('tablet', const Size(800, 1000)),
+      ('celular', const Size(390, 800)),
+    ]) {
+      testWidgets('en $nombre, con marcas separadas no hay desbordes', (
+        tester,
+      ) async {
+        await montar(
+          tester,
+          tema: const ConfigTema(app: MarcaApp(colorPrimario: '#C2410C')),
+          tamano: tamano,
+        );
+        await irA(tester, 'Marca');
+
+        expect(find.byType(VistaPreviaPanel), findsOneWidget);
+        expect(find.byType(VistaPreviaApp), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('Plan', () {

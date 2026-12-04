@@ -14,6 +14,20 @@ class DatosNegocio {
   final String? telefono;
 }
 
+/// Marca propia de la app de los clientes, tal como se eligió en la pestaña
+/// Marca (modo individual). El [logo] se compara con el que usa la app hoy.
+class DatosMarcaApp {
+  const DatosMarcaApp({
+    required this.colorPrimario,
+    required this.colorSecundario,
+    required this.logo,
+  });
+
+  final String colorPrimario;
+  final String colorSecundario;
+  final CambioImagen logo;
+}
+
 /// Imagen elegida por la persona, aún sin subir.
 class ImagenElegida {
   const ImagenElegida({required this.nombre, required this.bytes});

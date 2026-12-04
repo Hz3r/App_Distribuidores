@@ -75,36 +75,58 @@ class AccionesConfiguracion {
         .actualizarDistribuidor(actualizado);
   }
 
-  /// Guarda nombre comercial, colores y logo. Si se sube un logo nuevo y
-  /// luego falla el guardado, borra lo subido; si todo sale bien, borra el
-  /// logo anterior (solo si lo subió el panel).
+  /// Guarda nombre comercial, colores y logo. Con [app], la app de los
+  /// clientes lleva esa otra marca (modo individual); sin ella, la misma del
+  /// panel.
+  ///
+  /// Si se suben logos y luego algo falla, borra lo subido. Si todo sale
+  /// bien, borra los logos que ya no usa ni el panel ni la app (solo los que
+  /// subió el panel).
   Future<void> guardarMarca({
     required String nombreComercial,
     required String colorPrimario,
     required String colorSecundario,
     required CambioImagen logo,
+    DatosMarcaApp? app,
   }) async {
     final distribuidor = _distribuidor;
-    final anterior = distribuidor.configTema.logoUrl;
+    final anterior = distribuidor.configTema;
+    // Antes de subir nada: un archivo que no sirve no llega a Storage.
+    for (final cambio in [logo, ?app?.logo]) {
+      if (cambio case NuevaImagen(:final bytes)
+          when tipoDeImagen(bytes) == null || validarLogo(bytes) != null) {
+        throw const ErrorConfiguracion(MotivoErrorConfiguracion.datoInvalido);
+      }
+    }
 
-    String? subido;
-    final String? logoUrl;
-    switch (logo) {
-      case MantenerImagen():
-        logoUrl = anterior;
-      case QuitarImagen():
-        logoUrl = null;
-      case NuevaImagen(:final bytes):
-        final tipo = tipoDeImagen(bytes);
-        if (tipo == null || validarLogo(bytes) != null) {
-          throw const ErrorConfiguracion(MotivoErrorConfiguracion.datoInvalido);
-        }
-        subido = await _repositorio.subirLogo(distribuidor.id, bytes, tipo);
-        logoUrl = subido;
+    final subidos = <String>[];
+    Future<String?> resolver(CambioImagen cambio, String? actual) async {
+      switch (cambio) {
+        case MantenerImagen():
+          return actual;
+        case QuitarImagen():
+          return null;
+        case NuevaImagen(:final bytes):
+          final url = await _repositorio.subirLogo(
+            distribuidor.id,
+            bytes,
+            tipoDeImagen(bytes)!,
+          );
+          subidos.add(url);
+          return url;
+      }
     }
 
     final Distribuidor actualizado;
     try {
+      final logoUrl = await resolver(logo, anterior.logoUrl);
+      final marcaApp = app == null
+          ? null
+          : MarcaApp(
+              logoUrl: await resolver(app.logo, anterior.marcaDeLaApp.logoUrl),
+              colorPrimario: app.colorPrimario,
+              colorSecundario: app.colorSecundario,
+            );
       actualizado = await _repositorio.guardarTema(
         distribuidor.id,
         ConfigTema(
@@ -112,20 +134,27 @@ class AccionesConfiguracion {
           logoUrl: logoUrl,
           colorPrimario: colorPrimario,
           colorSecundario: colorSecundario,
+          app: marcaApp,
         ),
       );
     } catch (_) {
-      if (subido != null) await _borrarSinFallar(subido, distribuidor.id);
+      for (final url in subidos) {
+        await _borrarSinFallar(url, distribuidor.id);
+      }
       rethrow;
     }
 
     _ref
         .read(controlAccesoProvider.notifier)
         .actualizarDistribuidor(actualizado);
-    if (anterior != null && anterior != logoUrl) {
-      await _borrarSinFallar(anterior, distribuidor.id);
+    final enUso = _logosDe(actualizado.configTema);
+    for (final url in _logosDe(anterior).difference(enUso)) {
+      await _borrarSinFallar(url, distribuidor.id);
     }
   }
+
+  /// Logos que usa una marca: el del panel y el de la app.
+  Set<String> _logosDe(ConfigTema tema) => {?tema.logoUrl, ?tema.app?.logoUrl};
 
   /// Borra un logo que ya no se usa. Si falla, solo queda un archivo
   /// huérfano en el bucket: se registra y no se molesta a la persona.

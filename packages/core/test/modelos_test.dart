@@ -277,6 +277,75 @@ void main() {
     });
   });
 
+  group('Marca general o individual (config_tema.app)', () {
+    test('sin "app", la marca es la misma en el panel y en la app', () {
+      final tema = ConfigTema.fromJson(<String, dynamic>{
+        'nombre': 'Licores del Norte',
+        'logo_url': 'https://ejemplo.test/logo.png',
+        'color_primario': '#15803D',
+        'color_secundario': '#F2A900',
+      });
+
+      expect(tema.app, isNull);
+      expect(tema.esIndividual, isFalse);
+      expect(
+        tema.marcaDeLaApp,
+        const MarcaApp(
+          logoUrl: 'https://ejemplo.test/logo.png',
+          colorPrimario: '#15803D',
+          colorSecundario: '#F2A900',
+        ),
+      );
+    });
+
+    test('con "app", la app usa su propia marca y el panel la de arriba', () {
+      final tema = ConfigTema.fromJson(<String, dynamic>{
+        'nombre': 'Licores del Norte',
+        'logo_url': 'https://ejemplo.test/panel.png',
+        'color_primario': '#15803D',
+        'color_secundario': '#F2A900',
+        'app': <String, dynamic>{
+          'logo_url': 'https://ejemplo.test/app.png',
+          'color_primario': '#C2410C',
+          'color_secundario': '#5B21B6',
+        },
+      });
+
+      expect(tema.esIndividual, isTrue);
+      expect(tema.colorPrimario, '#15803D');
+      expect(tema.logoUrl, 'https://ejemplo.test/panel.png');
+      expect(tema.marcaDeLaApp.colorPrimario, '#C2410C');
+      expect(tema.marcaDeLaApp.colorSecundario, '#5B21B6');
+      expect(tema.marcaDeLaApp.logoUrl, 'https://ejemplo.test/app.png');
+    });
+
+    test('una "app" vacía se lee con los colores por defecto y sin logo', () {
+      final tema = ConfigTema.fromJson(<String, dynamic>{
+        'app': <String, dynamic>{},
+      });
+
+      expect(tema.marcaDeLaApp, const MarcaApp());
+      expect(tema.marcaDeLaApp.colorPrimario, '#1F3A5F');
+      expect(tema.marcaDeLaApp.logoUrl, isNull);
+    });
+
+    test('al guardar, "app" va como objeto en snake_case, y sin ella no se '
+        'escribe la clave', () {
+      const individual = ConfigTema(
+        colorPrimario: '#15803D',
+        app: MarcaApp(logoUrl: 'https://ejemplo.test/app.png'),
+      );
+      const general = ConfigTema(colorPrimario: '#15803D');
+
+      expect(individual.toJson()['app'], <String, dynamic>{
+        'logo_url': 'https://ejemplo.test/app.png',
+        'color_primario': '#1F3A5F',
+        'color_secundario': '#F2A900',
+      });
+      expect(general.toJson().containsKey('app'), isFalse);
+    });
+  });
+
   group('Catálogo e inventario', () {
     test('Categoria lee una fila de categorias', () {
       final categoria = Categoria.fromJson(<String, dynamic>{

@@ -1209,8 +1209,9 @@ Termina con `TODO OK`. En CI corre en el job `sql` de `.github/workflows/ci.yml`
 ## 9. Pendientes
 
 - [ ] `app_movil` no aplica todavía los colores ni el logo de `config_tema`: usa colores fijos.
-- [ ] Validación en el navegador, con la marca real de DEV, de los colores de la marca en el
-      panel.
+- [x] Validación en el navegador, con la marca real de DEV, de los colores de la marca en el
+      panel: hecha el 2026-12-04 con Licores del Norte (naranja con morado y luego verde con
+      dorado) en Dashboard, Pedidos y Configuración.
 - [ ] Validación sobre Supabase real de las direcciones de entrega en el panel: en DEV todavía
       no hay ninguna `direcciones_entrega`; falta ver la ficha y "Nuevo pedido" con una dirección
       creada desde la app.

@@ -134,6 +134,7 @@ class TarjetaComprobante extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final (texto, tono) = etiquetaDeComprobante(comprobante.estado);
     final pendiente = comprobante.estado == EstadoComprobante.pendiente;
     final aprobable = sePuedeAprobar(comprobante, pedido);
@@ -141,7 +142,7 @@ class TarjetaComprobante extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: pendiente ? ColoresPanel.primario100 : ColoresPanel.neutro50,
+        color: pendiente ? paleta.primario100 : ColoresPanel.neutro50,
         borderRadius: BorderRadius.circular(12),
       ),
       padding: const EdgeInsets.all(12),
@@ -394,6 +395,7 @@ class AvisoComprobantes extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final paleta = PaletaPanel.de(context);
     final pendientes =
         ref.watch(comprobantesPendientesProvider).value ??
         const <ComprobantePorRevisar>[];
@@ -404,23 +406,20 @@ class AvisoComprobantes extends ConsumerWidget {
         liveRegion: true,
         child: Container(
           decoration: BoxDecoration(
-            color: ColoresPanel.primario100,
+            color: paleta.primario100,
             borderRadius: BorderRadius.circular(12),
           ),
           padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
           child: Row(
             children: [
-              const Icon(
-                Icons.fact_check_outlined,
-                color: ColoresPanel.primario700,
-              ),
+              Icon(Icons.fact_check_outlined, color: paleta.primario700),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   '${cantidadDeComprobantes(pendientes.length)} por revisar',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: ColoresPanel.primario900,
+                    color: paleta.primario900,
                   ),
                 ),
               ),

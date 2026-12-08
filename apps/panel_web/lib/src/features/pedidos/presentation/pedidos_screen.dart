@@ -586,6 +586,7 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
   ];
 
   List<Widget> _celdas(Pedido pedido, Map<String, String> nombreCliente) {
+    final paleta = PaletaPanel.de(context);
     final lineas = pedido.items.length;
     return [
       Column(
@@ -594,9 +595,9 @@ class _PedidosScreenState extends ConsumerState<PedidosScreen> {
         children: [
           Text(
             '#${pedido.numero}',
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w700,
-              color: ColoresPanel.primario500,
+              color: paleta.primarioTexto,
             ),
           ),
           Text(

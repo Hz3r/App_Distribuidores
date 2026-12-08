@@ -333,7 +333,6 @@ class _Reporte {
   Widget _barra(FilaReporte fila, int parte) => BarraDegradada(
     valor: parte / 100,
     etiqueta: 'Parte del total de ${fila.nombre}',
-    color: ColoresPanel.primario500,
   );
 
   /// Una fila del reporte como tarjeta, para celular.

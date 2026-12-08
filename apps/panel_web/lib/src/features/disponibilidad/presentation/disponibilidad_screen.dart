@@ -274,7 +274,7 @@ class _DisponibilidadScreenState extends ConsumerState<DisponibilidadScreen> {
 Color _colorDe(Producto producto) => switch (nivelDe(producto)) {
   NivelDisponibilidad.agotado => ColoresPanel.peligro500,
   NivelDisponibilidad.bajo => ColoresPanel.aviso500,
-  NivelDisponibilidad.normal => ColoresPanel.acento500,
+  NivelDisponibilidad.normal => ColoresPanel.disponible500,
 };
 
 String _unidadDe(Producto producto) => producto.activo

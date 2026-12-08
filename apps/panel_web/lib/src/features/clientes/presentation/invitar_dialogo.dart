@@ -186,6 +186,7 @@ class _InvitarDialogoState extends ConsumerState<InvitarDialogo> {
   }
 
   Widget _mostrar(BuildContext context, Invitacion invitacion) {
+    final paleta = PaletaPanel.de(context);
     final tema = Theme.of(context);
     final negocio = _cliente?.nombreNegocio ?? 'tu cliente';
     final distribuidor =
@@ -207,7 +208,7 @@ class _InvitarDialogoState extends ConsumerState<InvitarDialogo> {
           children: [
             Container(
               decoration: BoxDecoration(
-                color: ColoresPanel.primario900,
+                color: paleta.primario900,
                 borderRadius: BorderRadius.circular(16),
               ),
               padding: const EdgeInsets.all(20),
@@ -216,10 +217,7 @@ class _InvitarDialogoState extends ConsumerState<InvitarDialogo> {
                 children: [
                   Text(
                     negocio,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: ColoresPanel.primario100,
-                    ),
+                    style: TextStyle(fontSize: 13, color: paleta.primario100),
                   ),
                   const SizedBox(height: 4),
                   SelectableText(
@@ -234,9 +232,9 @@ class _InvitarDialogoState extends ConsumerState<InvitarDialogo> {
                   const SizedBox(height: 4),
                   Text(
                     'Sirve una sola vez · vence el $vence',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: ColoresPanel.acento500,
+                      color: paleta.acentoSobreOscuro,
                     ),
                   ),
                 ],

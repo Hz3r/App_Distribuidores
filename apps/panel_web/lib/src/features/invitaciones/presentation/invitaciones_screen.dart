@@ -548,6 +548,7 @@ class _Codigo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     return Text(
       fila.invitacion.codigo,
       maxLines: 1,
@@ -555,7 +556,7 @@ class _Codigo extends StatelessWidget {
         fontWeight: FontWeight.w700,
         letterSpacing: 1,
         color: fila.estado == EstadoInvitacion.vigente
-            ? ColoresPanel.primario500
+            ? paleta.primarioTexto
             : ColoresPanel.neutro500,
       ),
     );
@@ -568,22 +569,19 @@ class _Aviso extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     return Container(
       decoration: BoxDecoration(
-        color: ColoresPanel.primario50,
-        border: Border.all(color: ColoresPanel.primario100),
+        color: paleta.primario50,
+        border: Border.all(color: paleta.primario100),
         borderRadius: BorderRadius.circular(12),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.storefront_outlined,
-            size: 20,
-            color: ColoresPanel.primario700,
-          ),
-          SizedBox(width: 12),
+          Icon(Icons.storefront_outlined, size: 20, color: paleta.primario700),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               'Cada código sirve una sola vez. Tu cliente lo escribe en la '
@@ -591,7 +589,7 @@ class _Aviso extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 height: 1.4,
-                color: ColoresPanel.primario900,
+                color: paleta.primario900,
               ),
             ),
           ),
@@ -637,15 +635,16 @@ class _CodigoGenerado extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final boton = OutlinedButton.styleFrom(
       foregroundColor: ColoresPanel.blanco,
-      side: const BorderSide(color: ColoresPanel.primario700),
-      backgroundColor: ColoresPanel.primario700,
+      side: BorderSide(color: paleta.primario700),
+      backgroundColor: paleta.primario700,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     );
     return Container(
       decoration: BoxDecoration(
-        color: ColoresPanel.primario900,
+        color: paleta.primario900,
         borderRadius: BorderRadius.circular(16),
       ),
       padding: const EdgeInsets.fromLTRB(20, 12, 8, 16),
@@ -654,24 +653,24 @@ class _CodigoGenerado extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'CÓDIGO GENERADO',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 0.7,
-                    color: ColoresPanel.acento500,
+                    color: paleta.acentoSobreOscuro,
                   ),
                 ),
               ),
               IconButton(
                 tooltip: 'Ocultar el código generado',
                 onPressed: alCerrar,
-                icon: const Icon(
+                icon: Icon(
                   Icons.close_rounded,
                   size: 18,
-                  color: ColoresPanel.primario100,
+                  color: paleta.primario100,
                 ),
               ),
             ],
@@ -698,10 +697,7 @@ class _CodigoGenerado extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   '$negocio · vence el ${fechaCorta(invitacion.venceEn)}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: ColoresPanel.primario100,
-                  ),
+                  style: TextStyle(fontSize: 13, color: paleta.primario100),
                 ),
                 const SizedBox(height: 14),
                 Wrap(

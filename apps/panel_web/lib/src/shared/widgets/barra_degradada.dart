@@ -8,7 +8,7 @@ class BarraDegradada extends StatelessWidget {
   const BarraDegradada({
     required this.valor,
     required this.etiqueta,
-    this.color = ColoresPanel.primario500,
+    this.color,
     this.alto = 8,
     super.key,
   });
@@ -17,12 +17,15 @@ class BarraDegradada extends StatelessWidget {
 
   /// Qué mide, para lectores de pantalla.
   final String etiqueta;
-  final Color color;
+
+  /// Si no se da, el color principal de la marca.
+  final Color? color;
   final double alto;
 
   @override
   Widget build(BuildContext context) {
     final parte = valor.isNaN ? 0.0 : valor.clamp(0.0, 1.0);
+    final color = this.color ?? PaletaPanel.de(context).primario500;
     return Semantics(
       label: etiqueta,
       value: '${(parte * 100).round()}%',

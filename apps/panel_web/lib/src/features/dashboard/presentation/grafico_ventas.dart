@@ -84,6 +84,7 @@ class _Barra extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final pedidos = dia.pedidos == 1 ? '1 pedido' : '${dia.pedidos} pedidos';
     final descripcion =
         '${diaCorto(dia.dia)} ${dia.dia.day}: '
@@ -117,10 +118,12 @@ class _Barra extends StatelessWidget {
               Container(
                 width: GraficoVentas._anchoBarra,
                 height: alto,
-                decoration: const BoxDecoration(
-                  gradient: degradadoBarraVertical,
+                decoration: BoxDecoration(
+                  gradient: paleta.degradadoBarraVertical,
                   // Redondeada arriba, recta en la línea base.
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(4),
+                  ),
                 ),
               ),
             ],

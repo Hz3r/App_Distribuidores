@@ -36,6 +36,7 @@ class PanelShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final paleta = PaletaPanel.de(context);
     final acceso = ref.watch(controlAccesoProvider);
     final activa = acceso is ConAcceso ? acceso.activa : null;
     final variosDistribuidores =
@@ -66,7 +67,7 @@ class PanelShell extends ConsumerWidget {
             fit: StackFit.expand,
             children: [
               DecoratedBox(
-                decoration: const BoxDecoration(gradient: fondoDePagina),
+                decoration: BoxDecoration(gradient: paleta.fondoDePagina),
                 child: child,
               ),
               // Escucha los pedidos en vivo mientras el panel está abierto
@@ -111,7 +112,7 @@ class PanelShell extends ConsumerWidget {
     // Los pedidos por confirmar, también en la pestaña del navegador.
     return Title(
       title: tituloConPendientes(titulo, porConfirmar),
-      color: ColoresPanel.primario900,
+      color: paleta.primario900,
       child: pantalla,
     );
   }
@@ -175,6 +176,7 @@ class _MenuLateral extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final paleta = PaletaPanel.de(context);
     final rol = membresia?.rol;
     final distribuidor = membresia?.distribuidor;
     final actual = seccionDe(ubicacion);
@@ -185,7 +187,7 @@ class _MenuLateral extends ConsumerWidget {
     }
 
     return Material(
-      color: ColoresPanel.primario900,
+      color: paleta.primario900,
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
@@ -265,12 +267,15 @@ class _Marca extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final estado = this.estado;
     final logoUrl = this.logoUrl;
-    const icono = Icon(
+    // Sobre el recuadro del color secundario, el tono oscuro del menú: el
+    // mismo par que la insignia de pedidos, que siempre se lee.
+    final icono = Icon(
       Icons.storefront_outlined,
       size: 20,
-      color: ColoresPanel.blanco,
+      color: paleta.primario900,
     );
     final fila = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -281,7 +286,7 @@ class _Marca extends StatelessWidget {
             height: 36,
             decoration: BoxDecoration(
               color: logoUrl == null
-                  ? ColoresPanel.acento500
+                  ? paleta.acentoSobreOscuro
                   : ColoresPanel.blanco,
               borderRadius: BorderRadius.circular(10),
             ),
@@ -294,8 +299,8 @@ class _Marca extends StatelessWidget {
                     fit: BoxFit.contain,
                     semanticLabel: 'Logo de $nombre',
                     // Si el logo no carga, el ícono de siempre.
-                    errorBuilder: (_, _, _) => const ColoredBox(
-                      color: ColoresPanel.acento500,
+                    errorBuilder: (_, _, _) => ColoredBox(
+                      color: paleta.acentoSobreOscuro,
                       child: Center(child: icono),
                     ),
                   ),
@@ -318,10 +323,10 @@ class _Marca extends StatelessWidget {
                 if (estado != null)
                   Text(
                     estado,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: ColoresPanel.acento500,
+                      color: paleta.acentoSobreOscuro,
                     ),
                   ),
               ],
@@ -366,6 +371,7 @@ class _ItemMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Semantics(
@@ -376,7 +382,7 @@ class _ItemMenu extends StatelessWidget {
             : null,
         excludeSemantics: insignia > 0,
         child: Material(
-          color: activo ? ColoresPanel.primario700 : Colors.transparent,
+          color: activo ? paleta.primario700 : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
@@ -389,7 +395,7 @@ class _ItemMenu extends StatelessWidget {
                     seccion.icono,
                     size: 20,
                     color: activo
-                        ? ColoresPanel.acento500
+                        ? paleta.acentoSobreOscuro
                         : ColoresPanel.neutro300,
                   ),
                   const SizedBox(width: 12),
@@ -413,16 +419,16 @@ class _ItemMenu extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: ColoresPanel.acento500,
+                        color: paleta.acentoSobreOscuro,
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         insignia > 99 ? '99+' : '$insignia',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: ColoresPanel.primario900,
+                          color: paleta.primario900,
                         ),
                       ),
                     ),
@@ -455,14 +461,20 @@ class _Usuario extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final correo = this.correo;
     final rol = this.rol;
     final inicial = (correo == null || correo.isEmpty)
         ? '?'
         : correo[0].toUpperCase();
+    // Abierta, la tarjeta va sobre el color principal; si no, sobre su tono
+    // oscuro. Con una marca clara el texto pasa a oscuro para leerse.
+    final sobreClaro = activo && paleta.sobrePrimario != ColoresPanel.blanco;
+    final fuerte = sobreClaro ? paleta.sobrePrimario : ColoresPanel.blanco;
+    final tenue = sobreClaro ? ColoresPanel.neutro700 : ColoresPanel.neutro300;
 
     return Material(
-      color: activo ? ColoresPanel.primario500 : ColoresPanel.primario700,
+      color: activo ? paleta.primario500 : paleta.primario700,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.all(4),
@@ -483,13 +495,13 @@ class _Usuario extends StatelessWidget {
                         children: [
                           CircleAvatar(
                             radius: 16,
-                            backgroundColor: ColoresPanel.primario500,
+                            backgroundColor: paleta.primario500,
                             child: Text(
                               inicial,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: ColoresPanel.blanco,
+                                color: paleta.sobrePrimario,
                               ),
                             ),
                           ),
@@ -502,18 +514,18 @@ class _Usuario extends StatelessWidget {
                                   correo ?? 'Sesión iniciada',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
-                                    color: ColoresPanel.blanco,
+                                    color: fuerte,
                                   ),
                                 ),
                                 if (rol != null)
                                   Text(
                                     rol,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: ColoresPanel.neutro300,
+                                      color: tenue,
                                     ),
                                   ),
                               ],
@@ -529,11 +541,7 @@ class _Usuario extends StatelessWidget {
             IconButton(
               tooltip: 'Cerrar sesión',
               onPressed: alCerrarSesion,
-              icon: const Icon(
-                Icons.logout_rounded,
-                size: 18,
-                color: ColoresPanel.neutro300,
-              ),
+              icon: Icon(Icons.logout_rounded, size: 18, color: tenue),
             ),
           ],
         ),

@@ -7,7 +7,7 @@ enum TonoEtiqueta {
   exito(ColoresPanel.exito100, ColoresPanel.exito500),
   aviso(ColoresPanel.aviso100, ColoresPanel.aviso500),
   peligro(ColoresPanel.peligro100, ColoresPanel.peligro500),
-  info(ColoresPanel.primario100, ColoresPanel.primario700),
+  info(ColoresPanel.info100, ColoresPanel.info700),
   neutro(ColoresPanel.neutro100, ColoresPanel.neutro500);
 
   const TonoEtiqueta(this.fondo, this.texto);

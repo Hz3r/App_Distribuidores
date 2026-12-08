@@ -138,6 +138,7 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final tema = Theme.of(context);
     final clientes = [
       for (final c
@@ -386,7 +387,7 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
                       const SizedBox(height: 16),
                       Container(
                         decoration: BoxDecoration(
-                          color: ColoresPanel.primario50,
+                          color: paleta.primario50,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         padding: const EdgeInsets.all(12),
@@ -398,17 +399,15 @@ class _NuevoPedidoDialogoState extends ConsumerState<NuevoPedidoDialogo> {
                                     ? 'Total estimado'
                                     : 'Total estimado (este cliente tiene '
                                           'lista de precios: puede ser menor)',
-                                style: const TextStyle(
-                                  color: ColoresPanel.primario900,
-                                ),
+                                style: TextStyle(color: paleta.primario900),
                               ),
                             ),
                             Text(
                               total.formatoSoles,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,
-                                color: ColoresPanel.primario900,
+                                color: paleta.primario900,
                               ),
                             ),
                           ],

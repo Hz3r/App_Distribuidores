@@ -80,6 +80,7 @@ class _Pastilla extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final elegida = pastilla.seleccionada;
     final icono = pastilla.icono;
     return ChoiceChip(
@@ -94,10 +95,10 @@ class _Pastilla extends StatelessWidget {
       selected: elegida,
       onSelected: (_) => _alTocar(context),
       showCheckmark: false,
-      selectedColor: ColoresPanel.primario900,
+      selectedColor: paleta.primario900,
       backgroundColor: ColoresPanel.blanco,
       side: BorderSide(
-        color: elegida ? ColoresPanel.primario900 : ColoresPanel.neutro200,
+        color: elegida ? paleta.primario900 : ColoresPanel.neutro200,
       ),
       shape: const StadiumBorder(),
       labelStyle: TextStyle(

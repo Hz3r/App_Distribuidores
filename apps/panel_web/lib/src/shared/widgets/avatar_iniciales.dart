@@ -26,13 +26,14 @@ class AvatarIniciales extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     return ExcludeSemantics(
       child: Container(
         width: tamano,
         height: tamano,
         alignment: Alignment.center,
-        decoration: const BoxDecoration(
-          color: ColoresPanel.primario100,
+        decoration: BoxDecoration(
+          color: paleta.primario100,
           shape: BoxShape.circle,
         ),
         child: Text(
@@ -40,7 +41,7 @@ class AvatarIniciales extends StatelessWidget {
           style: TextStyle(
             fontSize: tamano * 0.36,
             fontWeight: FontWeight.w700,
-            color: ColoresPanel.primario700,
+            color: paleta.primario700,
           ),
         ),
       ),

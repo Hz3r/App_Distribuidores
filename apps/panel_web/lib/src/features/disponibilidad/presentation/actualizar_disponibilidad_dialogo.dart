@@ -114,6 +114,7 @@ class _ActualizarDisponibilidadDialogoState
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final producto = widget.producto;
     final tema = Theme.of(context);
     final resumen = _resumen();
@@ -157,7 +158,7 @@ class _ActualizarDisponibilidadDialogoState
                 Text(
                   resumen,
                   style: tema.textTheme.bodySmall?.copyWith(
-                    color: ColoresPanel.primario700,
+                    color: paleta.primario700,
                   ),
                 ),
               ],

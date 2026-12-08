@@ -106,6 +106,7 @@ class _Barra extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     return Semantics(
       label: barra.descripcion,
       child: Tooltip(
@@ -138,10 +139,10 @@ class _Barra extends StatelessWidget {
                   widthFactor: 0.6,
                   child: Container(
                     height: alto,
-                    decoration: const BoxDecoration(
-                      gradient: degradadoBarraVertical,
+                    decoration: BoxDecoration(
+                      gradient: paleta.degradadoBarraVertical,
                       // Redondeada arriba, recta en la línea base.
-                      borderRadius: BorderRadius.vertical(
+                      borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(4),
                       ),
                     ),

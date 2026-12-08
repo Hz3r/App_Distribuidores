@@ -827,6 +827,15 @@ Se guarda en `distribuidores.config_tema` (jsonb):
   copia vieja en caché; al reemplazarlo o quitarlo, el panel borra el archivo anterior.
 - El panel valida `nombre` (hasta 80 caracteres; vacío = se usa `distribuidores.nombre`) y los
   colores en `#RRGGBB` mayúsculas antes de guardar. La BD no revisa el contenido del JSON.
+- **Dónde se ven los colores.** `panel_web` se pinta con ellos al entrar a un distribuidor y al
+  guardarlos en Configuración → Marca, sin recargar (`temaActivoProvider`): `color_primario` tal
+  cual en botones, enlaces y selección, y tonos del mismo matiz para el menú (oscuros) y los
+  fondos suaves (claros), calculados en `PaletaPanel`; `color_secundario` en los detalles que
+  destacan. Si un color es muy claro o muy oscuro, el panel ajusta solo el tono de lo que va
+  encima para que se lea; un color que no es `#RRGGBB` se reemplaza por el del diseño. Los colores
+  de estado (éxito, aviso, peligro, información) y los grises no cambian con la marca. Antes de
+  entrar a un distribuidor (ingreso, elección de negocio) el panel usa los colores del diseño.
+  `app_movil` también los aplica, como se describe abajo.
 
 **Cómo lo usa la app móvil** (`apps/app_movil/lib/src/shared/tema_app.dart`):
 
@@ -1328,6 +1337,9 @@ Termina con `TODO OK`. En CI corre en el job `sql` de `.github/workflows/ci.yml`
 
 ## 9. Pendientes
 
+- [x] Validación en el navegador, con la marca real de DEV, de los colores de la marca en el
+      panel: hecha el 2026-12-04 con Licores del Norte (naranja con morado y luego verde con
+      dorado) en Dashboard, Pedidos y Configuración.
 - [ ] Validación sobre Supabase real de las direcciones de entrega en el panel: en DEV todavía
       no hay ninguna `direcciones_entrega`; falta ver la ficha y "Nuevo pedido" con una dirección
       creada desde la app.

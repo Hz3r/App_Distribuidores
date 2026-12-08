@@ -191,6 +191,7 @@ class _FilaTabla extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final fila = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       child: _fila(columnas, celdas),
@@ -200,7 +201,7 @@ class _FilaTabla extends StatelessWidget {
     return Semantics(
       selected: seleccionada,
       child: Material(
-        color: seleccionada ? ColoresPanel.primario50 : Colors.transparent,
+        color: seleccionada ? paleta.primario50 : Colors.transparent,
         borderRadius: borde,
         clipBehavior: borde == null ? Clip.none : Clip.antiAlias,
         child: InkWell(onTap: alTocar, child: fila),

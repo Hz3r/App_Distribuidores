@@ -127,7 +127,7 @@ class _Contenido extends ConsumerWidget {
         etiqueta: 'Pedidos por confirmar',
         valor: '${resumen.porConfirmar}',
         icono: Icons.receipt_long_outlined,
-        tono: resumen.porConfirmar > 0 ? TonoEtiqueta.aviso : TonoEtiqueta.info,
+        tono: resumen.porConfirmar > 0 ? TonoEtiqueta.aviso : null,
         detalle: Text(
           resumen.porConfirmar == 0
               ? 'Estás al día.'
@@ -152,7 +152,7 @@ class _Contenido extends ConsumerWidget {
         etiqueta: 'Productos agotados',
         valor: '${agotados.length}',
         icono: Icons.inventory_2_outlined,
-        tono: agotados.isEmpty ? TonoEtiqueta.info : TonoEtiqueta.peligro,
+        tono: agotados.isEmpty ? null : TonoEtiqueta.peligro,
         detalle: Text(
           bajos.isEmpty
               ? 'Ninguno con poca disponibilidad.'
@@ -434,7 +434,6 @@ class _FilaCliente extends StatelessWidget {
           BarraDegradada(
             valor: maximo <= 0 ? 0 : venta.centimos / maximo,
             etiqueta: 'Ventas a $nombre',
-            color: ColoresPanel.primario500,
           ),
         ],
       ),

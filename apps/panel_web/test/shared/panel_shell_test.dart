@@ -36,6 +36,7 @@ Future<ControlAccesoFalso> montar(
   Acceso acceso, {
   Size tamano = const Size(1440, 900),
   String ubicacion = AppRutas.pedidos,
+  PaletaPanel paleta = PaletaPanel.porDefecto,
 }) async {
   tester.view.physicalSize = tamano;
   tester.view.devicePixelRatio = 1;
@@ -50,7 +51,7 @@ Future<ControlAccesoFalso> montar(
         ...doblesDelMarco(),
       ],
       child: MaterialApp(
-        theme: temaPanel(),
+        theme: temaPanel(paleta),
         home: PanelShell(
           ubicacion: ubicacion,
           child: const Text('contenido de la sección'),
@@ -180,6 +181,80 @@ void main() {
       tester.getSemantics(find.bySemanticsLabel(RegExp('admin@ejemplo.com'))),
       isSemantics(isSelected: true, isButton: true),
     );
+  });
+
+  group('colores de la marca en el menú', () {
+    final amarillo = PaletaPanel.desde(
+      primario: '#FACC15',
+      secundario: '#14B8A6',
+    );
+    final naranja = PaletaPanel.desde(
+      primario: '#C2410C',
+      secundario: '#5B21B6',
+    );
+    Color? colorDelTexto(WidgetTester tester, String texto) =>
+        tester.widget<Text>(find.text(texto)).style?.color;
+
+    testWidgets('con una marca clara, la tarjeta de la cuenta abierta lleva '
+        'texto oscuro: va sobre el color principal', (tester) async {
+      await montar(
+        tester,
+        accesoCon(membresia('d1')),
+        ubicacion: AppRutas.cuenta,
+        paleta: amarillo,
+      );
+
+      expect(
+        colorDelTexto(tester, 'admin@ejemplo.com'),
+        ColoresPanel.neutro900,
+      );
+      expect(colorDelTexto(tester, 'Administrador'), ColoresPanel.neutro700);
+      expect(colorDelTexto(tester, 'A'), ColoresPanel.neutro900);
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.logout_rounded)).color,
+        ColoresPanel.neutro700,
+      );
+    });
+
+    testWidgets('con una marca clara, la tarjeta de la cuenta sin abrir sigue '
+        'en blanco: va sobre el tono oscuro', (tester) async {
+      await montar(tester, accesoCon(membresia('d1')), paleta: amarillo);
+
+      expect(colorDelTexto(tester, 'admin@ejemplo.com'), ColoresPanel.blanco);
+      expect(colorDelTexto(tester, 'Administrador'), ColoresPanel.neutro300);
+      // La inicial va sobre el círculo del color principal.
+      expect(colorDelTexto(tester, 'A'), ColoresPanel.neutro900);
+    });
+
+    testWidgets('con una marca oscura, la tarjeta de la cuenta abierta sigue '
+        'en blanco', (tester) async {
+      await montar(
+        tester,
+        accesoCon(membresia('d1')),
+        ubicacion: AppRutas.cuenta,
+        paleta: naranja,
+      );
+
+      expect(colorDelTexto(tester, 'admin@ejemplo.com'), ColoresPanel.blanco);
+      expect(colorDelTexto(tester, 'Administrador'), ColoresPanel.neutro300);
+      expect(colorDelTexto(tester, 'A'), ColoresPanel.blanco);
+    });
+
+    testWidgets('sin logo, el ícono del negocio se lee sobre el recuadro del '
+        'color secundario', (tester) async {
+      await montar(tester, accesoCon(membresia('d1')), paleta: naranja);
+
+      final icono = find.descendant(
+        of: find.byWidgetPredicate(
+          (w) =>
+              w is Container &&
+              (w.decoration as BoxDecoration?)?.color ==
+                  naranja.acentoSobreOscuro,
+        ),
+        matching: find.byIcon(Icons.storefront_outlined),
+      );
+      expect(tester.widget<Icon>(icono).color, naranja.primario900);
+    });
   });
 
   testWidgets('con logo, el menú lo muestra en lugar del ícono', (

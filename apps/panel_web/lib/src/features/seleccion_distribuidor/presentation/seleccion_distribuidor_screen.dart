@@ -21,6 +21,7 @@ class SeleccionDistribuidorScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final paleta = PaletaPanel.de(context);
     final acceso = ref.watch(controlAccesoProvider);
     final membresias = acceso is ConAcceso ? acceso.membresias : <Membresia>[];
     final activa = acceso is ConAcceso ? acceso.activa : null;
@@ -52,7 +53,7 @@ class SeleccionDistribuidorScreen extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(12),
                   side: BorderSide(
                     color: m == activa
-                        ? ColoresPanel.primario500
+                        ? paleta.primarioTexto
                         : ColoresPanel.neutro200,
                   ),
                 ),
@@ -60,7 +61,7 @@ class SeleccionDistribuidorScreen extends ConsumerWidget {
                 title: Text(m.distribuidor?.nombreVisible ?? m.distribuidorId),
                 subtitle: Text(rolLegible(m.rol)),
                 trailing: m == activa
-                    ? const Icon(Icons.check, color: ColoresPanel.primario500)
+                    ? Icon(Icons.check, color: paleta.primarioTexto)
                     : const Icon(Icons.chevron_right),
                 onTap: () => _elegir(context, ref, m),
               ),

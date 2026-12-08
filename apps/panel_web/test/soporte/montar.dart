@@ -2,7 +2,7 @@ import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:panel_web/src/config/tema_panel.dart';
+import 'package:panel_web/src/config/tema_activo.dart';
 import 'package:panel_web/src/features/clientes/presentation/clientes_providers.dart';
 import 'package:panel_web/src/features/configuracion/presentation/configuracion_providers.dart';
 import 'package:panel_web/src/features/cuenta/presentation/cuenta_providers.dart';
@@ -21,7 +21,8 @@ import 'dobles_reportes.dart';
 /// Monta una sección del panel en una pantalla de escritorio, con la sesión
 /// de un admin (o del [rol] dado) del distribuidor `d1`, los repositorios
 /// dobles que se pasen y el reloj fijo en [ahoraDePrueba]. Con
-/// [distribuidor], la membresía lleva ese distribuidor.
+/// [distribuidor], la membresía lleva ese distribuidor. Igual que la app, el
+/// tema toma los colores de la marca de ese distribuidor.
 Future<void> montarSeccion(
   WidgetTester tester,
   Widget seccion, {
@@ -82,13 +83,15 @@ Future<void> montarSeccion(
         exportadorProvider.overrideWithValue(exportador ?? ExportadorDoble()),
         relojProvider.overrideWithValue(() => ahoraDePrueba),
       ],
-      child: MaterialApp(
-        theme: temaPanel(),
-        // Igual que la app: textos de los componentes en español.
-        locale: const Locale('es'),
-        supportedLocales: const [Locale('es')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        home: Scaffold(body: seccion),
+      child: Consumer(
+        builder: (context, ref, _) => MaterialApp(
+          theme: ref.watch(temaActivoProvider),
+          // Igual que la app: textos de los componentes en español.
+          locale: const Locale('es'),
+          supportedLocales: const [Locale('es')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: Scaffold(body: seccion),
+        ),
       ),
     ),
   );

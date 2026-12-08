@@ -178,6 +178,7 @@ class _TarjetaAvisoState extends State<_TarjetaAviso>
 
   @override
   Widget build(BuildContext context) {
+    final paleta = PaletaPanel.de(context);
     final pedido = widget.pedido;
     final detalle = [
       if (pedido.totalCentimos case final total?) total.formatoSoles,
@@ -213,14 +214,14 @@ class _TarjetaAvisoState extends State<_TarjetaAviso>
                     Container(
                       width: 40,
                       height: 40,
-                      decoration: const BoxDecoration(
-                        color: ColoresPanel.primario100,
+                      decoration: BoxDecoration(
+                        color: paleta.primario100,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.shopping_bag_outlined,
                         size: 20,
-                        color: ColoresPanel.primario500,
+                        color: paleta.primarioTexto,
                       ),
                     ),
                     const SizedBox(width: 12),

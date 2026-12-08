@@ -9,6 +9,7 @@ environment:
 
 workspace:
   - apps/app_movil
+  - apps/app_unica
   - apps/panel_web
   - packages/core
 

@@ -8,7 +8,7 @@ SaaS de pedidos B2B para distribuidores. Piloto: distribuidor de licores.
 Dos socios trabajan en paralelo:
 - **Hz3r**: `apps/app_movil` (cliente y repartidor) y `supabase/` (BD, funciones)
 - **Jair103**: `apps/panel_web` (panel del distribuidor)
-- `packages/core` y archivos raíz: los dos.
+- `apps/app_unica` (la app que se instala en el celular: abre una u otra según la cuenta), `packages/core` y archivos raíz: los dos.
 
 ## Stack (no cambiar sin acuerdo de ambos)
 
@@ -24,7 +24,8 @@ Dos socios trabajan en paralelo:
 
 - Feature-first con capas `data / domain / presentation` dentro de `lib/src/features/<feature>/`.
 - Los modelos compartidos van en `packages/core`, nunca duplicados en una app.
-- Nada de `packages/core` depende de una app. Las apps no se importan entre sí.
+- Nada de `packages/core` depende de una app. `app_movil` y `panel_web` no se importan entre sí.
+- `apps/app_unica` es la única que importa las dos, solo por `package:app_movil/modulo.dart` y `package:panel_web/app.dart`. Ahí no van pantallas de negocio: solo decidir a cuál entra cada cuenta.
 
 ## Reglas de base de datos
 
@@ -40,6 +41,7 @@ Dos socios trabajan en paralelo:
 
 - **Nunca** commitear claves reales, `env/*.json` (salvo `*.example.json`), `google-services.json`, `GoogleService-Info.plist`, `firebase_options.dart`.
 - **Nunca** usar ni pedir la secret key (`sb_secret_...`) en el cliente. Solo la publishable key.
+- La clave de firma de Android (`apps/app_unica/android/key.properties` y el `.jks`) tampoco se commitea: se pasa entre socios por fuera.
 - Si necesitas una credencial, pídela al socio por fuera del chat. No la pegues en archivos.
 
 ## Trabajo entre socios

@@ -907,6 +907,21 @@ en catálogo o pedidos como "sin acceso a este distribuidor", no como un error g
 
 Estado de cada app:
 
+- **`app_unica`: la que se instala en Android; abre `app_movil` o `panel_web` según la cuenta.** El
+  ingreso es el de `app_movil`. Cuando su control de acceso termina de cargar (incluido canjear un
+  código de invitación), decide con **todas** las membresías de esa misma lectura, contando solo
+  las activas con distribuidor visible:
+
+  | Membresías | Zona |
+  |---|---|
+  | `admin` o `vendedor` | Panel |
+  | `cliente` o `repartidor` | App del cliente |
+  | De las dos | La persona elige; vale hasta cerrar sesión |
+  | Ninguna | App del cliente (pantalla sin acceso) |
+
+  Al entrar al panel quita el teléfono de los avisos push de la bodega. Al cerrar sesión vuelve al
+  ingreso. Cada app sigue aplicando sus propias reglas de acceso; `panel_web` se publica igual en
+  la web.
 - **`app_movil`: ingreso y registro por invitación.** La app móvil ingresa con **correo y
   contraseña** (`auth.signInWithPassword`), igual que el panel; no hay ingreso por SMS. Quien no
   tiene cuenta entra con el código de su distribuidor:

@@ -272,7 +272,8 @@ class PedidosDoble implements PedidosRepositorio {
           '${nuevo.lineas.map((l) => '${l.presentacionId}x${l.cantidad}').join(',')} '
           '${nuevo.despacho.name} ${nuevo.condicionPago.name} '
           'metodo=${nuevo.metodoPago?.name} '
-          'nota=${nuevo.nota}',
+          'nota=${nuevo.nota}'
+          '${nuevo.direccionEntregaId == null ? '' : ' direccion=${nuevo.direccionEntregaId}'}',
     );
     pedidos = [
       pedido(

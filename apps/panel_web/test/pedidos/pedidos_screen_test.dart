@@ -88,6 +88,7 @@ Future<PedidosDoble> montar(
   PedidosDoble? pedidos,
   ExportadorDoble? exportador,
   AvisosDoble? avisos,
+  ClientesDoble? clientes,
   RolMembresia rol = RolMembresia.admin,
   Size tamano = const Size(1440, 900),
 }) async {
@@ -98,7 +99,7 @@ Future<PedidosDoble> montar(
     pedidos: doble,
     exportador: exportador,
     avisos: avisos,
-    clientes: clientesDemo(),
+    clientes: clientes ?? clientesDemo(),
     catalogo: catalogoDemo(),
     rol: rol,
     tamano: tamano,
@@ -634,6 +635,154 @@ void main() {
     // El pedido abierto dice que no hay que llevarlo.
     expect(find.text('Pedido #99'), findsOneWidget);
     expect(find.text('Recoge en tienda: no hay que llevarlo.'), findsOneWidget);
+  });
+
+  group('nuevo pedido: dirección de entrega', () {
+    // Bodega El Roble registró en la app un almacén además de su tienda.
+    ClientesDoble conAlmacen() => clientesDemo()
+      ..direcciones = {
+        'c1': [
+          direccionEntrega(
+            'dir1',
+            clienteId: 'c1',
+            etiqueta: 'Almacén',
+            direccion: 'Jr. Unión 456',
+          ),
+        ],
+      };
+
+    final direccion = find.widgetWithText(
+      SelectorBuscable<String>,
+      'Dirección de entrega',
+    );
+
+    Future<void> elegir(
+      WidgetTester tester,
+      Finder selector,
+      String opcion,
+    ) async {
+      await tocar(tester, selector);
+      await tester.tap(find.text(opcion).last);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> empezar(WidgetTester tester, String cliente) async {
+      await tester.tap(find.text('Nuevo pedido'));
+      await tester.pumpAndSettle();
+      await elegir(
+        tester,
+        find.widgetWithText(SelectorBuscable<String>, 'Cliente'),
+        cliente,
+      );
+      await elegir(
+        tester,
+        find.widgetWithText(SelectorBuscable<String>, 'Producto 1'),
+        'Cerveza Lager · Caja x12',
+      );
+    }
+
+    testWidgets('con reparto se elige otra dirección del cliente y viaja con '
+        'el pedido', (tester) async {
+      final pedidos = await montar(tester, clientes: conAlmacen());
+      await empezar(tester, 'Bodega El Roble');
+
+      await elegir(tester, direccion, 'Almacén');
+      await tocar(tester, find.text('Registrar pedido'));
+
+      expect(pedidos.llamadas, [
+        'crearPedido d1 cliente=c1 cajax1 reparto contado metodo=null nota= '
+            'direccion=dir1',
+      ]);
+    });
+
+    testWidgets('sin tocar el selector, el pedido va a la dirección del '
+        'negocio', (tester) async {
+      final pedidos = await montar(tester, clientes: conAlmacen());
+      await empezar(tester, 'Bodega El Roble');
+
+      await tester.ensureVisible(direccion);
+      expect(
+        find.descendant(
+          of: direccion,
+          matching: find.text('Dirección del negocio'),
+        ),
+        findsOneWidget,
+      );
+      await tocar(tester, find.text('Registrar pedido'));
+
+      expect(pedidos.llamadas, [
+        'crearPedido d1 cliente=c1 cajax1 reparto contado metodo=null nota=',
+      ]);
+    });
+
+    testWidgets('si pasa a recogerlo, la dirección elegida ya no cuenta', (
+      tester,
+    ) async {
+      final pedidos = await montar(tester, clientes: conAlmacen());
+      await empezar(tester, 'Bodega El Roble');
+      await elegir(tester, direccion, 'Almacén');
+
+      await elegir(
+        tester,
+        find.widgetWithText(SelectorBuscable<DespachoPedido>, 'Entrega'),
+        'Pasa a recogerlo',
+      );
+      expect(direccion, findsNothing);
+      await tocar(tester, find.text('Registrar pedido'));
+
+      expect(pedidos.llamadas, [
+        'crearPedido d1 cliente=c1 cajax1 recojo contado metodo=null nota=',
+      ]);
+    });
+
+    testWidgets('si el cliente borró la dirección elegida, el pedido no sale '
+        'y el selector se pone al día', (tester) async {
+      final clientes = conAlmacen();
+      final pedidos = pedidosDemo()
+        ..fallarEn = 'crearPedido'
+        ..motivo = MotivoErrorPedidos.datoInvalido;
+      await montar(tester, clientes: clientes, pedidos: pedidos);
+      await empezar(tester, 'Bodega El Roble');
+      await elegir(tester, direccion, 'Almacén');
+
+      // Mientras tanto, la bodega borra su almacén desde la app.
+      clientes.direcciones = {};
+      await tocar(tester, find.text('Registrar pedido'));
+      expect(
+        find.text(
+          'Hay un dato que no es válido. Revísalo e inténtalo de nuevo.',
+        ),
+        findsOneWidget,
+      );
+      expect(direccion, findsNothing);
+
+      pedidos.fallarEn = null;
+      await tocar(tester, find.text('Registrar pedido'));
+      expect(pedidos.llamadas, [
+        'crearPedido d1 cliente=c1 cajax1 reparto contado metodo=null nota=',
+      ]);
+    });
+
+    testWidgets('al cambiar de cliente se olvida la dirección del anterior', (
+      tester,
+    ) async {
+      final pedidos = await montar(tester, clientes: conAlmacen());
+      await empezar(tester, 'Bodega El Roble');
+      await elegir(tester, direccion, 'Almacén');
+
+      // La Esquina no tiene otras direcciones: no hay nada que elegir.
+      await elegir(
+        tester,
+        find.widgetWithText(SelectorBuscable<String>, 'Cliente'),
+        'Licorería La Esquina',
+      );
+      expect(direccion, findsNothing);
+      await tocar(tester, find.text('Registrar pedido'));
+
+      expect(pedidos.llamadas, [
+        'crearPedido d1 cliente=c2 cajax1 reparto contado metodo=null nota=',
+      ]);
+    });
   });
 
   testWidgets('un pedido listo para recoger va en su propia etapa, no en '

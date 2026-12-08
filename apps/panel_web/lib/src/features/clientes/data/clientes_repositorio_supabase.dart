@@ -66,6 +66,19 @@ class ClientesRepositorioSupabase implements ClientesRepositorio {
   }
 
   @override
+  Future<List<DireccionEntrega>> listarDirecciones(String clienteId) {
+    return _intentar(() async {
+      final filas = await _cliente
+          .from('direcciones_entrega')
+          .select()
+          .eq('cliente_negocio_id', clienteId)
+          .order('creado_en', ascending: true)
+          .order('id', ascending: true);
+      return filas.map(DireccionEntrega.fromJson).toList();
+    });
+  }
+
+  @override
   Future<String> crearCliente(String distribuidorId, DatosCliente datos) {
     return _intentar(() async {
       final fila = await _cliente

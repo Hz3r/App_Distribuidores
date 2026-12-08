@@ -255,6 +255,98 @@ final class InvitacionesProvider
 
 String _$invitacionesHash() => r'863c1a60cdae562a343bfc74d68dd3fad8bf21c8';
 
+/// Direcciones de entrega adicionales de un cliente, las que registró en la
+/// app. Las usan su ficha y "Nuevo pedido".
+
+@ProviderFor(direccionesDeCliente)
+final direccionesDeClienteProvider = DireccionesDeClienteFamily._();
+
+/// Direcciones de entrega adicionales de un cliente, las que registró en la
+/// app. Las usan su ficha y "Nuevo pedido".
+
+final class DireccionesDeClienteProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<DireccionEntrega>>,
+          List<DireccionEntrega>,
+          FutureOr<List<DireccionEntrega>>
+        >
+    with
+        $FutureModifier<List<DireccionEntrega>>,
+        $FutureProvider<List<DireccionEntrega>> {
+  /// Direcciones de entrega adicionales de un cliente, las que registró en la
+  /// app. Las usan su ficha y "Nuevo pedido".
+  DireccionesDeClienteProvider._({
+    required DireccionesDeClienteFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'direccionesDeClienteProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$direccionesDeClienteHash();
+
+  @override
+  String toString() {
+    return r'direccionesDeClienteProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<List<DireccionEntrega>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<DireccionEntrega>> create(Ref ref) {
+    final argument = this.argument as String;
+    return direccionesDeCliente(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is DireccionesDeClienteProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$direccionesDeClienteHash() =>
+    r'4d822c83798259cd62fffa81b8c6621077bf4edb';
+
+/// Direcciones de entrega adicionales de un cliente, las que registró en la
+/// app. Las usan su ficha y "Nuevo pedido".
+
+final class DireccionesDeClienteFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<List<DireccionEntrega>>, String> {
+  DireccionesDeClienteFamily._()
+    : super(
+        retry: null,
+        name: r'direccionesDeClienteProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Direcciones de entrega adicionales de un cliente, las que registró en la
+  /// app. Las usan su ficha y "Nuevo pedido".
+
+  DireccionesDeClienteProvider call(String clienteId) =>
+      DireccionesDeClienteProvider._(argument: clienteId, from: this);
+
+  @override
+  String toString() => r'direccionesDeClienteProvider';
+}
+
 /// Escrituras de clientes e invitaciones. Cada una vuelve a leer lo que
 /// cambió. Lanzan [ErrorClientes]; la pantalla lo convierte en mensaje con
 /// [mensajeDeClientes].

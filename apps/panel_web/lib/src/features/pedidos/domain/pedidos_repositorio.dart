@@ -23,6 +23,7 @@ class NuevoPedido {
     this.despacho = DespachoPedido.reparto,
     this.metodoPago,
     this.nota,
+    this.direccionEntregaId,
   });
 
   final String clienteId;
@@ -39,6 +40,10 @@ class NuevoPedido {
   /// Cómo piensa pagar el cliente (solo informativo).
   final MetodoPago? metodoPago;
   final String? nota;
+
+  /// Dirección adicional del cliente a la que se lleva el pedido
+  /// (`direcciones_entrega`). Null: la dirección del negocio.
+  final String? direccionEntregaId;
 }
 
 /// Por qué falló una operación de pedidos o pagos.

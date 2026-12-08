@@ -68,6 +68,25 @@ Invitacion invitacion(
   );
 }
 
+/// Dirección de entrega adicional de un cliente del distribuidor `d1`.
+DireccionEntrega direccionEntrega(
+  String id, {
+  required String clienteId,
+  required String etiqueta,
+  required String direccion,
+  String? referencia,
+}) {
+  return DireccionEntrega(
+    id: id,
+    distribuidorId: 'd1',
+    clienteNegocioId: clienteId,
+    etiqueta: etiqueta,
+    direccion: direccion,
+    referencia: referencia,
+    creadoEn: DateTime.utc(2026, 11, 20),
+  );
+}
+
 /// Doble de [ClientesRepositorio]: devuelve listas fijas y anota cada
 /// escritura en [llamadas], en orden. [fallarEn] hace fallar la operación
 /// con ese nombre.
@@ -76,13 +95,18 @@ class ClientesDoble implements ClientesRepositorio {
     List<ClienteNegocio>? clientes,
     List<PersonaCliente>? personas,
     List<Invitacion>? invitaciones,
+    Map<String, List<DireccionEntrega>>? direcciones,
   }) : clientes = clientes ?? [],
        personas = personas ?? [],
-       invitaciones = invitaciones ?? [];
+       invitaciones = invitaciones ?? [],
+       direcciones = direcciones ?? {};
 
   List<ClienteNegocio> clientes;
   List<PersonaCliente> personas;
   List<Invitacion> invitaciones;
+
+  /// Direcciones adicionales por id de cliente.
+  Map<String, List<DireccionEntrega>> direcciones;
   final llamadas = <String>[];
   String? fallarEn;
   MotivoErrorClientes motivo = MotivoErrorClientes.desconocido;
@@ -121,6 +145,12 @@ class ClientesDoble implements ClientesRepositorio {
     lecturasInvitaciones++;
     if (fallarEn == 'listarInvitaciones') throw ErrorClientes(motivo);
     return invitaciones;
+  }
+
+  @override
+  Future<List<DireccionEntrega>> listarDirecciones(String clienteId) async {
+    if (fallarEn == 'listarDirecciones') throw ErrorClientes(motivo);
+    return direcciones[clienteId] ?? const [];
   }
 
   @override

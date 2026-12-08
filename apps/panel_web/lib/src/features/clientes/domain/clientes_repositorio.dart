@@ -98,6 +98,12 @@ abstract interface class ClientesRepositorio {
   /// Invitaciones de rol `cliente`, de la más nueva a la más antigua.
   Future<List<Invitacion>> listarInvitaciones(String distribuidorId);
 
+  /// Direcciones de entrega adicionales que el cliente registró en la app
+  /// (tabla `direcciones_entrega`), de la más antigua a la más nueva. La
+  /// dirección del negocio no está aquí: es `ClienteNegocio.direccion`. El
+  /// panel solo las lee; las crea y edita el cliente.
+  Future<List<DireccionEntrega>> listarDirecciones(String clienteId);
+
   /// Devuelve el id del cliente creado.
   Future<String> crearCliente(String distribuidorId, DatosCliente datos);
 

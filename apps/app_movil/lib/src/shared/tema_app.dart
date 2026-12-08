@@ -69,11 +69,14 @@ class ColoresMarca extends ThemeExtension<ColoresMarca> {
 
   /// La marca de [config]. Con `null`, o si un color no tiene la forma
   /// `#RRGGBB`, usa el de la app: un tema mal guardado no rompe nada.
+  ///
+  /// Si el panel tiene una marca propia y la app otra (`config_tema.app`),
+  /// toma la de la app (`marcaDeLaApp`).
   factory ColoresMarca.de(ConfigTema? config) {
     if (config == null) return porDefecto;
-    final primario = colorDeHex(config.colorPrimario) ?? ColoresApp.azul;
-    final secundario =
-        colorDeHex(config.colorSecundario) ?? ColoresApp.turquesa;
+    final marca = config.marcaDeLaApp;
+    final primario = colorDeHex(marca.colorPrimario) ?? ColoresApp.azul;
+    final secundario = colorDeHex(marca.colorSecundario) ?? ColoresApp.turquesa;
     final suave = Color.alphaBlend(
       primario.withValues(alpha: 0.12),
       Colors.white,

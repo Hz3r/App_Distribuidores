@@ -86,6 +86,9 @@ class ConfiguracionDoble implements ConfiguracionRepositorio {
   MotivoErrorConfiguracion motivo = MotivoErrorConfiguracion.desconocido;
   int subidas = 0;
 
+  /// Se llama antes de cada subida; puede lanzar para simular un fallo.
+  void Function()? alSubir;
+
   void _anotar(String operacion, String detalle) {
     if (fallarEn == operacion) throw ErrorConfiguracion(motivo);
     llamadas.add('$operacion $detalle');
@@ -115,7 +118,12 @@ class ConfiguracionDoble implements ConfiguracionRepositorio {
     _anotar(
       'guardarTema',
       '$distribuidorId nombre=${tema.nombre} logo=${tema.logoUrl} '
-          '${tema.colorPrimario} ${tema.colorSecundario}',
+          '${tema.colorPrimario} ${tema.colorSecundario}'
+          '${switch (tema.app) {
+            null => '',
+            final app => ' app: logo=${app.logoUrl} '
+                '${app.colorPrimario} ${app.colorSecundario}',
+          }}',
     );
     return distribuidor = distribuidor.copyWith(configTema: tema);
   }
@@ -126,6 +134,7 @@ class ConfiguracionDoble implements ConfiguracionRepositorio {
     Uint8List bytes,
     TipoImagen tipo,
   ) async {
+    alSubir?.call();
     _anotar('subirLogo', '$distribuidorId ${tipo.name} ${bytes.length}');
     subidas++;
     return 'https://demo.supabase.co/storage/v1/object/public/catalogo/'

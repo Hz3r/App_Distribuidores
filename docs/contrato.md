@@ -762,7 +762,8 @@ funciones de la sección 3 o mandan solo las columnas que cambian.
 |---|---|
 | `Perfil` | `perfiles` |
 | `Distribuidor` | `distribuidores` (`nombreVisible`: el nombre del tema si está, si no el legal) |
-| `ConfigTema` | JSON `config_tema` de `distribuidores` (sección 6) |
+| `ConfigTema` | JSON `config_tema` de `distribuidores` (sección 6); `marcaDeLaApp` da logo y colores de la app |
+| `MarcaApp` | objeto `app` de `config_tema` (sección 6) |
 | `Membresia` | `membresias` |
 | `Invitacion` | `invitaciones` |
 | `ClienteNegocio` | `clientes_negocio` |
@@ -815,16 +816,30 @@ Se guarda en `distribuidores.config_tema` (jsonb):
   "nombre": "Licores del Norte",
   "logo_url": "https://.../logo.png",
   "color_primario": "#1F3A5F",
-  "color_secundario": "#F2A900"
+  "color_secundario": "#F2A900",
+  "app": {
+    "logo_url": "https://.../logo-app.png",
+    "color_primario": "#C2410C",
+    "color_secundario": "#5B21B6"
+  }
 }
 ```
 
+- **Marca general o individual.** `logo_url`, `color_primario` y `color_secundario` de arriba son
+  la marca general: la del panel y, si no hay `app`, también la de la app de los clientes. Con el
+  objeto `app` (modo individual), la app usa ese logo y esos colores y el panel sigue con los de
+  arriba. Sin `app` la clave no se escribe. `nombre` es uno solo para los dos. En Dart,
+  `ConfigTema.marcaDeLaApp` devuelve la marca que le toca a la app (la de `app` o la general) y
+  `esIndividual` dice si están separadas. Los campos de `app` tienen los mismos valores por
+  defecto que los de arriba.
 - Colores en `#RRGGBB`. `ThemeBuilder.desde()` rechaza otros formatos con `FormatException`.
 - `logo_url` puede ser `null`.
 - El panel sube el logo al bucket `catalogo` en
   `<distribuidor_id>/marca/logo-<milisegundos>.<png|jpg|webp>` (PNG, JPG o WebP de hasta 2 MB) y
   guarda su URL pública en `logo_url`. Cada logo tiene un nombre nuevo, así la app no muestra una
-  copia vieja en caché; al reemplazarlo o quitarlo, el panel borra el archivo anterior.
+  copia vieja en caché. El logo de la app va a la misma carpeta. Al guardar, el panel borra los
+  logos que ya no usa ni el panel ni la app (al separar las marcas, la app empieza usando el mismo
+  archivo que el panel).
 - El panel valida `nombre` (hasta 80 caracteres; vacío = se usa `distribuidores.nombre`) y los
   colores en `#RRGGBB` mayúsculas antes de guardar. La BD no revisa el contenido del JSON.
 - **Dónde se ven los colores.** `panel_web` se pinta con ellos al entrar a un distribuidor y al
@@ -835,7 +850,8 @@ Se guarda en `distribuidores.config_tema` (jsonb):
   encima para que se lea; un color que no es `#RRGGBB` se reemplaza por el del diseño. Los colores
   de estado (éxito, aviso, peligro, información) y los grises no cambian con la marca. Antes de
   entrar a un distribuidor (ingreso, elección de negocio) el panel usa los colores del diseño.
-  `app_movil` también los aplica, como se describe abajo.
+  En modo individual el panel usa siempre la marca de arriba y `app_movil` la de `app`
+  (`marcaDeLaApp`), como se describe abajo.
 
 **Cómo lo usa la app móvil** (`apps/app_movil/lib/src/shared/tema_app.dart`):
 
@@ -860,6 +876,8 @@ Se guarda en `distribuidores.config_tema` (jsonb):
   `ConfigTema` (`#1F3A5F` y `#F2A900`).
 - `logo_url` se muestra en el encabezado del inicio (`LogoDistribuidor`); sin logo, un icono de
   tienda sobre el primario.
+- Si el panel tiene una marca y la app otra (objeto `app`, ver arriba), los colores y el logo de
+  la app salen de `app`: `ColoresMarca.de` y el inicio leen `ConfigTema.marcaDeLaApp`.
 - **Cuándo llegan los cambios del panel:** al abrir la app, al cambiar de distribuidor y al
   deslizar hacia abajo en el inicio (relee las membresías sin vaciar el carrito). No hay
   Realtime sobre `distribuidores`.

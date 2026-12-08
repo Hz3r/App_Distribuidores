@@ -70,6 +70,21 @@ void main() {
   });
 
   group('ColoresMarca', () {
+    test('con marcas separadas en el panel, la app usa la de la app', () {
+      // El panel con un morado; la app de los clientes con la marca de la
+      // empresa (config_tema.app).
+      const individual = ConfigTema(
+        colorPrimario: '#7E22CE',
+        colorSecundario: '#14B8A6',
+        app: MarcaApp(colorPrimario: '#15803D', colorSecundario: '#F2A900'),
+      );
+
+      final marca = ColoresMarca.de(individual);
+
+      expect(marca.primario, verde);
+      expect(marca.secundario, ambar);
+    });
+
     test('sin distribuidor es la marca de la app', () {
       expect(ColoresMarca.de(null), ColoresMarca.porDefecto);
       expect(ColoresMarca.porDefecto.primario, ColoresApp.azul);
@@ -230,6 +245,32 @@ void main() {
 
       expect(control.refrescos, 1);
       expect(temaDe(tester).colorScheme.primary, const Color(0xFFB91C1C));
+    });
+
+    testWidgets('con marcas separadas en el panel, la app muestra el color y '
+        'el logo de la app', (tester) async {
+      await montarCliente(
+        tester,
+        repositorio: CatalogoRepositorioFijo(catalogoDePrueba()),
+        control: accesoCon(
+          licores.copyWith(
+            colorPrimario: '#7E22CE',
+            logoUrl: 'https://ejemplo.test/panel.png',
+            app: const MarcaApp(
+              colorPrimario: '#15803D',
+              colorSecundario: '#F2A900',
+              logoUrl: 'https://ejemplo.test/app.png',
+            ),
+          ),
+        ),
+        ubicacion: AppRutas.inicio,
+      );
+
+      expect(temaDe(tester).colorScheme.primary, verde);
+      expect(
+        tester.widget<LogoDistribuidor>(find.byType(LogoDistribuidor)).url,
+        'https://ejemplo.test/app.png',
+      );
     });
 
     testWidgets('otro distribuidor, otra marca', (tester) async {

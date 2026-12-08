@@ -124,7 +124,9 @@ class _InicioScreenState extends ConsumerState<InicioScreen> {
               _Margen(
                 child: _Encabezado(
                   distribuidor: membresia?.distribuidor?.nombreVisible ?? '',
-                  logoUrl: membresia?.distribuidor?.configTema.logoUrl,
+                  // El de la app de los clientes, si el panel tiene otro.
+                  logoUrl:
+                      membresia?.distribuidor?.configTema.marcaDeLaApp.logoUrl,
                   saludo: negocio == null ? 'Hola' : 'Hola, $negocio',
                 ),
               ),

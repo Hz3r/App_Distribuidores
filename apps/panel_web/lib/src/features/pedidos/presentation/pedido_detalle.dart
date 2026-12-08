@@ -98,13 +98,14 @@ class _PedidoDetalleState extends ConsumerState<PedidoDetalle> {
     final avisos = ScaffoldMessenger.maybeOf(context);
     setState(() => _descargando = true);
     try {
-      await ref
+      final guardado = await ref
           .read(exportadorProvider)
           .descargarGuia(
             pedido: pedido,
             distribuidor: distribuidor,
             cliente: cliente,
           );
+      if (!guardado) return;
       avisos?.showSnackBar(
         SnackBar(
           content: Text('Se descargó la guía del pedido #${pedido.numero}.'),

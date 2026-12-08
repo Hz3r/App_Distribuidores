@@ -26,6 +26,7 @@ void main() {
       archivo = nombre;
       contenido = bytes;
       tipo = tipoMime;
+      return true;
     });
   });
 

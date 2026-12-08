@@ -10,6 +10,7 @@ distribuidor recibe una notificación y despacha (recojo o repartidor).
 apps/
   app_movil/     App Flutter (Android e iOS): rol cliente y rol repartidor
   panel_web/     Panel Flutter Web del distribuidor (rol admin)
+  app_unica/     La app que se instala en Android: según la cuenta, abre app_movil o panel_web
 packages/
   core/          Modelos, cliente Supabase, tema y utilidades compartidas
 supabase/
@@ -113,6 +114,25 @@ Para la app móvil en Chrome desde la terminal:
 cd apps/app_movil
 flutter run -d chrome --dart-define-from-file=../../env/dev.json
 ```
+
+### 6. APK para el celular (`app_unica`)
+
+Una sola app para todos: se ingresa con la misma pantalla y, según la cuenta, abre el panel
+(admin o vendedor) o la app del cliente (cliente o repartidor). Quien tiene de las dos, elige.
+
+```bash
+cd apps/app_unica
+flutter build apk --release --dart-define-from-file=../../env/dev.json
+```
+
+Queda en `apps/app_unica/build/app/outputs/flutter-apk/app-release.apk`.
+
+**Firma.** Android solo actualiza una app si el APK nuevo lleva la misma firma que el instalado.
+Para que sirva el de cualquiera de las laptops, los dos socios usan la misma clave: copia
+`key.properties` y `distribuidores.jks` en `apps/app_unica/android/`. No van al repositorio (están
+en `.gitignore`): pídeselos a tu socio por fuera y guarda una copia, porque sin esa clave no se
+puede actualizar la app una vez publicada. Sin ellos, el APK se firma con la clave de depuración de
+tu laptop y solo sirve para probar.
 
 ## Comandos de Melos
 

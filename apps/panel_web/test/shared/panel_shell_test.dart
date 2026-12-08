@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:flutter/rendering.dart' show RenderStack;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -309,6 +310,112 @@ void main() {
     expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Pedidos'), findsOneWidget);
     expect(find.text('Configuración'), findsOneWidget);
+  });
+
+  group('en un celular Android', () {
+    /// El marco con rutas reales, como en la app, en [inicial].
+    Future<GoRouter> montarConRutas(WidgetTester tester, String inicial) async {
+      tester.view.physicalSize = const Size(390, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final router = GoRouter(
+        initialLocation: inicial,
+        routes: [
+          ShellRoute(
+            builder: (_, state, child) =>
+                PanelShell(ubicacion: state.matchedLocation, child: child),
+            routes: [
+              for (final ruta in [AppRutas.dashboard, AppRutas.pedidos])
+                GoRoute(path: ruta, builder: (_, _) => Text('sección $ruta')),
+              GoRoute(
+                path: AppRutas.clientes,
+                builder: (_, _) => const Text('lista de clientes'),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (_, _) => const Text('ficha del cliente'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            controlAccesoProvider.overrideWith(
+              () => ControlAccesoFalso(accesoCon(membresia('d1'))),
+            ),
+            autenticacionProvider.overrideWithValue(AutenticacionDoble()),
+            ...doblesDelMarco(),
+          ],
+          child: MaterialApp.router(theme: temaPanel(), routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return router;
+    }
+
+    /// Botón atrás. Devuelve si la app lo atendió; si no, Android la cierra.
+    Future<bool> atras(WidgetTester tester) async {
+      final atendido = await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      return atendido;
+    }
+
+    testWidgets('atrás desde una sección lleva al Dashboard y, desde ahí, '
+        'sale', (tester) async {
+      await montarConRutas(tester, AppRutas.pedidos);
+
+      expect(await atras(tester), isTrue);
+      expect(find.text('sección ${AppRutas.dashboard}'), findsOneWidget);
+
+      expect(await atras(tester), isFalse);
+    });
+
+    testWidgets('atrás con el menú abierto solo cierra el menú', (
+      tester,
+    ) async {
+      await montarConRutas(tester, AppRutas.pedidos);
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      expect(find.text('Reportes'), findsOneWidget);
+
+      expect(await atras(tester), isTrue);
+
+      expect(find.text('Reportes'), findsNothing);
+      expect(find.text('sección ${AppRutas.pedidos}'), findsOneWidget);
+    });
+
+    testWidgets('atrás desde la ficha de un cliente vuelve a la lista', (
+      tester,
+    ) async {
+      await montarConRutas(tester, '${AppRutas.clientes}/c1');
+      expect(find.text('ficha del cliente'), findsOneWidget);
+
+      expect(await atras(tester), isTrue);
+
+      expect(find.text('lista de clientes'), findsOneWidget);
+    });
+
+    testWidgets('la barra inferior del teléfono no tapa la sección', (
+      tester,
+    ) async {
+      tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+      tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 48);
+      await montar(
+        tester,
+        accesoCon(membresia('d1')),
+        tamano: const Size(390, 800),
+      );
+
+      final contexto = tester.element(find.text('contenido de la sección'));
+      final caja = contexto.findAncestorRenderObjectOfType<RenderStack>()!;
+      final abajo = caja.localToGlobal(Offset(0, caja.size.height)).dy;
+      expect(abajo, lessThanOrEqualTo(800 - 48));
+    });
   });
 
   group('pedidos en vivo', () {

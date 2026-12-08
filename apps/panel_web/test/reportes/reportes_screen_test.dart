@@ -191,6 +191,19 @@ void main() {
     expect(find.text('Se descargó el Excel con 3 pedidos.'), findsOneWidget);
   });
 
+  testWidgets('si se cancela al guardar el Excel, no dice que se descargó', (
+    tester,
+  ) async {
+    final (_, exportador) = await montar(tester);
+    exportador.cancelar = true;
+
+    await tester.tap(find.text('Exportar a Excel'));
+    await tester.pumpAndSettle();
+
+    expect(exportador.llamadas, hasLength(1));
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
   testWidgets('si el Excel no se puede generar, lo dice', (tester) async {
     final (_, exportador) = await montar(tester);
     exportador.fallar = true;

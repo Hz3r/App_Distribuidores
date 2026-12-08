@@ -868,6 +868,22 @@ void main() {
     expect(find.text('Se descargó la guía del pedido #1043.'), findsOneWidget);
   });
 
+  testWidgets('si se cancela al guardar la guía, no dice que se descargó', (
+    tester,
+  ) async {
+    final exportador = ExportadorDoble()..cancelar = true;
+    await montar(tester, exportador: exportador);
+    await abrir(tester, '#1043');
+
+    final boton = find.text('Descargar guía en PDF');
+    await tester.ensureVisible(boton);
+    await tester.tap(boton);
+    await tester.pumpAndSettle();
+
+    expect(exportador.llamadas, hasLength(1));
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
   testWidgets('si la guía no se puede generar, lo dice', (tester) async {
     final exportador = ExportadorDoble()..fallar = true;
     await montar(tester, exportador: exportador);

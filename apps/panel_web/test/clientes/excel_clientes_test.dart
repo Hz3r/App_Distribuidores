@@ -79,6 +79,7 @@ void main() {
     }) async {
       guardado = nombre;
       tipo = tipoMime;
+      return true;
     });
 
     await exportador.exportarClientes(

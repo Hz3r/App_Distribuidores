@@ -217,6 +217,25 @@ void main() {
     expect(find.text('Se descargó el Excel de clientes.'), findsOneWidget);
   });
 
+  testWidgets('si se cancela al guardar el Excel, no dice que se descargó', (
+    tester,
+  ) async {
+    final exportador = ExportadorDoble()..cancelar = true;
+    await montarSeccion(
+      tester,
+      const ClientesScreen(),
+      clientes: clientesDemo(),
+      pedidos: comprasDemo(),
+      exportador: exportador,
+    );
+
+    await tester.tap(find.text('Exportar'));
+    await tester.pumpAndSettle();
+
+    expect(exportador.llamadas, hasLength(1));
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
   testWidgets('si el Excel no se puede generar, lo avisa', (tester) async {
     await montarSeccion(
       tester,

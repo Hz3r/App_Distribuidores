@@ -114,7 +114,7 @@ class _ClientesScreenState extends ConsumerState<ClientesScreen> {
     final avisos = ScaffoldMessenger.maybeOf(context);
     setState(() => _exportando = true);
     try {
-      await ref
+      final guardado = await ref
           .read(exportadorProvider)
           .exportarClientes(
             anio: resumen.anio,
@@ -144,6 +144,7 @@ class _ClientesScreenState extends ConsumerState<ClientesScreen> {
                 ),
             ],
           );
+      if (!guardado) return;
       avisos?.showSnackBar(
         const SnackBar(content: Text('Se descargó el Excel de clientes.')),
       );

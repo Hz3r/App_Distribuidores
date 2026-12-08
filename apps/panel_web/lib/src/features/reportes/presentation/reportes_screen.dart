@@ -67,13 +67,14 @@ class _ReportesScreenState extends ConsumerState<ReportesScreen> {
     final avisos = ScaffoldMessenger.maybeOf(context);
     setState(() => _exportando = true);
     try {
-      await ref
+      final guardado = await ref
           .read(exportadorProvider)
           .exportarPedidos(
             pedidos: pedidos,
             nombreCliente: nombreCliente,
             periodo: periodo,
           );
+      if (!guardado) return;
       avisos?.showSnackBar(
         SnackBar(
           content: Text(

@@ -86,7 +86,12 @@ class PanelShell extends ConsumerWidget {
             body: Row(
               children: [
                 SizedBox(width: anchoMenu, child: menu),
-                Expanded(child: contenido),
+                Expanded(
+                  child: _VolverAlDashboard(
+                    ubicacion: ubicacion,
+                    child: SafeArea(left: false, child: contenido),
+                  ),
+                ),
               ],
             ),
           );
@@ -105,7 +110,11 @@ class PanelShell extends ConsumerWidget {
             shape: const RoundedRectangleBorder(),
             child: menu,
           ),
-          body: contenido,
+          body: _VolverAlDashboard(
+            ubicacion: ubicacion,
+            // La barra inferior del teléfono no tapa el final de la sección.
+            child: SafeArea(top: false, child: contenido),
+          ),
         );
       },
     );
@@ -114,6 +123,34 @@ class PanelShell extends ConsumerWidget {
       title: tituloConPendientes(titulo, porConfirmar),
       color: paleta.primario900,
       child: pantalla,
+    );
+  }
+}
+
+/// Botón atrás de Android: de una sección al Dashboard, y desde ahí sale de la
+/// app. Sin esto la cerraría desde cualquiera, porque las secciones no se
+/// apilan. Una pantalla abierta encima (la ficha de un cliente, un diálogo) se
+/// cierra antes, como siempre. En la web no interviene.
+class _VolverAlDashboard extends StatelessWidget {
+  const _VolverAlDashboard({required this.ubicacion, required this.child});
+
+  final String ubicacion;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: ubicacion == AppRutas.dashboard,
+      onPopInvokedWithResult: (salio, _) {
+        if (salio) return;
+        final marco = Scaffold.maybeOf(context);
+        if (marco != null && marco.isDrawerOpen) {
+          marco.closeDrawer();
+        } else {
+          context.go(AppRutas.dashboard);
+        }
+      },
+      child: child,
     );
   }
 }

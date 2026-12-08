@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../clientes/data/excel_clientes.dart';
 import '../../clientes/domain/cliente_exportado.dart';
@@ -10,35 +11,41 @@ import '../domain/periodo.dart';
 import 'excel_pedidos.dart';
 import 'guia_pdf.dart';
 
-/// Entrega un archivo a la persona. En la web lo descarga con ese nombre.
-typedef GuardarArchivo = Future<void> Function({
+/// Entrega un archivo a la persona. Devuelve `false` si canceló.
+typedef GuardarArchivo = Future<bool> Function({
   required String nombre,
   required Uint8List bytes,
   required String tipoMime,
 });
 
-/// Guarda con `file_picker`: en la web dispara la descarga del navegador.
-Future<void> guardarConNavegador({
+/// Guarda con `file_picker`: en la web dispara la descarga del navegador (que
+/// no dice dónde quedó); en el celular la persona elige dónde, o cancela.
+Future<bool> guardarArchivo({
   required String nombre,
   required Uint8List bytes,
   required String tipoMime,
 }) async {
-  await FilePicker.saveFile(fileName: nombre, bytes: bytes, mimeType: tipoMime);
+  final guardado = await FilePicker.saveFile(
+    fileName: nombre,
+    bytes: bytes,
+    mimeType: tipoMime,
+  );
+  return kIsWeb || guardado != null;
 }
 
 const tipoXlsx =
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const tipoPdf = 'application/pdf';
 
-/// [Exportador] que arma los archivos en el propio navegador y los descarga.
+/// [Exportador] que arma los archivos en el propio dispositivo y los guarda.
 class ExportadorArchivos implements Exportador {
   /// [_guardar] se reemplaza en las pruebas para capturar el archivo.
-  ExportadorArchivos([this._guardar = guardarConNavegador]);
+  ExportadorArchivos([this._guardar = guardarArchivo]);
 
   final GuardarArchivo _guardar;
 
   @override
-  Future<void> exportarPedidos({
+  Future<bool> exportarPedidos({
     required List<Pedido> pedidos,
     required Map<String, String> nombreCliente,
     required Periodo periodo,
@@ -51,7 +58,7 @@ class ExportadorArchivos implements Exportador {
   }
 
   @override
-  Future<void> exportarClientes({
+  Future<bool> exportarClientes({
     required List<ClienteExportado> clientes,
     required int anio,
     required DateTime dia,
@@ -65,7 +72,7 @@ class ExportadorArchivos implements Exportador {
   }
 
   @override
-  Future<void> descargarGuia({
+  Future<bool> descargarGuia({
     required Pedido pedido,
     required Distribuidor distribuidor,
     ClienteNegocio? cliente,
